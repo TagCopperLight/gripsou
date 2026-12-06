@@ -6,7 +6,7 @@ import { lineColor, plotSeries, type ChartSeries, type ChartUnit } from "../lib/
 import { withAlpha } from "../lib/color";
 import { SURFACE_2 } from "../lib/theme";
 import { usePhone } from "./usePhone";
-import { axisGrid, CHART_BASE, chartTooltip, timeAxis, tooltipCard, tooltipRow, valueAxis } from "../lib/chartTheme";
+import { AXIS_GRID, CHART_BASE, chartTooltip, timeAxis, timeTicks, tooltipCard, tooltipRow, valueAxis } from "../lib/chartTheme";
 
 export type { ChartSeries, ChartUnit };
 
@@ -48,7 +48,7 @@ export function ValueChart({
 
   const option: EChartsOption = {
     ...CHART_BASE,
-    grid: axisGrid(phone),
+    grid: AXIS_GRID,
     tooltip: chartTooltip("axis", (params) => {
       const items = params as unknown as TooltipParam[];
       // The series itemStyle colour is the hollow centre, i.e. the surface: use the line colour.
@@ -65,7 +65,7 @@ export function ValueChart({
         );
       return tooltipCard(formatDay(items[0].axisValue), rows);
     }),
-    xAxis: timeAxis((value) => formatDay(value)),
+    xAxis: timeAxis((value) => formatDay(value), timeTicks(plotted, phone ? 3 : 5)),
     yAxis: valueAxis((v) => (percent ? fmt(v, { fractionDigits: 0 }) : formatMoney(v, { currency, fractionDigits: 0, compact: phone })), { scale: true }),
     series: plotted.map((s, i) => {
       const color = lineColor(s);
