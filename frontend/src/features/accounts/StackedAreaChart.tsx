@@ -6,7 +6,7 @@ import { formatDay } from "../../lib/date";
 import { withAlpha } from "../../lib/color";
 import { FG_FAINT } from "../../lib/theme";
 import { usePhone } from "../../ui/usePhone";
-import { axisGrid, CHART_BASE, chartTooltip, timeAxis, tooltipCard, tooltipRow, valueAxis } from "../../lib/chartTheme";
+import { AXIS_GRID, CHART_BASE, chartTooltip, timeAxis, timeTicks, tooltipCard, tooltipRow, valueAxis } from "../../lib/chartTheme";
 
 export type StackedSeries = {
   key?: string;
@@ -32,7 +32,7 @@ export function StackedAreaChart({ series, highlight = null, height = 320, class
 
   const option: EChartsOption = {
     ...CHART_BASE,
-    grid: axisGrid(phone),
+    grid: AXIS_GRID,
     tooltip: chartTooltip("axis", (params) => {
       const items = params as unknown as TooltipParam[];
       const rows = items.map((it) =>
@@ -42,7 +42,7 @@ export function StackedAreaChart({ series, highlight = null, height = 320, class
       const total = valued.length > 0 ? formatMoney(valued.reduce((sum, v) => sum + v, 0)) : "—";
       return tooltipCard(formatDay(items[0].axisValue), rows, { label: t("common.total"), value: total });
     }),
-    xAxis: timeAxis((value) => formatDay(value)),
+    xAxis: timeAxis((value) => formatDay(value), timeTicks(series, phone ? 3 : 5)),
     yAxis: valueAxis((v) => formatMoney(v, { fractionDigits: 0, compact: phone }), { min: 0 }),
     series: series.map((s) => {
       const faded = highlight !== null && (s.key ?? s.name) !== highlight;

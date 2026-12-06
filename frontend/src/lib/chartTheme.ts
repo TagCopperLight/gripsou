@@ -4,22 +4,63 @@ import { FG, FG_DIM, FG_FAINT, FONT_MONO, SURFACE_3 } from "./theme";
 
 export const CHART_BASE = { backgroundColor: "transparent", animation: false } as const;
 
-export const AXIS_GRID = { top: 16, right: 0, bottom: 24, left: 0, containLabel: true };
+export const AXIS_GRID = {
+  top: 16,
+  right: 0,
+  bottom: 24,
+  left: 0,
+  outerBoundsMode: "same",
+  outerBoundsContain: "axisLabel",
+} as const;
 
-/** On a phone, room on the right for half a date label: ticks near the edge would otherwise be cut. */
-export function axisGrid(phone: boolean) {
-  return phone ? { ...AXIS_GRID, right: 28 } : AXIS_GRID;
+const DAY_MS = 86_400_000;
+
+export function timeTicks(
+  series: readonly { data: readonly [number, number | null][] }[],
+  count: number,
+): number[] | undefined {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const s of series) {
+    for (const [t] of s.data) {
+      if (t < min) min = t;
+      if (t > max) max = t;
+    }
+  }
+  if (!Number.isFinite(min)) return undefined;
+  if (min === max || count <= 1) return [min];
+
+  const steps = count - 1;
+  const ticks = [min];
+  for (let i = 1; i < steps; i++) {
+    const snapped = Math.round((min + ((max - min) * i) / steps) / DAY_MS) * DAY_MS;
+    if (snapped > ticks[ticks.length - 1] && snapped < max) ticks.push(snapped);
+  }
+  ticks.push(max);
+  return ticks;
 }
 
 const AXIS_LABEL = { color: FG_FAINT, fontFamily: FONT_MONO, fontSize: 11 };
 const BARE_AXIS = { axisLine: { show: false }, axisTick: { show: false } };
 
-export function timeAxis(format: (value: number) => string): XAXisComponentOption {
+// Pinning the endpoints flush inside the plot keeps edge date labels from overhanging or clipping on narrow widths.
+export function timeAxis(format: (value: number) => string, ticks?: number[]): XAXisComponentOption {
   return {
     type: "time",
     ...BARE_AXIS,
     splitLine: { show: false },
-    axisLabel: { ...AXIS_LABEL, hideOverlap: true, formatter: format },
+    axisLabel: {
+      ...AXIS_LABEL,
+      hideOverlap: true,
+      formatter: format,
+      ...(ticks && {
+        customValues: ticks,
+        showMinLabel: true,
+        showMaxLabel: true,
+        alignMinLabel: "left",
+        alignMaxLabel: "right",
+      }),
+    },
   };
 }
 
