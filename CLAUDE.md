@@ -92,7 +92,7 @@ Provider quirks belong in the adapter, the `*_meta` JSONB columns and `external_
 Categories are per user (`budget_category`, seeded by a trigger on `users` insert). Tags live on `transaction`.
 
 - **`category_source`** decides who may overwrite a category: `user` > `pair` > `ai`. A user write is final. An `ai` row with a null category is a deliberate abstention.
-- **Pairing** (`budget/pairing.rs`) runs in every ingest's DB transaction. It links both halves of a transfer between the user's own accounts as `internal_transfer`, except a half the user already filed under a neutral category.
+- **Pairing** (`budget/pairing.rs`) runs in every ingest's DB transaction, and again in each AI write's, so a row the AI files as neutral pairs without waiting for the next sync. It links both halves of a transfer between the user's own accounts as `internal_transfer`, except a half the user already filed under a neutral category.
   - It recomputes all pairs and writes only the difference. User corrections apply at the next sync. A pair no longer found is undone, and its pairing-set halves go back to uncategorised.
   - It is deliberately timid (mutual nearest match, 5-day window, ties pair nothing), because a false pair silently deletes real spending.
   - Candidates are transfers still pairing's to decide, plus rows of any type except buy/sell that are already in a neutral category. Matching other types on amount and date alone paired coincidences, and providers mislabel some transfers.

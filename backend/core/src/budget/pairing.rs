@@ -1,4 +1,4 @@
-//! The budget pairing pass, run inside every ingest: marks the two halves of a movement between the
+//! The budget pairing pass, run inside every ingest and every AI write: marks the two halves of a movement between the
 //! user's own accounts as one internal transfer.
 //!
 //! Matching is mutual nearest neighbour only; a tie pairs nothing, unless the tied rows are
