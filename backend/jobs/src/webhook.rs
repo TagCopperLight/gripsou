@@ -5,7 +5,7 @@ use gripsou_core::db::Db;
 use gripsou_core::logs::error_chain;
 use gripsou_core::repo::connection;
 
-use crate::sync::{Trigger, claim};
+use crate::sync::sync_for_webhook;
 use crate::{Deps, enabled_provider};
 
 pub enum WebhookOutcome {
@@ -57,9 +57,7 @@ pub async fn handle_webhook(
     {
         Ok(Some((id, user_id))) => {
             tracing::info!(provider, outcome = "matched", connection_id = %id, "webhook received");
-            if let Some(claimed) = claim(&db, user_id, id, Trigger::Webhook).await {
-                claimed.start(db.clone(), deps.clone());
-            }
+            sync_for_webhook(db.clone(), deps.clone(), user_id, id).await;
         }
         Ok(None) => tracing::warn!(
             provider,

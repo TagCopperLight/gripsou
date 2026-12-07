@@ -1,7 +1,8 @@
 //! One connection's sync: claiming its lock, running it supervised, and
 //! starting it the way its provider refreshes.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use gripsou_core::db::Db;
 use gripsou_core::error::CoreError;
@@ -68,6 +69,24 @@ fn granted(outcome: &BeginSync, user_id: Uuid, connection_id: Uuid, trigger: Tri
     false
 }
 
+/// Connections a webhook reached while they were syncing. The webhook says the provider holds newer data than that sync may have read, so one more sync runs when it ends.
+fn resyncs() -> MutexGuard<'static, HashSet<Uuid>> {
+    static RESYNCS: OnceLock<Mutex<HashSet<Uuid>>> = OnceLock::new();
+    RESYNCS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+/// Booked before claiming: a sync ending between a refused claim and a later booking would never see it.
+pub(crate) async fn sync_for_webhook(db: Db, deps: Arc<Deps>, user_id: Uuid, connection_id: Uuid) {
+    resyncs().insert(connection_id);
+    match claim(&db, user_id, connection_id, Trigger::Webhook).await {
+        Some(claimed) => claimed.start(db, deps),
+        None => tracing::info!(connection_id = %connection_id, user_id = %user_id, "resync booked"),
+    }
+}
+
 /// The only way into a sync, which releases the lock however it ends.
 pub(crate) struct Claimed {
     user_id: Uuid,
@@ -93,7 +112,12 @@ pub(crate) async fn claim(
             return None;
         }
     };
-    granted(&outcome, user_id, connection_id, trigger).then_some(Claimed {
+    if !granted(&outcome, user_id, connection_id, trigger) {
+        return None;
+    }
+    // This sync reads the provider after any webhook booked so far.
+    resyncs().remove(&connection_id);
+    Some(Claimed {
         user_id,
         connection_id,
         trigger,
@@ -103,8 +127,27 @@ pub(crate) async fn claim(
 impl Claimed {
     /// Runs in a `sync` span that is a child of the current one. The handle says whether the data was ingested.
     pub(crate) fn spawn(self, db: Db, deps: Arc<Deps>) -> tokio::task::JoinHandle<bool> {
-        let span = sync_span(self.user_id, self.connection_id, self.trigger);
-        tokio::spawn(supervise(db, deps, self.connection_id).instrument(span))
+        let Claimed {
+            user_id,
+            connection_id,
+            trigger,
+        } = self;
+        let span = sync_span(user_id, connection_id, trigger);
+        tokio::spawn(
+            async move {
+                let ok = supervise(db.clone(), deps.clone(), connection_id)
+                    .instrument(span)
+                    .await;
+                let booked = resyncs().contains(&connection_id);
+                if booked
+                    && let Some(again) = claim(&db, user_id, connection_id, Trigger::Webhook).await
+                {
+                    again.start(db, deps);
+                }
+                ok
+            }
+            .in_current_span(),
+        )
     }
 
     pub(crate) fn start(self, db: Db, deps: Arc<Deps>) {
@@ -398,7 +441,7 @@ async fn do_request_refresh(
     match adapter.request_refresh(&creds, &conn.provider_meta).await {
         // The webhook or the awaiting-timeout reaper drives the fetch.
         Ok(Refresh::Requested) => {}
-        // No webhook will come: fetch now.
+        // Fetch now. If the provider was refreshing already, its webhook books one more sync.
         Ok(Refresh::AlreadyFresh) => {
             tracing::info!(connection_id = %id, "refresh refused as already up to date");
             if let Some(claimed) = claim(&db, user_id, id, Trigger::AlreadyFresh).await {

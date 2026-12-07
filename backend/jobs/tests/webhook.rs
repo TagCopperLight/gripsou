@@ -1,7 +1,13 @@
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use gripsou_core::provider::AccountProvider;
+use gripsou_core::dto::SyncResult;
+use gripsou_core::provider::{
+    AccountProvider, CompleteConnect, ConnectInit, ProviderError, WebhookSignal,
+};
 use gripsou_core::testkit;
 use gripsou_jobs::Deps;
 use gripsou_providers::powens::PowensProvider;
@@ -214,5 +220,101 @@ async fn handle_webhook_refuses_a_disabled_provider(pool: PgPool) -> anyhow::Res
         .fetch_one(&pool)
         .await?;
     assert_eq!(status, "ok");
+    Ok(())
+}
+
+/// Its first sync waits for `release`, so a webhook can land while it runs.
+struct SlowBank {
+    syncs: std::sync::atomic::AtomicUsize,
+    started: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl AccountProvider for SlowBank {
+    async fn connect(&self) -> Result<ConnectInit, ProviderError> {
+        Err(ProviderError::NotImplemented)
+    }
+    async fn complete_connect(
+        &self,
+        _: &HashMap<String, String>,
+    ) -> Result<CompleteConnect, ProviderError> {
+        Err(ProviderError::NotImplemented)
+    }
+    async fn sync(&self, _: &serde_json::Value) -> Result<SyncResult, ProviderError> {
+        let n = self.syncs.fetch_add(1, Ordering::SeqCst);
+        self.started.notify_one();
+        if n == 0 {
+            self.release.notified().await;
+        }
+        Ok(SyncResult::default())
+    }
+    fn verify_webhook(
+        &self,
+        _: &str,
+        _: &HashMap<String, String>,
+        _: &[u8],
+    ) -> Result<Option<WebhookSignal>, ProviderError> {
+        Ok(Some(WebhookSignal {
+            provider_connection_id: "99".into(),
+        }))
+    }
+}
+
+#[gripsou_core::testkit::db_test]
+async fn a_webhook_during_a_sync_runs_one_more_sync_after_it(pool: PgPool) -> anyhow::Result<()> {
+    let user_id = testkit::seed_user(&pool).await;
+    seed_connection(&pool, user_id, "99").await;
+    let bank = Arc::new(SlowBank {
+        syncs: Default::default(),
+        started: Default::default(),
+        release: Default::default(),
+    });
+    let deps = gripsou_jobs::testing::deps();
+    deps.set_accounts(
+        [(
+            "powens".to_string(),
+            bank.clone() as Arc<dyn AccountProvider>,
+        )]
+        .into(),
+    );
+    let deps = Arc::new(deps);
+    let webhook = || {
+        gripsou_jobs::handle_webhook(
+            pool.clone(),
+            &deps,
+            "powens",
+            "/api/webhooks/powens",
+            HashMap::new(),
+            Vec::new(),
+        )
+    };
+    let wait = Duration::from_secs(10);
+
+    webhook().await;
+    tokio::time::timeout(wait, bank.started.notified()).await?;
+    webhook().await;
+    webhook().await;
+    assert_eq!(bank.syncs.load(Ordering::SeqCst), 1);
+
+    bank.release.notify_one();
+    tokio::time::timeout(wait, bank.started.notified()).await?;
+    tokio::time::timeout(wait, async {
+        while sqlx::query_scalar::<_, String>("select status from connection where user_id = $1")
+            .bind(user_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+            != "ok"
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await?;
+    assert_eq!(
+        bank.syncs.load(Ordering::SeqCst),
+        2,
+        "two webhooks during a sync book a single resync"
+    );
     Ok(())
 }
