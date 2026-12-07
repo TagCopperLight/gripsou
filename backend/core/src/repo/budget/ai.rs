@@ -215,7 +215,8 @@ pub async fn recent_corrections(
 
 /// Guarded: never overwrites a row someone categorised meanwhile or touches another user's rows; a category
 /// deleted meanwhile becomes an abstention instead of failing the chunk on the foreign key. Returns rows
-/// written.
+/// written. Pairing runs again in the same transaction, since a row the AI filed as neutral becomes a
+/// pairing candidate and would otherwise wait for the next sync.
 pub async fn write_decisions(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -249,6 +250,9 @@ pub async fn write_decisions(
     .execute(&mut *tx)
     .await?
     .rows_affected();
+    if written > 0 {
+        crate::budget::pairing::pair_internal_transfers(&mut tx).await?;
+    }
     tx.commit().await?;
     Ok(written)
 }

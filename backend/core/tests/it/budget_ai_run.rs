@@ -500,3 +500,64 @@ async fn the_work_set_skips_buy_and_sell(pool: PgPool) -> anyhow::Result<()> {
     assert_eq!(remaining(&pool, user_id).await?, 1);
     Ok(())
 }
+
+/// A transfer half the provider labels a withdrawal can only pair once it sits in a neutral category, so
+/// it must pair as soon as the AI files it there, not at the next sync.
+#[gripsou_core::testkit::db_test]
+async fn a_row_the_ai_files_as_neutral_pairs_at_once(pool: PgPool) -> anyhow::Result<()> {
+    let (user_id, conn_id) = seed_user_and_connection(&pool).await;
+    let mut conn = pool.acquire().await?;
+    let a = upsert_account(&mut conn, conn_id, &checking_account("a")).await?;
+    let b = upsert_account(&mut conn, conn_id, &checking_account("b")).await?;
+    let mut out = txn("a", "out", "withdrawal", Decimal::new(-50000, 2)).described("VIR LIVRET");
+    let mut inn = txn("b", "in", "transfer", Decimal::new(50000, 2)).described("VIR COMPTE");
+    out.spent_on = Utc::now().date_naive();
+    inn.spent_on = out.spent_on;
+    upsert_transaction(&mut conn, a, &out).await?;
+    upsert_transaction(&mut conn, b, &inn).await?;
+    let id = |ext: &'static str| {
+        sqlx::query_scalar::<_, Uuid>("select id from transaction where external_id = $1")
+            .bind(ext)
+            .fetch_one(&pool)
+    };
+    let (out_id, in_id) = (id("out").await?, id("in").await?);
+    let internal = list_categories(&pool, user_id)
+        .await?
+        .into_iter()
+        .find(|c| c.system_key.as_deref() == Some("internal_transfer"))
+        .unwrap()
+        .id;
+    let mock = Mock::new(
+        50,
+        vec![Box::new(move |req| {
+            Ok(CategorizeOutput {
+                guesses: req
+                    .items
+                    .iter()
+                    .map(|it| Guess {
+                        key: it.key,
+                        category_id: (it.key == out_id).then_some(internal),
+                        confidence: None,
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+        })],
+    );
+
+    run_for_user(&pool, user_id, &mock).await?;
+
+    let pairs: Vec<(Uuid, Option<Uuid>, Option<String>)> = sqlx::query_as(
+        "select id, transfer_pair_id, category_source from transaction order by amount",
+    )
+    .fetch_all(&pool)
+    .await?;
+    assert_eq!(
+        pairs,
+        vec![
+            (out_id, Some(in_id), Some("pair".to_string())),
+            (in_id, Some(out_id), Some("pair".to_string())),
+        ]
+    );
+    Ok(())
+}
