@@ -30,7 +30,7 @@ pub enum RefreshMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refresh {
     Requested,
-    /// The provider holds the latest data already and sends no webhook.
+    /// The provider refused to refresh: it holds the latest data already (no webhook comes), or it is refreshing already (its webhook comes when done).
     AlreadyFresh,
 }
 

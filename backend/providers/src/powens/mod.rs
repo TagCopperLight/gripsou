@@ -422,7 +422,7 @@ impl AccountProvider for PowensProvider {
             .bearer_auth(&auth_token)
             .query(&[("psu_requested", "false")]);
         let resp = transport(req, what).await?;
-        // 409: Powens considers the connection up to date (or a sync is running) and sends no webhook.
+        // 409: the connection is up to date (no webhook comes) or a refresh is running (its webhook comes when done).
         if resp.status() == reqwest::StatusCode::CONFLICT {
             return Ok(Refresh::AlreadyFresh);
         }
