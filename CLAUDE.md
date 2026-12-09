@@ -13,7 +13,9 @@ Work comes from GitHub issues on `TagCopperLight/gripsou`. The repo is public, s
 3. Commit freely. Before the PR, `./ci.sh` must pass, and `.sqlx/` must be regenerated if any query changed.
 4. `gh pr create`: the body has `Closes #<n>`, what changed and why in plain words, and how it was verified. Then stop. Never merge, never push to `main`. Review feedback goes in as new commits.
 
-Create tags and releases only through the `release` skill, when the user asks for a release: a release goes with a manual production update. Its version-bump commit is the one push to `main` allowed.
+Tag and release only when the user asks for a release. Its version-bump commit is the one push to `main` allowed.
+
+A release also needs a GitHub release page (`gh release create vX.Y.Z --verify-tag --latest`). Write its notes like the earlier ones (`gh release view <last-tag>`), with an `## Upgrading` section only when a migration changes data, `.env` changes or a manual step is needed, and show them to the user before publishing.
 
 ## Commands
 
