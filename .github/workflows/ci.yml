@@ -17,9 +17,9 @@ jobs:
       fail-fast: false
       matrix:
         part: [lint, test-core, test-rest]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: ${{ matrix.part == 'lint' && 'clippy, rustfmt' || '' }}
@@ -34,9 +34,9 @@ jobs:
       fail-fast: false
       matrix:
         part: [lint, test/1/2, test/2/2]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: frontend/package.json
