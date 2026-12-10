@@ -3,6 +3,7 @@ mod admin;
 pub mod auth;
 mod budget;
 pub mod cli;
+pub mod config;
 mod connections;
 pub mod error;
 mod holdings;

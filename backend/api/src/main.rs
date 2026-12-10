@@ -19,8 +19,8 @@ async fn main() -> anyhow::Result<()> {
         }
     };
 
-    let database_url =
-        env::var("DATABASE_URL").map_err(|_| anyhow::anyhow!("DATABASE_URL must be set"))?;
+    let database_url = gripsou_api::config::secret("DATABASE_URL")?
+        .ok_or_else(|| anyhow::anyhow!("DATABASE_URL must be set"))?;
     let db = gripsou_core::db::connect(&database_url).await?;
 
     sqlx::migrate!("../migrations").run(&db).await?;
@@ -75,7 +75,7 @@ enum Command {
 
 /// The key is never printed.
 fn serve_config() -> anyhow::Result<(EncryptionKey, gripsou_api::Passkeys)> {
-    let key = EncryptionKey::parse(env::var("ENCRYPTION_KEY").ok().as_deref())
+    let key = EncryptionKey::parse(gripsou_api::config::secret("ENCRYPTION_KEY")?.as_deref())
         .map_err(anyhow::Error::msg)?;
     let passkeys = gripsou_api::Passkeys::parse(env::var("PUBLIC_URL").ok().as_deref())
         .map_err(anyhow::Error::msg)?;
