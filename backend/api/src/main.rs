@@ -21,7 +21,8 @@ async fn main() -> anyhow::Result<()> {
 
     let database_url = gripsou_api::config::secret("DATABASE_URL")?
         .ok_or_else(|| anyhow::anyhow!("DATABASE_URL must be set"))?;
-    let db = gripsou_core::db::connect(&database_url).await?;
+    let database_password = gripsou_api::config::secret("DATABASE_PASSWORD")?;
+    let db = gripsou_core::db::connect(&database_url, database_password.as_deref()).await?;
 
     sqlx::migrate!("../migrations").run(&db).await?;
     let log_handle = log_writer.spawn(db.clone());

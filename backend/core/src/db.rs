@@ -1,13 +1,18 @@
 use crate::error::CoreError;
-use sqlx::postgres::{PgPool, PgPoolOptions};
+use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions};
 use uuid::Uuid;
 
 pub type Db = PgPool;
 
-pub async fn connect(database_url: &str) -> Result<Db, sqlx::Error> {
+/// Connects to `database_url`, with `password` replacing any password the URL holds.
+pub async fn connect(database_url: &str, password: Option<&str>) -> Result<Db, sqlx::Error> {
+    let mut options: PgConnectOptions = database_url.parse()?;
+    if let Some(password) = password {
+        options = options.password(password);
+    }
     PgPoolOptions::new()
         .max_connections(25)
-        .connect(database_url)
+        .connect_with(options)
         .await
 }
 
