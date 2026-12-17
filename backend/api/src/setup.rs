@@ -131,7 +131,7 @@ pub async fn create(
         return Err(ApiError::WrongSetupCode);
     }
     attempt.succeeded();
-    let pw_hash = password::hash(&body.password)?;
+    let pw_hash = password::hash_async(body.password.clone()).await?;
     let created = user::create_first_admin(&pool, email, name, &pw_hash).await?;
     *slot = None;
     drop(slot);

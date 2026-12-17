@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, screen, waitFor, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
+import { act, configure, screen, waitFor, fireEvent } from "@testing-library/react";
 import {
   RouterProvider,
   createRouter,
@@ -28,6 +28,10 @@ function renderAt(path: string, auth: AuthValue) {
   renderWithApp(<RouterProvider router={router} context={{ auth }} />, { auth: "provider" });
   return router;
 }
+
+// Lazy routes load on demand, which can exceed the 1 s default under parallel test load.
+beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+afterAll(() => configure({ asyncUtilTimeout: 1000 }));
 
 const unauth = signedOut();
 
@@ -121,6 +125,7 @@ describe("scroll reset on navigation", () => {
   it("scrolls the main container back to the top when navigating to a new page", async () => {
     const router = renderAt("/settings/budget", authedUser);
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/budget"));
+    await waitFor(() => expect(document.querySelector(MAIN_SCROLL_SELECTOR)).not.toBeNull());
 
     const main = document.querySelector(MAIN_SCROLL_SELECTOR);
     expect(main).not.toBeNull();

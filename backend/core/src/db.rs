@@ -6,7 +6,7 @@ pub type Db = PgPool;
 
 pub async fn connect(database_url: &str) -> Result<Db, sqlx::Error> {
     PgPoolOptions::new()
-        .max_connections(10)
+        .max_connections(25)
         .connect(database_url)
         .await
 }

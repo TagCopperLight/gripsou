@@ -115,8 +115,8 @@ pub async fn undo(
     }
 }
 
-/// Counts the list's own rows (`budget_transaction_rows`) with `needs_review`, so it matches the list under
-/// the review filter.
+/// Counts the list's own rows with `needs_review`, querying `budget_transactions` directly so the
+/// `transaction_needs_review_idx` partial index can satisfy the scan.
 pub async fn review_count(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -125,8 +125,14 @@ pub async fn review_count(
     Ok(sqlx::query_scalar!(
         r#"
         select count(*) as "n!"
-        from budget_transaction_rows($1, $2)
-        where needs_review
+        from budget_transactions($1) t
+        left join budget_category bc on bc.id = t.budget_category_id
+        where t.category_source = 'ai'
+          and t.category_reviewed_at is null
+          and budget_needs_review(
+              t.category_source, t.category_reviewed_at,
+              t.category_confidence, bc.kind, $2
+          )
         "#,
         user_id,
         threshold

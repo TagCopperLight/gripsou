@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            select instrument_id as \"instrument_id!\", unit_price as \"unit_price!\"\n            from price\n            where instrument_id = any($1)\n              and ts >= now() - interval '30 days'\n            order by instrument_id, ts\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "instrument_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "instrument_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "unit_price!",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "unit_price"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "078a02b14d8c623c5baac355098496d753926440ce5ac17b9740bc850495a96c"
+}

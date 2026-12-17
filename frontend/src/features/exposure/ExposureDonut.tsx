@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import ReactECharts from "../../ui/EChart";
 import type { EChartsOption } from "echarts";
@@ -74,8 +74,12 @@ export function ExposureDonut({
   });
 
   // The outer ring follows the inner one slice for slice: an item without children fills its stretch with itself.
-  const outer = items.flatMap((i) =>
-    i.children && i.children.length > 0 ? i.children.map((c) => ({ ...c, key: childKey(i.key, c.key) })) : [i],
+  const outer = useMemo(
+    () =>
+      items.flatMap((i) =>
+        i.children && i.children.length > 0 ? i.children.map((c) => ({ ...c, key: childKey(i.key, c.key) })) : [i],
+      ),
+    [items],
   );
 
   const base = {
@@ -130,8 +134,12 @@ export function ExposureDonut({
   const amount = (item: DonutItem) => item.value ?? (item.share ?? 0) * total;
 
   // Every row shares column widths (in `ch` of the mono font) so shares and amounts line up.
-  const all = items.flatMap((i) => [i, ...(i.children ?? [])]);
-  const amountCh = Math.max(...all.map((i) => formatMoney(amount(i), { fractionDigits: 0 }).length));
+  const amountCh = useMemo(() => {
+    const all = items.flatMap((i) => [i, ...(i.children ?? [])]);
+    return all.length === 0
+      ? 0
+      : Math.max(...all.map((i) => formatMoney(i.value ?? (i.share ?? 0) * total, { fractionDigits: 0 }).length));
+  }, [items, total]);
 
   const row = (key: string, item: DonutItem, child: boolean) => (
     <div

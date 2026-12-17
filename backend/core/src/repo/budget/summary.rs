@@ -26,7 +26,7 @@ pub async fn day_category_totals(
         --
         -- The list's own rows (`budget_transaction_rows`), cash only: buying a security is not spending. The
         -- threshold only feeds `needs_review`, unused here.
-        with base as (
+        with base as materialized (
             select r.day,
                    r.amount,
                    r.account_currency,
@@ -52,21 +52,33 @@ pub async fn day_category_totals(
               -- above, so it must not be dropped with its old category.
               and (r.is_orphan_transfer or r.category_kind is distinct from $4)
         ),
+        reporting as (
+            select currency as code from users where id = $1
+        ),
         grid as materialized (
             select as_of, currency, rate
-            from fx_grid(array(select distinct day from base))
+            from fx_grid(
+                array(select distinct day from base),
+                array(
+                    select distinct account_currency from base
+                    union
+                    select code from reporting
+                )
+            )
         ),
-        reporting as (
-            select (select currency from users where id = $1) as code
+        rates as materialized (
+            select g.as_of, g.currency, g.rate as account_rate, r.rate as reporting_rate
+            from grid g
+            left join grid r
+              on r.as_of = g.as_of
+             and r.currency = (select code from reporting)
         ),
         -- Both legs resolve at the transaction's own date, so budget totals and net worth agree on what a euro
         -- was worth that day.
         converted as (
-            select b.*, fx_convert(b.amount, afx.rate, rfx.rate) as reporting_amount
+            select b.*, fx_convert(b.amount, fx.account_rate, fx.reporting_rate) as reporting_amount
             from base b
-            left join grid afx on afx.as_of = b.day and afx.currency = b.account_currency
-            left join grid rfx on rfx.as_of = b.day
-                              and rfx.currency = (select code from reporting)
+            left join rates fx on fx.as_of = b.day and fx.currency = b.account_currency
         )
         select b.day as "day!",
                b.category_id as "category_id?",

@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select as_of as \"as_of!\",\n               sum(value) as \"net_worth?\",\n               sum(invested) as \"invested?\",\n               coalesce(bool_or(fx_missing), false) as \"fx_missing!\"\n        from (\n            select v.as_of,\n                   fx_convert(sum(v.value), 1, v.reporting_rate) as value,\n                   fx_convert(sum(v.invested), 1, v.reporting_rate) as invested,\n                   coalesce(bool_or(v.fx_missing), false) as fx_missing\n            from holding_day_values($1, $2) v\n            group by v.as_of, v.account_id, v.reporting_rate\n        ) per_account\n        group by as_of\n        order by as_of\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "as_of!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "net_worth?",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "invested?",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "fx_missing!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "DateArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4b34fc15d5a67b86c904ca6537feed72d95df1fa36c14d92a3f1cb0bf08b657e"
+}

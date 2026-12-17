@@ -3,15 +3,31 @@ import type { ReactNode } from "react";
 import { Money } from "./Money";
 import { usePrefs } from "../auth/context";
 
-/** CSS-only hover bubble (no state), so a long list pays no re-render. */
-export function MoneyHint({ currency, converted, signed = false, side = "left", children }: {
+type MoneyHintProps = {
   currency: string;
   converted: string | number | null | undefined;
+  readerCurrency?: string;
   signed?: boolean;
   side?: "left" | "right";
   children: ReactNode;
-}) {
-  const reader = usePrefs().currency;
+};
+
+/** CSS-only hover bubble (no state), so a long list pays no re-render. */
+export function MoneyHint(props: MoneyHintProps) {
+  if (props.readerCurrency !== undefined) {
+    return renderMoneyHint(props, props.readerCurrency);
+  }
+  return <MoneyHintWithPrefs {...props} />;
+}
+
+function MoneyHintWithPrefs(props: MoneyHintProps) {
+  return renderMoneyHint(props, usePrefs().currency);
+}
+
+function renderMoneyHint(
+  { currency, converted, signed = false, side = "left", children }: MoneyHintProps,
+  reader: string,
+) {
   if (converted == null || currency === reader) return children;
   return (
     <span className="group/hint relative cursor-pointer">

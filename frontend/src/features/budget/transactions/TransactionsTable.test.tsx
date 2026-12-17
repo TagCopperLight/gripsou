@@ -61,7 +61,6 @@ const BASE = {
       showChecked={false}
       phone={false}
       selected={false}
-      anySelected={false}
       onToggleSelect={noop}
       onOpenCategory={noop}
       onOpenTags={noop}

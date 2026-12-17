@@ -143,22 +143,36 @@ pub async fn transactions(
         query_as!(
             TransactionListRow,
             r#"
-        -- Filter, sort and page before converting, so the grid holds only this page's days.
-        with filtered as (
+        -- Filter, sort and page before converting, so the grid holds only this page's days and currencies.
+        with filtered as materialized (
             select *
-            from budget_transaction_matches($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-            order by day desc, id
-            limit $13 offset $14
+            from budget_transaction_matches(
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+            )
+        ),
+        reporting as (
+            select currency as code from users where id = $1
         ),
         grid as materialized (
             select as_of, currency, rate
-            from fx_grid(array(select distinct day from filtered))
+            from fx_grid(
+                array(select distinct day from filtered),
+                array(
+                    select distinct account_currency from filtered
+                    union
+                    select code from reporting
+                )
+            )
         ),
-        reporting as (
-            select (select currency from users where id = $1) as code
+        rates as materialized (
+            select g.as_of, g.currency, g.rate as account_rate, r.rate as reporting_rate
+            from grid g
+            left join grid r
+              on r.as_of = g.as_of
+             and r.currency = (select code from reporting)
         )
         select id as "id!", day as "day!", kind as "kind!", description, amount as "amount!",
-               fx_convert(filtered.amount, afx.rate, rfx.rate) as "amount_reporting?",
+               fx_convert(filtered.amount, fx.account_rate, fx.reporting_rate) as "amount_reporting?",
                source as "source!: RowSource", ticker, instrument_kind, instrument_isin,
                instrument_symbol, quantity, unit_price, fee,
                account_id as "account_id!", account_name as "account_name!",
@@ -170,10 +184,8 @@ pub async fn transactions(
                is_transfer as "is_transfer!",
                is_orphan_transfer as "is_orphan_transfer!"
         from filtered
-        left join grid afx on afx.as_of = filtered.day
-                          and afx.currency = filtered.account_currency
-        left join grid rfx on rfx.as_of = filtered.day
-                          and rfx.currency = (select code from reporting)
+        left join rates fx on fx.as_of = filtered.day
+                          and fx.currency = filtered.account_currency
         order by day desc, id
         "#
         ),
@@ -257,25 +269,38 @@ pub async fn transaction_counts(
     let row = with_filter_args!(
         query!(
             r#"
-        with matching as (
+        with matching as materialized (
             select source, amount, account_currency, day
             from budget_transaction_matches($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         ),
         reporting as (
-            select (select currency from users where id = $1) as code
+            select currency as code from users where id = $1
         ),
-        -- Reporting FX on the same row avoids a separate join whose generic plan repeatedly scans the whole date
-        -- grid for every transaction.
+        -- Batch rates through `fx_grid` for only the currencies present, with the reporting rate on
+        -- the same row so generic plans never rescan the grid per transaction.
+        grid as materialized (
+            select as_of, currency, rate
+            from fx_grid(
+                array(select distinct day from matching where source = 'cash'),
+                array(
+                    select distinct account_currency from matching where source = 'cash'
+                    union
+                    select code from reporting
+                )
+            )
+        ),
         fx as materialized (
-            select day, account_currency,
-                   fx_asof(account_currency, day) as account_rate,
-                   fx_asof((select code from reporting), day) as reporting_rate
-            from (select distinct day, account_currency from matching) needed
+            select g.as_of as day, g.currency as account_currency,
+                   g.rate as account_rate, r.rate as reporting_rate
+            from grid g
+            left join grid r
+              on r.as_of = g.as_of
+             and r.currency = (select code from reporting)
         ),
         converted as (
             select m.source, fx_convert(m.amount, fx.account_rate, fx.reporting_rate) as amount
             from matching m
-            left join fx on fx.day = m.day and fx.account_currency = m.account_currency
+            left join fx on m.source = 'cash' and fx.day = m.day and fx.account_currency = m.account_currency
         ),
         totals as (
             select count(*) as n,
@@ -285,16 +310,23 @@ pub async fn transaction_counts(
                        as fx_missing
             from converted
         ),
-        everything as (
+        cash_all as (
             select count(*) as n,
-                   count(*) filter (where source = 'cash' and category_id is null)
-                       as uncategorized
-            from budget_transaction_rows($1, $2)
+                   count(*) filter (where t.budget_category_id is null) as uncategorized
+            from budget_transactions($1) t
+        ),
+        lot_all as (
+            select count(*) as n
+            from lot l
+            join holding h    on h.id = l.holding_id
+            join account a    on a.id = h.account_id
+            join connection c on c.id = a.connection_id
+            where c.user_id = $1
         )
         select t.n as "matching!", t.selectable as "selectable!", t.total as "matching_total!",
                t.fx_missing as "fx_missing!",
-               e.n as "total!", e.uncategorized as "uncategorized!"
-        from totals t, everything e
+               (ca.n + la.n) as "total!", ca.uncategorized as "uncategorized!"
+        from totals t, cash_all ca, lot_all la
         "#
         ),
         user_id,

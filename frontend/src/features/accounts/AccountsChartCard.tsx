@@ -32,7 +32,7 @@ export function AccountsChartCard({ highlight = null, onHover, className = "" }:
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const nw = useNetWorth(range);
   const series = useAccountSeries(range);
-  const excluded = useFxExcludedCount();
+  const excluded = useFxExcludedCount(undefined, Boolean(nw.data?.summary.fxMissing));
   const ready = nw.data !== undefined && series.data !== undefined;
   const loading = nw.isPending || series.isPending;
   const isError = !ready && !loading;

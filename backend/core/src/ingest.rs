@@ -14,7 +14,7 @@ use crate::repo::connection;
 use crate::repo::holding::{ids_for_connection, upsert_holding, zero_holding};
 use crate::repo::instrument::resolve_instrument;
 use crate::repo::snapshot::stamp_snapshot;
-use crate::repo::transaction::{TxnWrite, upsert_transaction};
+use crate::repo::transaction::upsert_transactions;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct IngestSummary {
@@ -97,10 +97,11 @@ pub async fn ingest(
         }
     }
 
-    // Upsert on external_id: provider corrections propagate, the user's budget fields are never overwritten.
-    let mut transactions_inserted = 0;
-    let mut transactions_updated = 0;
+    // Upsert on external_id in one batch: provider corrections propagate, unchanged rows are
+    // left untouched, and the user's budget fields are never overwritten.
     let mut transactions_skipped = 0usize;
+    let mut batch: Vec<(Uuid, &crate::dto::CanonicalTransaction)> =
+        Vec::with_capacity(sync.transactions.len());
     for txn in &sync.transactions {
         // A transaction naming an account this sync did not emit is skipped, not fatal: Powens' user-scoped
         // endpoint returns rows for accounts the adapter drops (liability, deleted), and failing would abort
@@ -114,11 +115,11 @@ pub async fn ingest(
             transactions_skipped += 1;
             continue;
         };
-        match upsert_transaction(&mut tx, account_id, txn).await? {
-            TxnWrite::Inserted => transactions_inserted += 1,
-            TxnWrite::Updated => transactions_updated += 1,
-        }
+        batch.push((account_id, txn));
     }
+    let txn_counts = upsert_transactions(&mut tx, &batch).await?;
+    let transactions_inserted = txn_counts.inserted;
+    let transactions_updated = txn_counts.updated;
 
     connection::set_health(&mut *tx, connection_id, sync.health.as_ref()).await?;
 

@@ -40,9 +40,15 @@ pub fn sample_days(from: NaiveDate, to: NaiveDate, target: usize) -> Vec<NaiveDa
 pub async fn history_start(pool: &PgPool, user_id: Uuid) -> Result<Option<NaiveDate>, CoreError> {
     let row = sqlx::query_scalar!(
         r#"
-        select min(hp.as_of) as "min_as_of?"
-        from holding_point hp
-        join holding h    on h.id = hp.holding_id
+        select min(least(
+            (select hs.as_of from holding_snapshot hs
+              where hs.holding_id = h.id
+              order by hs.as_of asc limit 1),
+            (select hb.as_of from holding_backfill hb
+              where hb.holding_id = h.id
+              order by hb.as_of asc limit 1)
+        )) as "min_as_of?"
+        from holding h
         join account a    on a.id = h.account_id
         join connection c on c.id = a.connection_id
         where c.user_id = $1

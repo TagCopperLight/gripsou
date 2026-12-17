@@ -124,23 +124,27 @@ pub struct AccountSeriesResponse {
 impl AccountSeriesResponse {
     /// Rows must be day-ascending. Accounts are sorted by latest value descending, as in the accounts grid.
     pub fn from_rows(rows: Vec<gripsou_core::repo::valuation::AccountSeriesRow>) -> Self {
-        use std::collections::{HashMap, HashSet};
+        use std::collections::HashMap;
         let mut accounts: Vec<SeriesAccount> = Vec::new();
-        let mut seen: HashSet<uuid::Uuid> = HashSet::new();
+        let mut id_strings: HashMap<uuid::Uuid, String> = HashMap::new();
         let mut points: Vec<SeriesPoint> = Vec::new();
         let mut idx_by_t: HashMap<i64, usize> = HashMap::new();
-        let mut latest_value: HashMap<String, Option<Decimal>> = HashMap::new();
+        let mut latest_value: HashMap<uuid::Uuid, Option<Decimal>> = HashMap::new();
 
         for r in rows {
-            let id = r.account_id.to_string();
-            if seen.insert(r.account_id) {
-                accounts.push(SeriesAccount {
-                    id: id.clone(),
-                    name: r.name,
-                    color: r.color,
-                });
-            }
-            latest_value.insert(id.clone(), r.value);
+            let id_str = id_strings
+                .entry(r.account_id)
+                .or_insert_with(|| {
+                    let s = r.account_id.to_string();
+                    accounts.push(SeriesAccount {
+                        id: s.clone(),
+                        name: r.name,
+                        color: r.color,
+                    });
+                    s
+                })
+                .clone();
+            latest_value.insert(r.account_id, r.value);
             let t = day_to_millis(r.as_of);
             let pos = match idx_by_t.get(&t) {
                 Some(&p) => p,
@@ -148,24 +152,29 @@ impl AccountSeriesResponse {
                     idx_by_t.insert(t, points.len());
                     points.push(SeriesPoint {
                         t,
-                        values: HashMap::new(),
+                        values: HashMap::with_capacity(accounts.len().max(4)),
                     });
                     points.len() - 1
                 }
             };
             points[pos]
                 .values
-                .insert(id, r.value.map(|v| v.to_string()));
+                .insert(id_str, r.value.map(|v| v.to_string()));
         }
 
+        let latest_by_str: HashMap<&str, Option<Decimal>> = id_strings
+            .iter()
+            .map(|(uid, s)| (s.as_str(), latest_value.get(uid).copied().flatten()))
+            .collect();
+
         accounts.sort_by(|a, b| {
-            let av = latest_value
-                .get(&a.id)
+            let av = latest_by_str
+                .get(a.id.as_str())
                 .copied()
                 .flatten()
                 .unwrap_or_default();
-            let bv = latest_value
-                .get(&b.id)
+            let bv = latest_by_str
+                .get(b.id.as_str())
                 .copied()
                 .flatten()
                 .unwrap_or_default();
@@ -204,10 +213,14 @@ impl UpdatedAccount {
     }
 }
 
+pub fn source_name_parts(institution_name: Option<&str>, provider_key: &str) -> String {
+    institution_name
+        .map(str::to_string)
+        .unwrap_or_else(|| provider_name(provider_key).to_string())
+}
+
 pub fn source_name(r: &gripsou_core::repo::valuation::AccountRow) -> String {
-    r.institution_name
-        .clone()
-        .unwrap_or_else(|| provider_name(&r.provider_key).to_string())
+    source_name_parts(r.institution_name.as_deref(), &r.provider_key)
 }
 
 #[cfg(test)]

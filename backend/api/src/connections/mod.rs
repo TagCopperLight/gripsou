@@ -15,8 +15,10 @@ pub async fn connections(
     State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
     AuthUser { user_id, .. }: AuthUser,
 ) -> Result<Json<Vec<dto::ProviderGroup>>, ApiError> {
-    let conns = gripsou_core::repo::connection::list_connections(&pool, user_id).await?;
-    let accounts = gripsou_core::repo::connection::list_connection_accounts(&pool, user_id).await?;
+    let (conns, accounts) = tokio::try_join!(
+        gripsou_core::repo::connection::list_connections(&pool, user_id),
+        gripsou_core::repo::connection::list_connection_accounts(&pool, user_id),
+    )?;
     Ok(Json(dto::ProviderGroup::tree(
         conns,
         accounts,

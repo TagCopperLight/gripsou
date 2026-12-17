@@ -124,7 +124,7 @@ export async function api<K extends Key>(
     body: body === undefined ? undefined : JSON.stringify(body),
     ...(signal ? { signal } : {}),
   });
-  if (key !== "GET /auth/me") await sessionChecked;
+  if (key !== "GET /auth/me" && key !== "GET /health" && key !== "GET /setup") await sessionChecked;
   handle(res, path, method, requestToken);
   return bodyOf<Res<K>>(res);
 }

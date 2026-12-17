@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with user_accounts as materialized (\n            select a.id, a.currency, account_trusts_booked_on(a.id) as trusts_booked_on\n            from account a\n            join connection c on c.id = a.connection_id\n            where c.user_id = $1\n        ),\n        raw_flows as materialized (\n            select l.holding_id as holding_id, h.account_id, a.currency as account_currency,\n                   l.acquired_on as day, l.side = 'buy' as buy,\n                   lot_cash_amount(l.side, l.quantity, l.unit_price, l.fee) as native_amount\n            from lot l\n            join holding h        on h.id = l.holding_id\n            join user_accounts a  on a.id = h.account_id\n            join instrument i     on i.id = h.instrument_id\n            where i.kind <> 'cash'\n            union all\n            select null::uuid, t.account_id, a.currency,\n                   txn_day(a.trusts_booked_on, t.booked_on, t.spent_on),\n                   false, t.amount\n            from transaction t\n            join user_accounts a on a.id = t.account_id\n            where t.type = 'dividend'\n        ),\n        reporting as (\n            select currency as code from users where id = $1\n        ),\n        grid as materialized (\n            select as_of, currency, rate\n            from fx_grid(\n                array(select distinct day from raw_flows),\n                array(\n                    select distinct account_currency from raw_flows\n                    union\n                    select code from reporting\n                )\n            )\n        ),\n        rates as materialized (\n            select g.as_of, g.currency, g.rate as account_rate, r.rate as reporting_rate\n            from grid g\n            left join grid r\n              on r.as_of = g.as_of\n             and r.currency = (select code from reporting)\n        )\n        select rf.holding_id as \"holding_id?\",\n               rf.account_id as \"account_id!\",\n               rf.day as \"day!\",\n               rf.buy as \"buy!\",\n               fx_convert(rf.native_amount, r.account_rate, r.reporting_rate) as \"amount?\"\n        from raw_flows rf\n        left join rates r on r.as_of = rf.day and r.currency = rf.account_currency\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "account_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "buy!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "amount?",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "2fe0b545f69ed3e7061a8652427015de529fd5e9ec217b076f24c468f32ec82c"
+}

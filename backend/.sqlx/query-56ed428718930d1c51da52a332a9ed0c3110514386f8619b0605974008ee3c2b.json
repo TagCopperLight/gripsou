@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        insert into transaction\n            (account_id, spent_on, type, amount,\n             description, external_id, provider_meta, booked_on)\n        select u.account_id, u.spent_on, u.kind, u.amount,\n               u.description, u.external_id, u.provider_meta, u.booked_on\n        from unnest(\n            $1::uuid[], $2::date[], $3::text[], $4::numeric[],\n            $5::text[], $6::text[], $7::jsonb[], $8::date[]\n        ) as u(account_id, spent_on, kind, amount, description, external_id, provider_meta, booked_on)\n        on conflict (account_id, external_id) where external_id is not null\n        do update set\n            spent_on      = excluded.spent_on,\n            type          = excluded.type,\n            amount        = excluded.amount,\n            description   = excluded.description,\n            booked_on     = excluded.booked_on,\n            provider_meta = excluded.provider_meta\n        where (transaction.spent_on, transaction.type, transaction.amount,\n               transaction.description, transaction.booked_on, transaction.provider_meta)\n           is distinct from\n              (excluded.spent_on, excluded.type, excluded.amount,\n               excluded.description, excluded.booked_on, excluded.provider_meta)\n        returning (xmax = 0) as \"inserted!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "inserted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "DateArray",
+        "TextArray",
+        "NumericArray",
+        "TextArray",
+        "TextArray",
+        "JsonbArray",
+        "DateArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "56ed428718930d1c51da52a332a9ed0c3110514386f8619b0605974008ee3c2b"
+}

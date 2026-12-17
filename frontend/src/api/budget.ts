@@ -49,6 +49,7 @@ export function categoryBody(c: CategoryBody, patch: Partial<CategoryBody> = {})
 export function useBudgetCategories() {
   return useQuery({
     queryKey: keys.budgetCategories(),
+    staleTime: 5 * 60_000,
     queryFn: ({ signal }) => api("GET /budget/categories", { signal }),
   });
 }
@@ -105,6 +106,7 @@ export function useDeleteBudgetCategory() {
 export function useBudgetTags() {
   return useQuery({
     queryKey: keys.budgetTags(),
+    staleTime: 5 * 60_000,
     queryFn: ({ signal }) => api("GET /budget/tags", { signal }),
   });
 }
@@ -261,6 +263,7 @@ export function useAiStatus() {
   useEffect(() => watchQuery(qc, keys.budgetAiStatus(), onAiStatusChange(qc)), [qc]);
   return useQuery({
     queryKey: keys.budgetAiStatus(),
+    staleTime: 10_000,
     queryFn: ({ signal }) => api("GET /budget/categorize/status", { signal }),
     refetchInterval: (q) => (q.state.data?.running ? 5000 : q.state.data?.configured ? 30_000 : false),
   });

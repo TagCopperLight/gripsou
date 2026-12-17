@@ -28,7 +28,9 @@ pub async fn trend_for(
 ) -> Result<Trend, CoreError> {
     let from = anchor.minus(months - 1).bounds().0;
     let to = anchor.bounds().1;
-    let rows = day_category_totals(pool, user_id, from, to).await?;
-    let fold = category::catch_all_expense(pool, user_id).await?;
+    let (rows, fold) = tokio::try_join!(
+        day_category_totals(pool, user_id, from, to),
+        category::catch_all_expense(pool, user_id),
+    )?;
     Ok(calc::trend(&rows, anchor, months, fold))
 }

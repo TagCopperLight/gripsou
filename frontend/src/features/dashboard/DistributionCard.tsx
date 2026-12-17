@@ -13,8 +13,9 @@ type DistributionCardProps = {
 export function DistributionCard({ className = "" }: DistributionCardProps) {
   const { t } = useTranslation();
   const { data, isPending, refetch } = useAccounts();
-  const excluded = useFxExcludedCount();
   const accounts = data ?? [];
+  const hasFxMissing = accounts.some((a) => a.fxMissing);
+  const excluded = useFxExcludedCount(undefined, hasFxMissing);
   // The middle shows net worth with overdrafts; the ring shows how what is owned is spread.
   const total = accounts.reduce((sum, a) => sum + Number(a.value), 0);
   const items = distribution(accounts).map(({ account: a, share }) => ({
@@ -33,7 +34,7 @@ export function DistributionCard({ className = "" }: DistributionCardProps) {
       centerLabel={t("common.total")}
       items={items}
       total={total}
-      fxExcluded={excluded > 0 || accounts.some((a) => a.fxMissing) ? excluded : undefined}
+      fxExcluded={hasFxMissing ? excluded : undefined}
       minSlice={MIN_DRAWN_SHARE}
       loading={isPending}
       placeholder={

@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select a.id as \"account_id!\",\n               a.name as \"name!\",\n               a.color,\n               c.institution_name,\n               c.provider_key\n        from account a\n        join connection c on c.id = a.connection_id\n        where c.user_id = $1\n          and exists (\n              select 1 from holding h\n              where h.account_id = a.id\n                and (\n                    exists (select 1 from holding_snapshot hs where hs.holding_id = h.id and hs.as_of <= user_today($1))\n                    or exists (select 1 from holding_backfill hb where hb.holding_id = h.id and hb.as_of <= user_today($1))\n                )\n          )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "color",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "color"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "institution_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "connection",
+            "name": "institution_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "provider_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "connection",
+            "name": "provider_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "99168c14988807b3703026dc7de4ccb73605249fff4062fa92e479b256da954e"
+}

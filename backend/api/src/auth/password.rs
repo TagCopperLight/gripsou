@@ -18,6 +18,19 @@ pub fn hash(plain: &str) -> Result<String, argon2::password_hash::Error> {
     Ok(hash.to_string())
 }
 
+pub async fn hash_async(plain: String) -> Result<String, ApiError> {
+    tokio::task::spawn_blocking(move || hash(&plain))
+        .await
+        .map_err(|e| ApiError::internal(format!("password hash task failed: {e}")))?
+        .map_err(ApiError::from)
+}
+
+pub async fn verify_or_dummy_async(plain: String, hash: Option<String>) -> Result<bool, ApiError> {
+    tokio::task::spawn_blocking(move || verify_or_dummy(&plain, hash.as_deref()))
+        .await
+        .map_err(|e| ApiError::internal(format!("password verify task failed: {e}")))
+}
+
 pub fn verify(plain: &str, hash: &str) -> bool {
     match PasswordHash::new(hash) {
         Ok(parsed) => Argon2::default()
@@ -73,7 +86,11 @@ pub async fn check(
     let hash = gripsou_core::repo::user::password_hash(pool, user_id)
         .await?
         .ok_or(ApiError::Unauthorized)?;
-    if !verify(password, &hash) {
+    let pw = password.to_owned();
+    let ok = tokio::task::spawn_blocking(move || verify(&pw, &hash))
+        .await
+        .map_err(|e| ApiError::internal(format!("password verify task failed: {e}")))?;
+    if !ok {
         tracing::warn!(user_id = %user_id, ip = %client.ip, "password check failed");
         return Err(ApiError::bad_request("password is incorrect"));
     }

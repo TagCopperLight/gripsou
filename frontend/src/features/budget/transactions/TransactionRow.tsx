@@ -21,8 +21,8 @@ type TransactionRowProps = {
   /** Category and date move into the description and amount cells, their columns being dropped. */
   phone: boolean;
   masked?: boolean;
+  readerCurrency?: string;
   selected: boolean;
-  anySelected: boolean;
   onToggleSelect: (id: string) => void;
   /** The clicked control comes along: the chooser is a popover anchored to it. */
   onOpenCategory: (tx: Transaction, anchor: HTMLElement) => void;
@@ -34,7 +34,7 @@ type TransactionRowProps = {
 
 /** Memoised: a ledger mounts thousands of rows and the page re-renders on every keystroke and selection click. */
 export const TransactionRow = memo(function TransactionRow({
-  tx, showChecked, phone, masked = false, selected, anySelected,
+  tx, showChecked, phone, masked = false, readerCurrency, selected,
   onToggleSelect, onOpenCategory, onOpenTags, onToggleChecked, onOpenDetail,
 }: TransactionRowProps) {
   const { t } = useTranslation();
@@ -79,22 +79,17 @@ export const TransactionRow = memo(function TransactionRow({
           ) : (
             // Both layers stay in the DOM and switch with opacity, not `display`, so keyboard users can Tab to the checkbox.
             // `:focus-visible`, not focus: a click leaves the checkbox focused and would keep it showing.
+            // Selection visibility is driven by `data-selecting` on the table wrapper so toggling the first row never re-renders siblings.
             <span className="relative inline-flex size-8 shrink-0 items-center justify-center max-md:row-span-2">
-              {!anySelected && (
-                <span className="absolute inset-0 flex items-center justify-center opacity-100 transition-opacity group-hover:opacity-0 group-has-[:focus-visible]:opacity-0">
-                  <TransactionAvatar tx={tx} />
-                </span>
-              )}
+              <span className="absolute inset-0 flex items-center justify-center opacity-100 transition-opacity group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 group-data-[selecting]/ledger:pointer-events-none group-data-[selecting]/ledger:opacity-0">
+                <TransactionAvatar tx={tx} />
+              </span>
               <Checkbox
                 data-testid="tx-select"
                 label={named(t("budget.transactions.selectRow"))}
                 checked={selected}
                 onChange={() => onToggleSelect(tx.id)}
-                className={`absolute inset-0 m-auto transition-opacity ${
-                  anySelected
-                    ? "opacity-100"
-                    : "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100"
-                }`}
+                className="absolute inset-0 m-auto opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-data-[selecting]/ledger:opacity-100"
               />
             </span>
           )}
@@ -178,7 +173,7 @@ export const TransactionRow = memo(function TransactionRow({
       <td role="cell" className={`justify-end whitespace-nowrap py-2.25 max-md:flex-col max-md:items-end max-md:justify-center ${COL_PAD.amount}`}>
         {/* Denominated in the ACCOUNT's own currency, never the reporting one. */}
         <span data-testid="tx-amount" className={dim}>
-          <MoneyHint currency={tx.currency} converted={masked ? null : tx.amountReporting} signed>
+          <MoneyHint currency={tx.currency} converted={masked ? null : tx.amountReporting} readerCurrency={readerCurrency} signed>
             <MaskedMoney masked={masked} value={tx.amount} currency={tx.currency} signed className="text-fg" />
           </MoneyHint>
         </span>

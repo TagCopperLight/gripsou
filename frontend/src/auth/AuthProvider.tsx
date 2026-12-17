@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, getAuthToken, sessionCheckDone, setAuthToken } from "../api/client";
 import { authApi, type SecondFactor } from "../api/auth";
 import type { SessionUser } from "../api/wire";
-import { startAuthentication } from "@simplewebauthn/browser";
 import { AuthContext, isCurrencyRefused, type AuthValue } from "./context";
 import i18n from "../i18n";
 import { saveLanguage } from "../i18n/savedLanguage";
@@ -76,7 +75,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithPasskey = useCallback(
     async (remember: boolean) => {
-      const { challenge, options } = await authApi.passkeyOptions();
+      const [{ challenge, options }, { startAuthentication }] = await Promise.all([
+        authApi.passkeyOptions(),
+        import("@simplewebauthn/browser"),
+      ]);
       const credential = await startAuthentication({ optionsJSON: options });
       const res = await authApi.loginWithPasskey(challenge, credential, remember);
       resetSession();

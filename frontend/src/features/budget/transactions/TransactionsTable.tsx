@@ -15,6 +15,7 @@ import { Bone, BoneRows, TextBone } from "../../../ui/Skeleton";
 type TransactionsTableProps = {
   rows: Transaction[];
   showChecked: boolean;
+  anySelected?: boolean;
   counts?: TransactionCounts;
   filtered: boolean;
   loading: boolean;
@@ -34,7 +35,7 @@ type TransactionsTableProps = {
 export function TransactionsTable(props: TransactionsTableProps) {
   const { t } = useTranslation();
   const {
-    rows, showChecked, counts, filtered, loading, stale, error, onRetry,
+    rows, showChecked, anySelected = false, counts, filtered, loading, stale, error, onRetry,
     hasNextPage, fetchingNextPage, onLoadMore, onClearFilters, onConnect, renderRow,
   } = props;
   // Infinite scroll; the button stays as the accessible fallback.
@@ -149,7 +150,7 @@ export function TransactionsTable(props: TransactionsTableProps) {
   }
 
   return (
-    <div className="flex flex-col">
+    <div className="group/ledger flex flex-col" data-selecting={anySelected || undefined}>
       {/* The tracks have floors, so a narrow viewport scrolls the table.
           The sentinel stays outside it: `overflow-x` would make it the sentinel's scroll parent and undo the preloading margin. */}
       <GridTable tracks={gridTracks(showChecked)} head={head} stale={stale}>

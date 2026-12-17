@@ -6,16 +6,18 @@ import { afterLotsSaved } from "./invalidate";
 import { PORTFOLIO_STALE_MS } from "./accounts";
 import { fxExcludedCount } from "../lib/holdings";
 
-export function useHoldings() {
+export function useHoldings(enabled = true) {
   return useQuery({
     queryKey: keys.holdings(),
     staleTime: PORTFOLIO_STALE_MS,
+    enabled,
     queryFn: ({ signal }) => api("GET /holdings", { signal }),
   });
 }
 
-export function useFxExcludedCount(accountIds?: ReadonlySet<string>): number {
-  const { data } = useHoldings();
+export function useFxExcludedCount(accountIds?: ReadonlySet<string>, enabled = true): number {
+  const { data } = useHoldings(enabled);
+  if (!enabled) return 0;
   return fxExcludedCount((data ?? []).filter((h) => !accountIds || accountIds.has(h.accountId)));
 }
 

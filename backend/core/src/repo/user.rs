@@ -81,12 +81,25 @@ pub struct UserProfile {
     pub welcome_done: bool,
 }
 
+pub async fn role_by_id(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Option<Role>, CoreError> {
+    let role = sqlx::query_scalar!(
+        r#"select role as "role: Role" from users where id = $1"#,
+        user_id,
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(role)
+}
+
 pub async fn profile_by_id(
     pool: &sqlx::PgPool,
     user_id: Uuid,
 ) -> Result<Option<UserProfile>, CoreError> {
     let Some(row) = sqlx::query!(
-        r#"select id, name, email, role as "role: Role", welcomed_at is not null as "welcome_done!"
+        r#"select id, name, email, role as "role: Role",
+                  welcomed_at is not null as "welcome_done!",
+                  prefs as "prefs!: sqlx::types::Json<prefs::DisplayPrefs>",
+                  currency, time_zone, budget_ai_enabled, budget_ai_threshold
            from users where id = $1"#,
         user_id,
     )
@@ -95,15 +108,18 @@ pub async fn profile_by_id(
     else {
         return Ok(None);
     };
-    let Some(prefs) = prefs::get(pool, user_id).await? else {
-        return Ok(None);
-    };
     Ok(Some(UserProfile {
         id: row.id,
         name: row.name,
         email: row.email,
         role: row.role,
-        prefs,
+        prefs: UserPrefs {
+            display: row.prefs.0,
+            currency: row.currency,
+            time_zone: row.time_zone,
+            budget_ai_enabled: row.budget_ai_enabled,
+            budget_ai_threshold: row.budget_ai_threshold as u8,
+        },
         welcome_done: row.welcome_done,
     }))
 }

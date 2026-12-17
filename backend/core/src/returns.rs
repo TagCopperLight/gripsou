@@ -41,6 +41,9 @@ pub fn xirr(flows: &[Flow]) -> Option<f64> {
     }
     for _ in 0..300 {
         let mid = lo + (hi - lo) / 2.0;
+        if mid == lo || mid == hi || (hi - lo) <= 1e-12 {
+            return Some(mid);
+        }
         let at_mid = npv(mid);
         if at_mid == 0.0 {
             return Some(mid);
@@ -140,32 +143,48 @@ pub fn scope_return(positions: &[&Position], flows: &[&CashFlow], today: NaiveDa
     let missing = listed(&|p| !p.complete);
     let unvalued = listed(&|p| p.complete && p.fx_missing);
 
-    let complete: Vec<&&Position> = positions
+    let complete_ids: std::collections::HashSet<Uuid> = positions
         .iter()
         .filter(|p| p.complete && !p.fx_missing)
+        .map(|p| p.holding_id)
         .collect();
-    let value: Decimal = complete.iter().map(|p| p.value).sum();
+    let value: Decimal = positions
+        .iter()
+        .filter(|p| p.complete && !p.fx_missing)
+        .map(|p| p.value)
+        .sum();
     // A dividend counts only when every position of its account in scope is complete (else it
     // may pay for a holding whose purchases we don't know), from the account's first purchase.
-    let dividend_counts = |f: &CashFlow| {
-        let mut of_account = positions.iter().filter(|p| p.account_id == f.account_id);
-        if of_account.clone().next().is_none() || !of_account.all(|p| p.complete && !p.fx_missing) {
-            return false;
+    let mut account_all_complete: std::collections::HashMap<Uuid, bool> =
+        std::collections::HashMap::new();
+    for p in positions {
+        let ok = p.complete && !p.fx_missing;
+        account_all_complete
+            .entry(p.account_id)
+            .and_modify(|v| *v &= ok)
+            .or_insert(ok);
+    }
+    let mut first_lot_by_account: std::collections::HashMap<Uuid, NaiveDate> =
+        std::collections::HashMap::new();
+    for f in flows {
+        if f.holding_id.is_some_and(|h| complete_ids.contains(&h)) {
+            first_lot_by_account
+                .entry(f.account_id)
+                .and_modify(|d| *d = (*d).min(f.day))
+                .or_insert(f.day);
         }
-        flows
-            .iter()
-            .filter(|l| l.account_id == f.account_id)
-            .filter(|l| {
-                l.holding_id
-                    .is_some_and(|h| complete.iter().any(|p| p.holding_id == h))
-            })
-            .map(|l| l.day)
-            .min()
-            .is_some_and(|first| f.day >= first)
-    };
+    }
     let counts = |f: &CashFlow| match f.holding_id {
-        Some(h) => complete.iter().any(|p| p.holding_id == h),
-        None => dividend_counts(f),
+        Some(h) => complete_ids.contains(&h),
+        None => {
+            account_all_complete
+                .get(&f.account_id)
+                .copied()
+                .unwrap_or(false)
+                && first_lot_by_account
+                    .get(&f.account_id)
+                    .is_some_and(|first| f.day >= *first)
+        }
     };
     let included: Vec<&&CashFlow> = flows.iter().filter(|f| counts(f)).collect();
     // Same flows as the return, so the two can't tell different stories about one account.

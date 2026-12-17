@@ -33,7 +33,8 @@ export function ConnectionAccountsCard({ group, shares, tagCh, masked, onHover, 
   const name = group.sourceName;
   const connections = useConnections();
   const conn = flattenConnections(connections.data ?? []).find((c) => c.id === group.connectionId);
-  const excluded = useFxExcludedCount(new Set(group.accounts.map((a) => a.id)));
+  const hasFxMissing = group.accounts.some((a) => a.fxMissing);
+  const excluded = useFxExcludedCount(hasFxMissing ? new Set(group.accounts.map((a) => a.id)) : undefined, hasFxMissing);
 
   return (
     <Surface className={`p-4 pb-3.5 md:p-5 md:pb-4.5 ${className}`}>

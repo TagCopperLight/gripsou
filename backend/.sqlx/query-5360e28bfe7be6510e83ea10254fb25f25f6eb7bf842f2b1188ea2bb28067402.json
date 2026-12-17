@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with today as (\n            select user_today($1) as d\n        )\n        select (select d from today) as \"today!\",\n               (least(\n                   coalesce((select min(t.spent_on) from transaction t\n                             join account a    on a.id = t.account_id\n                             join connection c on c.id = a.connection_id\n                             where c.user_id = $1),\n                            (select d from today)),\n                   coalesce((select min(hs.as_of) from holding_snapshot hs\n                             join holding h    on h.id = hs.holding_id\n                             join account a    on a.id = h.account_id\n                             join connection c on c.id = a.connection_id\n                             where c.user_id = $1),\n                            (select d from today)),\n                   coalesce((select min(l.acquired_on) from lot l\n                             join holding h    on h.id = l.holding_id\n                             join account a    on a.id = h.account_id\n                             join connection c on c.id = a.connection_id\n                             where c.user_id = $1),\n                            (select d from today))\n               ) - 1) as \"start_day!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "today!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "start_day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "5360e28bfe7be6510e83ea10254fb25f25f6eb7bf842f2b1188ea2bb28067402"
+}

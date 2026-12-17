@@ -250,8 +250,14 @@ pub async fn summary(
     Query(p): Query<SummaryParams>,
 ) -> Result<Json<SummaryDto>, ApiError> {
     let period = period_from(&p)?;
-    let s = overview::summary(&pool, user_id, period).await?;
-    let refs = category_refs(&pool, user_id).await?;
+    let (s, refs) = tokio::try_join!(
+        async {
+            overview::summary(&pool, user_id, period)
+                .await
+                .map_err(ApiError::from)
+        },
+        category_refs(&pool, user_id),
+    )?;
 
     let prev = s.comparison.map(|c| c.prev_month);
     let avg = s.comparison.map(|c| c.avg12);
@@ -310,8 +316,14 @@ pub async fn trend_handler(
         )));
     }
 
-    let trend = overview::trend_for(&pool, user_id, anchor, months).await?;
-    let refs = category_refs(&pool, user_id).await?;
+    let (trend, refs) = tokio::try_join!(
+        async {
+            overview::trend_for(&pool, user_id, anchor, months)
+                .await
+                .map_err(ApiError::from)
+        },
+        category_refs(&pool, user_id),
+    )?;
 
     Ok(Json(TrendDto {
         months: trend.months.iter().map(|m| m.label()).collect(),
@@ -449,14 +461,20 @@ pub async fn categorize_status(
     State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
     AuthUser { user_id, .. }: AuthUser,
 ) -> Result<Json<dto::AiStatusDto>, ApiError> {
-    let configured = gripsou_jobs::ai_configured(&pool, &jobs).await?;
-    let threshold = gripsou_core::repo::prefs::review_threshold(&pool, user_id).await?;
-    let last = ai_repo::last_run(&pool, user_id).await?;
+    let (configured, last, remaining, review_count) = tokio::try_join!(
+        gripsou_jobs::ai_configured(&pool, &jobs),
+        ai_repo::last_run(&pool, user_id),
+        ai_repo::remaining(&pool, user_id),
+        async {
+            let threshold = gripsou_core::repo::prefs::review_threshold(&pool, user_id).await?;
+            review::review_count(&pool, user_id, threshold).await
+        },
+    )?;
     Ok(Json(dto::AiStatusDto {
         configured,
         running: gripsou_jobs::ai_running(user_id),
-        remaining: ai_repo::remaining(&pool, user_id).await?,
-        review_count: review::review_count(&pool, user_id, threshold).await?,
+        remaining,
+        review_count,
         last_run: last.map(|r| dto::AiLastRunDto {
             outcome: r.outcome,
             error: r.error,

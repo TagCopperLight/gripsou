@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select min(least(\n            (select hs.as_of from holding_snapshot hs\n              where hs.holding_id = h.id\n              order by hs.as_of asc limit 1),\n            (select hb.as_of from holding_backfill hb\n              where hb.holding_id = h.id\n              order by hb.as_of asc limit 1)\n        )) as \"min_as_of?\"\n        from holding h\n        join account a    on a.id = h.account_id\n        join connection c on c.id = a.connection_id\n        where c.user_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "min_as_of?",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c5ddfbd47a5f509622170d58d515d743f6ff756bd5832db25147885ed4b1339c"
+}

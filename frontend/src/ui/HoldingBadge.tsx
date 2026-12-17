@@ -10,18 +10,30 @@ type Props = {
   className?: string;
 };
 
+// Brandfetch answers 404 for an unknown brand; remembering failed URLs avoids retrying them across mounts.
+const failedLogoUrls = new Set<string>();
+
 export function HoldingBadge({ logo, ticker, fallbackText, color, className = "" }: Props) {
   const url = logoUrl(logo);
-  // Brandfetch answers 404 for an unknown brand. Remembering the failed URL, not a flag, lets a new logo be tried.
   const [failed, setFailed] = useState<string | null>(null);
-  const shown = url !== failed ? url : null;
+  const shown = url !== null && url !== failed && !failedLogoUrls.has(url) ? url : null;
   return (
     <span
       className={`shrink-0 flex items-center justify-center overflow-hidden font-mono font-semibold text-fg ${className}`}
       style={shown ? undefined : { backgroundColor: color ?? colorForString(ticker) }}
     >
       {shown ? (
-        <img src={shown} alt="" className="size-full object-cover" onError={() => setFailed(shown)} />
+        <img
+          src={shown}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover"
+          onError={() => {
+            failedLogoUrls.add(shown);
+            setFailed(shown);
+          }}
+        />
       ) : (
         (fallbackText ?? ticker.slice(0, 2))
       )}
