@@ -22,7 +22,7 @@ step() {
 db=gripsou-ci-$$
 start_test_db() {
   image=$(sed -n 's/^ *image: *\(postgres:.*\)$/\1/p' docker/docker-compose.yml)
-  docker run -d --rm --name "$db" --tmpfs /var/lib/postgresql/data \
+  docker run -d --rm --name "$db" --tmpfs /var/lib/postgresql \
     -e POSTGRES_USER=gripsou -e POSTGRES_PASSWORD=gripsou -e POSTGRES_DB=gripsou \
     -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1::5432 \
     "$image" -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
