@@ -46,10 +46,21 @@ export function countryCode(name: string): string | null {
   return COUNTRY_CODE[name] ?? null;
 }
 
+const regionDisplayNames = new Map<string, Intl.DisplayNames>();
+
+function regionNames(lang: string): Intl.DisplayNames {
+  let dn = regionDisplayNames.get(lang);
+  if (!dn) {
+    dn = new Intl.DisplayNames([lang], { type: "region" });
+    regionDisplayNames.set(lang, dn);
+  }
+  return dn;
+}
+
 export function localizeCountry(name: string, lang: string): string {
   const code = COUNTRY_CODE[name];
   if (!code) return name;
-  return new Intl.DisplayNames([lang], { type: "region" }).of(code) ?? name;
+  return regionNames(lang).of(code) ?? name;
 }
 
 // Sectors have no Intl equivalent: translated via i18n keyed on the French name.

@@ -22,6 +22,7 @@ export function useConnections() {
   );
   return useQuery({
     queryKey: keys.connections(),
+    staleTime: 10_000,
     queryFn: ({ signal }) => api("GET /connections", { signal }),
     // Idle connections too: scheduled syncs and other tabs may finish unseen.
     refetchInterval: (query) =>
@@ -62,6 +63,7 @@ export function useSyncAllPending() {
 export function useEnabledProviders() {
   return useQuery({
     queryKey: keys.providersEnabled(),
+    staleTime: 5 * 60_000,
     queryFn: ({ signal }) => api("GET /providers/enabled", { signal }),
   });
 }

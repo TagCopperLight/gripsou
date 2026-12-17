@@ -117,7 +117,7 @@ pub async fn change_password(
 ) -> Result<StatusCode, ApiError> {
     password::validate_new(&body.new_password)?;
     password::check(&pool, &throttles, &client, user_id, &body.current_password).await?;
-    let new_hash = password::hash(&body.new_password)?;
+    let new_hash = password::hash_async(body.new_password.clone()).await?;
     gripsou_core::repo::user::update_password(&pool, user_id, &new_hash).await?;
     session::delete_all(&pool, user_id, Some(session_id)).await?;
     tracing::info!(user_id = %user_id, "password changed");

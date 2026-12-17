@@ -34,24 +34,31 @@ pub async fn net_worth_series(
     to: NaiveDate,
 ) -> Result<Vec<NetWorthRow>, CoreError> {
     let days = chart_days(pool, user_id, from, to).await?;
-
-    // Rows come ordered by day, so each day's accounts are consecutive.
-    let mut rows: Vec<NetWorthRow> = Vec::new();
-    for r in account_day_values(pool, user_id, &days).await? {
-        match rows.last_mut() {
-            Some(day) if day.as_of == r.as_of => {
-                day.net_worth = day.net_worth.zip(r.value).map(|(a, b)| a + b);
-                day.invested = day.invested.zip(r.invested).map(|(a, b)| a + b);
-                day.fx_missing |= r.fx_missing;
-            }
-            _ => rows.push(NetWorthRow {
-                as_of: r.as_of,
-                net_worth: r.value,
-                invested: r.invested,
-                fx_missing: r.fx_missing,
-            }),
-        }
-    }
+    // Aggregate per account first (matching `account_day_values` and `account_values_today`), then
+    // roll up to one row per day in SQL so only the day axis crosses the wire.
+    let rows = sqlx::query_as!(
+        NetWorthRow,
+        r#"
+        select as_of as "as_of!",
+               sum(value) as "net_worth?",
+               sum(invested) as "invested?",
+               coalesce(bool_or(fx_missing), false) as "fx_missing!"
+        from (
+            select v.as_of,
+                   fx_convert(sum(v.value), 1, v.reporting_rate) as value,
+                   fx_convert(sum(v.invested), 1, v.reporting_rate) as invested,
+                   coalesce(bool_or(v.fx_missing), false) as fx_missing
+            from holding_day_values($1, $2) v
+            group by v.as_of, v.account_id, v.reporting_rate
+        ) per_account
+        group by as_of
+        order by as_of
+        "#,
+        user_id,
+        &days,
+    )
+    .fetch_all(pool)
+    .await?;
     Ok(rows)
 }
 
@@ -61,8 +68,6 @@ struct AccountDayRow {
     color: String,
     as_of: NaiveDate,
     value: Option<Decimal>,
-    invested: Option<Decimal>,
-    fx_missing: bool,
 }
 
 /// `days` is not every day in the range: [`chart_days`] clamps and samples it first.
@@ -78,9 +83,7 @@ async fn account_day_values(
                a.name  as "name!",
                a.color as "color",
                v.as_of as "as_of!",
-               fx_convert(sum(v.value), 1, v.reporting_rate) as "value?",
-               fx_convert(sum(v.invested), 1, v.reporting_rate) as "invested?",
-               coalesce(bool_or(v.fx_missing), false) as "fx_missing!"
+               fx_convert(sum(v.value), 1, v.reporting_rate) as "value?"
         from holding_day_values($1, $2) v
         join account a on a.id = v.account_id
         group by v.as_of, a.id, a.name, a.color, v.reporting_rate
@@ -223,6 +226,18 @@ pub async fn holdings(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Vec<HoldingR
         rep as materialized (
             select unit_value from fx
             where currency = (select currency from users where id = $1)
+        ),
+        lb as materialized (
+            select * from lot_basis(
+                array(
+                    select h.id
+                    from holding h
+                    join account a    on a.id = h.account_id
+                    join connection c on c.id = a.connection_id
+                    where c.user_id = $1 and h.quantity <> 0
+                ),
+                array[user_today($1)]
+            )
         )
         select h.id            as "holding_id!",
                -- Display ticker, not the identity column: `symbol` is null on the ISIN path, so
@@ -249,14 +264,16 @@ pub async fn holdings(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Vec<HoldingR
                px.unit_price   as "price?",
                coalesce(fx_convert(v.value, 1, rep.unit_value), 0) as "value!",
                coalesce(fx_convert(v.invested, 1, rep.unit_value), 0) as "invested!",
-               lot.basis      as "invested_native!",
-               lot.mean_price as "mean_price!",
-               v.fx_missing   as "fx_missing!",
-               -- Scoped to this holding's (account, instrument) via the `lot` lateral, or another
-               -- user's buy of the same ETF would reduce it. SIGNED on purpose: flooring at zero
-               -- would hide an over-recorded state the user must open the modal to fix.
+               lb.basis        as "invested_native!",
+               case when coalesce(lb.mean_price, 0) = 0
+                    then coalesce(lb.basis / nullif(h.quantity, 0), 0)
+                    else lb.mean_price end as "mean_price!",
+               v.fx_missing    as "fx_missing!",
+               -- Scoped to this holding's (account, instrument) via `lb`, or another user's buy of
+               -- the same ETF would reduce it. SIGNED on purpose: flooring at zero would hide an
+               -- over-recorded state the user must open the modal to fix.
                case when i.kind = 'cash' then 0
-                    else h.quantity - coalesce(lot.explained_qty, 0)
+                    else h.quantity - coalesce(lb.explained_qty, 0)
                end as "unexplained_quantity!"
         from holding h
         join account a      on a.id = h.account_id
@@ -277,19 +294,12 @@ pub async fn holdings(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Vec<HoldingR
             order by hs.as_of desc
             limit 1
         ) snap on true
-        left join lateral (
-            select case when coalesce(b.mean_price, 0) = 0
-                        then coalesce(b.basis / nullif(h.quantity, 0), 0)
-                        else b.mean_price end as mean_price,
-                   b.explained_qty,
-                   b.basis
-            from lot_basis(array[h.id], array[user_today($1)]) b
-        ) lot on true
+        left join lb      on lb.holding_id = h.id
         left join grid uv on uv.instrument_id = i.id
         left join fx afx  on afx.currency = a.currency
         left join rep     on true
         cross join lateral holding_valuation(
-            h.quantity, uv.unit_value, snap.value, lot.basis, afx.unit_value, rep.unit_value
+            h.quantity, uv.unit_value, snap.value, lb.basis, afx.unit_value, rep.unit_value
         ) v
         where c.user_id = $1 and h.quantity <> 0
         order by h.id
@@ -299,26 +309,46 @@ pub async fn holdings(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Vec<HoldingR
     .fetch_all(pool)
     .await?;
 
+    // Cash rows show no sparkline (their prices are FX rates), so fetch all non-cash sparklines
+    // in one round trip. The last 30 days, not 30 rows: a row count covers a different window when
+    // the feed's cadence changes.
+    let mut spark_ids: Vec<Uuid> = bases
+        .iter()
+        .filter(|b| b.kind != "cash")
+        .map(|b| b.instrument_id)
+        .collect();
+    spark_ids.sort_unstable();
+    spark_ids.dedup();
+
+    let mut sparks: std::collections::HashMap<Uuid, Vec<Decimal>> =
+        std::collections::HashMap::with_capacity(spark_ids.len());
+    if !spark_ids.is_empty() {
+        let rows = sqlx::query!(
+            r#"
+            select instrument_id as "instrument_id!", unit_price as "unit_price!"
+            from price
+            where instrument_id = any($1)
+              and ts >= now() - interval '30 days'
+            order by instrument_id, ts
+            "#,
+            &spark_ids,
+        )
+        .fetch_all(pool)
+        .await?;
+        for r in rows {
+            sparks
+                .entry(r.instrument_id)
+                .or_default()
+                .push(r.unit_price);
+        }
+    }
+
     let mut out = Vec::with_capacity(bases.len());
     for b in bases {
-        // Cash rows show no sparkline (their prices are FX rates), so skip the query.
-        // The last 30 days, not 30 rows: a row count covers a different window when the feed's
-        // cadence changes. An intraday feed would need a sample-down (repo::series).
-        let spark: Vec<Decimal> = if b.kind == "cash" {
+        let spark = if b.kind == "cash" {
             Vec::new()
         } else {
-            sqlx::query_scalar!(
-                r#"
-                select unit_price as "unit_price!"
-                from price
-                where instrument_id = $1
-                  and ts >= now() - interval '30 days'
-                order by ts
-                "#,
-                b.instrument_id,
-            )
-            .fetch_all(pool)
-            .await?
+            sparks.get(&b.instrument_id).cloned().unwrap_or_default()
         };
 
         out.push(HoldingRow {
@@ -350,6 +380,119 @@ pub async fn holdings(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Vec<HoldingR
     Ok(out)
 }
 
+pub struct SecurityPositionRow {
+    pub holding_id: Uuid,
+    pub account_id: Uuid,
+    pub instrument_name: String,
+    pub value: Decimal,
+    pub fx_missing: bool,
+    pub unexplained_quantity: Decimal,
+}
+
+/// Non-cash holdings valued today without sparklines or composition payloads, for returns.
+pub async fn security_positions(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+) -> Result<Vec<SecurityPositionRow>, CoreError> {
+    let rows = sqlx::query_as!(
+        SecurityPositionRow,
+        r#"
+        with grid as materialized (
+            select * from valuation_grid($1, array[user_today($1)])
+        ),
+        fx as materialized (select currency, unit_value from grid where kind = 'cash'),
+        rep as materialized (
+            select unit_value from fx
+            where currency = (select currency from users where id = $1)
+        ),
+        lb as materialized (
+            select * from lot_basis(
+                array(
+                    select h.id
+                    from holding h
+                    join account a    on a.id = h.account_id
+                    join connection c on c.id = a.connection_id
+                    join instrument i on i.id = h.instrument_id
+                    where c.user_id = $1 and h.quantity <> 0 and i.kind <> 'cash'
+                ),
+                array[user_today($1)]
+            )
+        )
+        select h.id   as "holding_id!",
+               a.id   as "account_id!",
+               i.name as "instrument_name!",
+               coalesce(fx_convert(v.value, 1, rep.unit_value), 0) as "value!",
+               v.fx_missing as "fx_missing!",
+               h.quantity - coalesce(lb.explained_qty, 0) as "unexplained_quantity!"
+        from holding h
+        join account a      on a.id = h.account_id
+        join connection c   on c.id = a.connection_id
+        join instrument i   on i.id = h.instrument_id
+        left join lateral (
+            select hs.value
+            from holding_snapshot hs
+            where hs.holding_id = h.id
+            order by hs.as_of desc
+            limit 1
+        ) snap on true
+        left join lb      on lb.holding_id = h.id
+        left join grid uv on uv.instrument_id = i.id
+        left join fx afx  on afx.currency = a.currency
+        left join rep     on true
+        cross join lateral holding_valuation(
+            h.quantity, uv.unit_value, snap.value, lb.basis, afx.unit_value, rep.unit_value
+        ) v
+        where c.user_id = $1 and h.quantity <> 0 and i.kind <> 'cash'
+        order by h.id
+        "#,
+        user_id,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+pub struct AccountMetaRow {
+    pub account_id: Uuid,
+    pub name: String,
+    pub color: String,
+    pub institution_name: Option<String>,
+    pub provider_key: String,
+}
+
+/// Accounts with at least one valued holding today (matching `account_values_today`), without
+/// running a valuation pass when only display metadata is needed.
+pub async fn valued_account_meta(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+) -> Result<Vec<AccountMetaRow>, CoreError> {
+    let rows = sqlx::query_as!(
+        AccountMetaRow,
+        r#"
+        select a.id as "account_id!",
+               a.name as "name!",
+               a.color,
+               c.institution_name,
+               c.provider_key
+        from account a
+        join connection c on c.id = a.connection_id
+        where c.user_id = $1
+          and exists (
+              select 1 from holding h
+              where h.account_id = a.id
+                and (
+                    exists (select 1 from holding_snapshot hs where hs.holding_id = h.id and hs.as_of <= user_today($1))
+                    or exists (select 1 from holding_backfill hb where hb.holding_id = h.id and hb.as_of <= user_today($1))
+                )
+          )
+        "#,
+        user_id,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
 pub struct PricePointRow {
     pub ts: DateTime<Utc>,
     pub unit_price: Decimal,
@@ -370,7 +513,6 @@ pub async fn holding_prices(
     from: DateTime<Utc>,
     to: DateTime<Utc>,
 ) -> Result<Vec<PricePointRow>, CoreError> {
-    super::holding::owned_holding(pool, user_id, holding_id).await?;
     let rows = sqlx::query_as!(
         PricePointRow,
         r#"
@@ -382,7 +524,7 @@ pub async fn holding_prices(
             join account a    on a.id = h.account_id
             join connection c on c.id = a.connection_id
             join users u      on u.id = c.user_id
-            where h.id = $1 and p.ts between $2 and $3
+            where h.id = $1 and c.user_id = $4 and p.ts between $2 and $3
         ),
         rates as materialized (
             select as_of, currency, rate
@@ -392,6 +534,14 @@ pub async fn holding_prices(
                       union select acct from pts
                       union select rep from pts)
             )
+        ),
+        day_rates as materialized (
+            select d.day, d.quote, d.acct, d.rep,
+                   q.rate as q_rate, ac.rate as ac_rate, rp.rate as rp_rate
+            from (select distinct day, quote, acct, rep from pts) d
+            left join rates q  on q.as_of = d.day and q.currency = d.quote
+            left join rates ac on ac.as_of = d.day and ac.currency = d.acct
+            left join rates rp on rp.as_of = d.day and rp.currency = d.rep
         ),
         lots as (
             select h.quantity as held,
@@ -404,15 +554,13 @@ pub async fn holding_prices(
             from lot_basis(array[$1]::uuid[], array(select distinct day from pts))
         )
         select pts.ts as "ts!", pts.unit_price as "unit_price!",
-               fx_convert(pts.unit_price, q.rate, ac.rate) as "account_price?",
-               fx_convert(pts.unit_price, q.rate, rp.rate) as "reporting_price?",
+               fx_convert(pts.unit_price, dr.q_rate, dr.ac_rate) as "account_price?",
+               fx_convert(pts.unit_price, dr.q_rate, dr.rp_rate) as "reporting_price?",
                pos.qty as "qty?",
                pos.invested as "invested?",
-               fx_convert(pos.invested, ac.rate, rp.rate) as "reporting_invested?"
+               fx_convert(pos.invested, dr.ac_rate, dr.rp_rate) as "reporting_invested?"
         from pts
-        left join rates q  on q.currency = pts.quote and q.as_of = pts.day
-        left join rates ac on ac.currency = pts.acct and ac.as_of = pts.day
-        left join rates rp on rp.currency = pts.rep and rp.as_of = pts.day
+        left join day_rates dr on dr.day = pts.day and dr.quote = pts.quote
         cross join lots
         left join basis b on b.as_of = pts.day
         -- A holding with no lot at all (a balances-only provider) is held flat at its quantity.
@@ -427,9 +575,13 @@ pub async fn holding_prices(
         holding_id,
         from,
         to,
+        user_id,
     )
     .fetch_all(pool)
     .await?;
+    if rows.is_empty() {
+        super::holding::owned_holding(pool, user_id, holding_id).await?;
+    }
     Ok(rows)
 }
 

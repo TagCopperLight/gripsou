@@ -1,57 +1,62 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, name, email, role as \"role: Role\", welcomed_at is not null as \"welcome_done!\"\n           from users where id = $1",
+  "query": "select prefs as \"prefs!: Json<DisplayPrefs>\",\n                  currency, time_zone, budget_ai_enabled, budget_ai_threshold\n             from users where id = $1 for update",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
-        "type_info": "Uuid",
+        "name": "prefs!: Json<DisplayPrefs>",
+        "type_info": "Jsonb",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "id"
+            "name": "prefs"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "name",
+        "name": "currency",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "name"
+            "name": "currency"
           }
         }
       },
       {
         "ordinal": 2,
-        "name": "email",
+        "name": "time_zone",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "email"
+            "name": "time_zone"
           }
         }
       },
       {
         "ordinal": 3,
-        "name": "role: Role",
-        "type_info": "Text",
+        "name": "budget_ai_enabled",
+        "type_info": "Bool",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "role"
+            "name": "budget_ai_enabled"
           }
         }
       },
       {
         "ordinal": 4,
-        "name": "welcome_done!",
-        "type_info": "Bool",
-        "origin": "Expression"
+        "name": "budget_ai_threshold",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "budget_ai_threshold"
+          }
+        }
       }
     ],
     "parameters": {
@@ -64,8 +69,8 @@
       false,
       false,
       false,
-      null
+      false
     ]
   },
-  "hash": "53be5ee6ca34da9bdacacbd4d93be51d4e6d8158999177cafb83a089a824d3f5"
+  "hash": "43af6420d67af8fd48143a9ddbc4d6b8f1740e849e63e062c43c59b365ad204a"
 }

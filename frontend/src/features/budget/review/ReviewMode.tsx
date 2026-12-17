@@ -60,13 +60,13 @@ export function ReviewMode() {
     setState((s) => syncPending(s, pending));
   }
 
-  const lineTx = (id: string) => pending.find((p) => p.id === id) ?? snapshots[id];
+  const pendingById = useMemo(() => new Map(pending.map((p) => [p.id, p])), [pending]);
+  const lineTx = (id: string) => pendingById.get(id) ?? snapshots[id];
   const correcting = chooser.key === null ? null : lineTx(chooser.key);
 
   const busy = accept.isPending || undo.isPending || patch.isPending || applyToDescription.isPending;
   const resolvedCount = Object.keys(state.resolved).length;
-  const pendingIds = new Set(pending.map((p) => p.id));
-  const lines = state.order.filter((id) => state.resolved[id] || pendingIds.has(id));
+  const lines = state.order.filter((id) => state.resolved[id] || pendingById.has(id));
   // The list is paged, so `state.total` only counts loaded rows; the server's queue size covers the rest.
   const unloaded = Math.max(0, (status?.reviewCount ?? 0) - pending.length);
   const total = state.total + unloaded;

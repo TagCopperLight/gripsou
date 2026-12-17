@@ -32,10 +32,11 @@ pub async fn login(
         .map_or(Account::Email(&body.email), |c| Account::User(c.id));
     // Counted as a failure until the password proves right.
     let attempt = throttles.password(account, ip, Instant::now())?;
-    let ok = password::verify_or_dummy(
-        &body.password,
-        creds.as_ref().map(|c| c.password_hash.as_str()),
-    );
+    let ok = password::verify_or_dummy_async(
+        body.password.clone(),
+        creds.as_ref().map(|c| c.password_hash.clone()),
+    )
+    .await?;
     let Some(creds) = creds.filter(|_| ok) else {
         tracing::warn!(email = %body.email, ip, user_agent, "login failed");
         return Err(unauthorized());

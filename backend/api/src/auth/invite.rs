@@ -64,7 +64,7 @@ pub async fn redeem_invite(
 ) -> Result<Json<dto::LoginResponse>, ApiError> {
     let (email, name) = new_account_fields(&body.email, &body.name, &body.password)?;
     let hash = auth::hash_token_str(&token);
-    let pw_hash = password::hash(&body.password)?;
+    let pw_hash = password::hash_async(body.password.clone()).await?;
     let user_id = invite_token::redeem_invite(&pool, &hash, email, name, &pw_hash)
         .await
         .map_err(ApiError::conflict_on_unique(
@@ -84,7 +84,7 @@ pub async fn redeem_reset(
 ) -> Result<Json<dto::LoginResponse>, ApiError> {
     password::validate_new(&body.password)?;
     let hash = auth::hash_token_str(&token);
-    let pw_hash = password::hash(&body.password)?;
+    let pw_hash = password::hash_async(body.password.clone()).await?;
     let (user_id, cleared) = invite_token::redeem_reset(&pool, &hash, &pw_hash)
         .await?
         .ok_or(ApiError::NotFound("invalid token"))?;

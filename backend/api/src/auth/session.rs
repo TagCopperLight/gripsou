@@ -68,11 +68,16 @@ where
             .ok_or_else(unauthorized)?;
         tracing::Span::current().record("user_id", tracing::field::display(found.user_id));
 
-        // Failures here must not fail the request.
-        if (Utc::now() - found.last_active_at).num_seconds() >= TOUCH_THROTTLE_SECS
-            && let Err(e) = session::touch(&pool, found.id, found.remembered).await
-        {
-            tracing::warn!(error = %gripsou_core::logs::error_chain(&e), "session touch failed");
+        // Failures here must not fail or delay the request.
+        if (Utc::now() - found.last_active_at).num_seconds() >= TOUCH_THROTTLE_SECS {
+            let pool = pool.clone();
+            let session_id = found.id;
+            let remembered = found.remembered;
+            tokio::spawn(async move {
+                if let Err(e) = session::touch(&pool, session_id, remembered).await {
+                    tracing::warn!(error = %gripsou_core::logs::error_chain(&e), "session touch failed");
+                }
+            });
         }
 
         Ok(AuthUser {
@@ -106,10 +111,10 @@ pub async fn require_admin(
 ) -> Result<Response, ApiError> {
     let (mut parts, body) = request.into_parts();
     let AuthUser { user_id, .. } = AuthUser::from_request_parts(&mut parts, &pool).await?;
-    let profile = gripsou_core::repo::user::profile_by_id(&pool, user_id)
+    let role = gripsou_core::repo::user::role_by_id(&pool, user_id)
         .await?
         .ok_or(ApiError::Unauthorized)?;
-    if profile.role != Role::Admin {
+    if role != Role::Admin {
         return Err(ApiError::Forbidden("admin access required"));
     }
     parts.extensions.insert(AdminUser { user_id });

@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with grid as materialized (\n            select * from valuation_grid($1, array[user_today($1)])\n        ),\n        fx as materialized (select currency, unit_value from grid where kind = 'cash'),\n        rep as materialized (\n            select unit_value from fx\n            where currency = (select currency from users where id = $1)\n        ),\n        lb as materialized (\n            select * from lot_basis(\n                array(\n                    select h.id\n                    from holding h\n                    join account a    on a.id = h.account_id\n                    join connection c on c.id = a.connection_id\n                    join instrument i on i.id = h.instrument_id\n                    where c.user_id = $1 and h.quantity <> 0 and i.kind <> 'cash'\n                ),\n                array[user_today($1)]\n            )\n        )\n        select h.id   as \"holding_id!\",\n               a.id   as \"account_id!\",\n               i.name as \"instrument_name!\",\n               coalesce(fx_convert(v.value, 1, rep.unit_value), 0) as \"value!\",\n               v.fx_missing as \"fx_missing!\",\n               h.quantity - coalesce(lb.explained_qty, 0) as \"unexplained_quantity!\"\n        from holding h\n        join account a      on a.id = h.account_id\n        join connection c   on c.id = a.connection_id\n        join instrument i   on i.id = h.instrument_id\n        left join lateral (\n            select hs.value\n            from holding_snapshot hs\n            where hs.holding_id = h.id\n            order by hs.as_of desc\n            limit 1\n        ) snap on true\n        left join lb      on lb.holding_id = h.id\n        left join grid uv on uv.instrument_id = i.id\n        left join fx afx  on afx.currency = a.currency\n        left join rep     on true\n        cross join lateral holding_valuation(\n            h.quantity, uv.unit_value, snap.value, lb.basis, afx.unit_value, rep.unit_value\n        ) v\n        where c.user_id = $1 and h.quantity <> 0 and i.kind <> 'cash'\n        order by h.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "holding",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "account_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "instrument_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "instrument",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "value!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "fx_missing!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "unexplained_quantity!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "93041ddc43a2db801cb902da5719991d51ea26ab78df020b203afec371998fe5"
+}

@@ -30,12 +30,23 @@ function cityName(zone: string, language: string): string {
   return CITY_NAMES[language]?.[zone] ?? zone.split("/").pop()!.replaceAll("_", " ");
 }
 
+const offsetFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function offsetFormatter(zone: string): Intl.DateTimeFormat {
+  let fmt = offsetFormatters.get(zone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" });
+    offsetFormatters.set(zone, fmt);
+  }
+  return fmt;
+}
+
 function offset(zone: string, at: Date): { minutes: number; label: string } {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" })
+  const name = offsetFormatter(zone)
     .formatToParts(at)
     .find((p) => p.type === "timeZoneName")?.value ?? "GMT";
   const m = /GMT([+-])(\d+)(?::(\d+))?/.exec(name);
-  if (!m) return { minutes: 0, label: "UTC" };
+  if (!m) return { minutes: 0, label: "UTC+0" };
   const minutes = (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0));
   return { minutes, label: `UTC${name.slice(3)}` };
 }

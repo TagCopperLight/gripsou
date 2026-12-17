@@ -55,9 +55,8 @@ pub async fn fetch_prices_for_connection(
         ensure_cash_instruments_for_held_currencies(&mut conn, connection_id).await?;
     }
     let instruments = price_eligible_instruments_for_connection(pool, connection_id).await?;
-    let mut conn = pool.acquire().await?;
     for row in instruments {
-        fetch_instrument(&mut conn, providers, &row, &mut summary).await?;
+        fetch_instrument(pool, providers, &row, &mut summary).await?;
     }
 
     Ok(summary)
@@ -121,16 +120,19 @@ pub async fn ensure_fx_rate(
     if currency == pivot {
         return Ok(true);
     }
-    let mut conn = pool.acquire().await?;
-    let row = ensure_cash(&mut conn, currency).await?;
+    let row = {
+        let mut conn = pool.acquire().await?;
+        ensure_cash(&mut conn, currency).await?
+    };
     let mut summary = PriceSyncSummary::default();
-    fetch_instrument(&mut conn, providers, &row, &mut summary).await?;
-    has_fx_rate(&mut *conn, currency).await
+    fetch_instrument(pool, providers, &row, &mut summary).await?;
+    has_fx_rate(pool, currency).await
 }
 
 /// Provider failures are logged and counted, never returned; only database errors are.
+/// Acquires a pool connection only for short DB reads/writes, never across external HTTP calls.
 async fn fetch_instrument(
-    conn: &mut sqlx::PgConnection,
+    pool: &sqlx::PgPool,
     providers: &[Box<dyn PriceProvider>],
     row: &InstrumentRow,
     summary: &mut PriceSyncSummary,
@@ -141,7 +143,10 @@ async fn fetch_instrument(
         return Ok(());
     };
 
-    let latest = latest_price_ts(conn, row.id).await?;
+    let latest = {
+        let mut conn = pool.acquire().await?;
+        latest_price_ts(&mut conn, row.id).await?
+    };
     if latest.map(|ts| ts.date_naive()) == Some(market_today()) {
         summary.skipped_fresh += 1;
         return Ok(());
@@ -155,12 +160,14 @@ async fn fetch_instrument(
             }
             match provider.resolve_symbol(&iref).await {
                 Ok(Some(s)) => {
-                    set_symbol(conn, row.id, provider.key(), &s).await?;
+                    let mut conn = pool.acquire().await?;
+                    set_symbol(&mut conn, row.id, provider.key(), &s).await?;
                     summary.resolved += 1;
                     s
                 }
                 Ok(None) => {
-                    mark_unresolved(conn, row.id, provider.key()).await?;
+                    let mut conn = pool.acquire().await?;
+                    mark_unresolved(&mut conn, row.id, provider.key()).await?;
                     summary.unresolved += 1;
                     return Ok(());
                 }
@@ -201,7 +208,8 @@ async fn fetch_instrument(
             }
             let batch: Vec<(chrono::DateTime<chrono::Utc>, rust_decimal::Decimal)> =
                 points.iter().map(|p| (p.ts, p.unit_price)).collect();
-            let written = insert_prices(conn, row.id, &batch, &currency).await?;
+            let mut conn = pool.acquire().await?;
+            let written = insert_prices(&mut conn, row.id, &batch, &currency).await?;
             summary.prices_inserted += written as usize;
         }
         Err(e) => {

@@ -81,11 +81,22 @@ export function formatRelative(
   return formatDate(value, options);
 }
 
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dayFormatter(timeZone: string): Intl.DateTimeFormat {
+  let fmt = dayFormatters.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    });
+    dayFormatters.set(timeZone, fmt);
+  }
+  return fmt;
+}
+
 export function zonedDay(value: Date | number | string = new Date(), timeZone = getPrefs().timeZone): string {
   const d = value instanceof Date ? value : new Date(value);
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(d);
+  const parts = dayFormatter(timeZone).formatToParts(d);
   const part = (type: string) => parts.find((p) => p.type === type)!.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
 }

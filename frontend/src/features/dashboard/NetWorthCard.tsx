@@ -30,7 +30,7 @@ export function NetWorthCard({ className = "" }: { className?: string }) {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [unit, setUnit] = useState<ChartUnit>("value");
   const { data, isPending, isPlaceholderData, refetch } = useNetWorth(range);
-  const excluded = useFxExcludedCount();
+  const excluded = useFxExcludedCount(undefined, Boolean(data?.summary.fxMissing));
   const ready = data !== undefined;
   // No points means no accounts: a 0 € headline, gain pill and flat line would only look like data.
   const empty = ready && data.points.length === 0;

@@ -30,8 +30,10 @@ pub async fn investment_returns(
     State(pool): State<PgPool>,
     AuthUser { user_id, .. }: AuthUser,
 ) -> Result<Json<dto::InvestmentReturns>, ApiError> {
-    let inputs = gripsou_core::repo::returns::load(&pool, user_id).await?;
-    let accounts = gripsou_core::repo::valuation::accounts(&pool, user_id).await?;
+    let (inputs, accounts) = tokio::try_join!(
+        gripsou_core::repo::returns::load(&pool, user_id),
+        gripsou_core::repo::valuation::valued_account_meta(&pool, user_id),
+    )?;
     let r = gripsou_core::returns::returns(&inputs.positions, &inputs.flows, inputs.today);
 
     // Fails only for an account never synced.
@@ -44,7 +46,10 @@ pub async fn investment_returns(
                 id: a.account_id.to_string(),
                 name: acc.name.clone(),
                 color: acc.color.clone(),
-                source: crate::accounts::dto::source_name(acc),
+                source: crate::accounts::dto::source_name_parts(
+                    acc.institution_name.as_deref(),
+                    &acc.provider_key,
+                ),
                 missing: a
                     .figures
                     .missing

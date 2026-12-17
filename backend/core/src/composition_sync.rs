@@ -22,7 +22,6 @@ pub async fn fetch_composition_for_connection(
 ) -> Result<CompositionSyncSummary, CoreError> {
     let mut summary = CompositionSyncSummary::default();
     let instruments = composition_eligible_instruments_for_connection(pool, connection_id).await?;
-    let mut conn = pool.acquire().await?;
 
     for row in instruments {
         let iref = row.instrument_ref();
@@ -31,11 +30,13 @@ pub async fn fetch_composition_for_connection(
             Some(s) => s.to_string(),
             None => match provider.resolve_symbol(&iref).await {
                 Ok(Some(s)) => {
+                    let mut conn = pool.acquire().await?;
                     set_symbol(&mut conn, row.id, provider.key(), &s).await?;
                     summary.resolved += 1;
                     s
                 }
                 Ok(None) => {
+                    let mut conn = pool.acquire().await?;
                     mark_composition_none(&mut conn, row.id).await?;
                     summary.unresolved += 1;
                     continue;
@@ -57,10 +58,12 @@ pub async fn fetch_composition_for_connection(
             // A symbol whose page has no breakdown is marked `none`, never stored as an empty composition, so it
             // leaves future passes.
             Ok(comp) if comp.countries.is_empty() && comp.sectors.is_empty() => {
+                let mut conn = pool.acquire().await?;
                 mark_composition_none(&mut conn, row.id).await?;
                 summary.unresolved += 1;
             }
             Ok(comp) => {
+                let mut conn = pool.acquire().await?;
                 set_composition(&mut conn, row.id, &comp).await?;
                 summary.fetched += 1;
             }

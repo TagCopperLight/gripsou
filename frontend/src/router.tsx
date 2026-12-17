@@ -2,34 +2,37 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   redirect,
   Outlet,
 } from "@tanstack/react-router";
 import { RootLayout } from "./shell/RootLayout";
 import { CrashPage } from "./shell/CrashPage";
-import { Dashboard } from "./features/dashboard/Dashboard";
-import { Accounts } from "./features/accounts/Accounts";
-import { Investments } from "./features/investments/Investments";
-import { Budget } from "./features/budget/Budget";
-import { BudgetOverview } from "./features/budget/overview/Overview";
-import { TransactionsMode } from "./features/budget/transactions/TransactionsMode";
-import { ReviewMode } from "./features/budget/review/ReviewMode";
-import { Login } from "./features/auth/Login";
-import { SettingsHome, SettingsLayout } from "./features/settings/SettingsLayout";
 import { isPhone } from "./ui/usePhone";
-import { SettingsGeneral } from "./features/settings/general/General";
-import { SettingsAccount } from "./features/settings/account/Account";
-import { SettingsConnections } from "./features/connections/Connections";
-import { SettingsBudget } from "./features/budget/settings/Budget";
-import { SettingsUsers } from "./features/settings/users/Users";
-import { SettingsServer } from "./features/settings/server/Server";
-import { ConnectionCallback } from "./features/connections/ConnectionCallback";
-import { Invite } from "./features/auth/Invite";
-import { Reset } from "./features/auth/Reset";
-import { Welcome } from "./features/welcome/Welcome";
-import { Setup } from "./features/setup/Setup";
 import type { AuthValue } from "./auth/context";
 import { scrollRestorationOptions } from "./lib/scroll";
+
+const Dashboard = lazyRouteComponent(() => import("./features/dashboard/Dashboard"), "Dashboard");
+const Accounts = lazyRouteComponent(() => import("./features/accounts/Accounts"), "Accounts");
+const Investments = lazyRouteComponent(() => import("./features/investments/Investments"), "Investments");
+const Budget = lazyRouteComponent(() => import("./features/budget/Budget"), "Budget");
+const BudgetOverview = lazyRouteComponent(() => import("./features/budget/overview/Overview"), "BudgetOverview");
+const TransactionsMode = lazyRouteComponent(() => import("./features/budget/transactions/TransactionsMode"), "TransactionsMode");
+const ReviewMode = lazyRouteComponent(() => import("./features/budget/review/ReviewMode"), "ReviewMode");
+const Login = lazyRouteComponent(() => import("./features/auth/Login"), "Login");
+const SettingsLayout = lazyRouteComponent(() => import("./features/settings/SettingsLayout"), "SettingsLayout");
+const SettingsHome = lazyRouteComponent(() => import("./features/settings/SettingsLayout"), "SettingsHome");
+const SettingsGeneral = lazyRouteComponent(() => import("./features/settings/general/General"), "SettingsGeneral");
+const SettingsAccount = lazyRouteComponent(() => import("./features/settings/account/Account"), "SettingsAccount");
+const SettingsConnections = lazyRouteComponent(() => import("./features/connections/Connections"), "SettingsConnections");
+const SettingsBudget = lazyRouteComponent(() => import("./features/budget/settings/Budget"), "SettingsBudget");
+const SettingsUsers = lazyRouteComponent(() => import("./features/settings/users/Users"), "SettingsUsers");
+const SettingsServer = lazyRouteComponent(() => import("./features/settings/server/Server"), "SettingsServer");
+const ConnectionCallback = lazyRouteComponent(() => import("./features/connections/ConnectionCallback"), "ConnectionCallback");
+const Invite = lazyRouteComponent(() => import("./features/auth/Invite"), "Invite");
+const Reset = lazyRouteComponent(() => import("./features/auth/Reset"), "Reset");
+const Welcome = lazyRouteComponent(() => import("./features/welcome/Welcome"), "Welcome");
+const Setup = lazyRouteComponent(() => import("./features/setup/Setup"), "Setup");
 
 type RouterContext = { auth: AuthValue };
 
@@ -268,6 +271,7 @@ export const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   context: { auth: undefined! },
+  defaultPreload: "intent",
   defaultErrorComponent: CrashPage,
   ...scrollRestorationOptions,
 });

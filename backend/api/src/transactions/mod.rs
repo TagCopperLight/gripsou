@@ -92,8 +92,12 @@ pub async fn transactions(
 ) -> Result<Json<Vec<dto::Transaction>>, ApiError> {
     let filters = p.filters(&pool, user_id).await?;
     let rows = repo::transactions(&pool, user_id, &filters).await?;
-    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
-    let mut tags = repo::tags_for_transactions(&pool, user_id, &ids).await?;
+    let mut tags = if rows.is_empty() {
+        std::collections::HashMap::new()
+    } else {
+        let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+        repo::tags_for_transactions(&pool, user_id, &ids).await?
+    };
     let providers = jobs.providers();
     Ok(Json(
         rows.into_iter()

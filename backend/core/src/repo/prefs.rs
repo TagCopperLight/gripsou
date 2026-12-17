@@ -154,10 +154,16 @@ pub async fn patch_prefs(
     patch: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<bool, PrefsError> {
     let mut tx = pool.begin().await?;
-    sqlx::query!("select 1 as x from users where id = $1 for update", user_id)
-        .fetch_optional(&mut *tx)
-        .await?;
-    let Some(stored) = get(&mut *tx, user_id).await? else {
+    let Some(stored) = sqlx::query_as!(
+        PrefsRow,
+        r#"select prefs as "prefs!: Json<DisplayPrefs>",
+                  currency, time_zone, budget_ai_enabled, budget_ai_threshold
+             from users where id = $1 for update"#,
+        user_id,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .map(UserPrefs::from) else {
         return Ok(false);
     };
 

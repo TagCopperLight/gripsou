@@ -36,6 +36,7 @@ export function useAccountSeries(range: Range) {
 export function useAccountTypes() {
   return useQuery({
     queryKey: keys.accountTypes(),
+    staleTime: Infinity,
     queryFn: ({ signal }) => api("GET /account-types", { signal }),
   });
 }

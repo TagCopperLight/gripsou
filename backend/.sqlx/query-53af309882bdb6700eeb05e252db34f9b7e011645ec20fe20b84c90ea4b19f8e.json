@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        select h.id as \"holding_id!\", h.account_id as \"account_id!\", i.name as \"name!\",\n               b.explained_qty as \"explained!\"\n        from holding h\n        join account a    on a.id = h.account_id\n        join connection c on c.id = a.connection_id\n        join instrument i on i.id = h.instrument_id\n        cross join lateral lot_basis(array[h.id], array[user_today($1)]) b\n        where c.user_id = $1 and h.quantity = 0 and i.kind <> 'cash'\n          and exists (select 1 from lot l where l.holding_id = h.id)\n        ",
+  "query": "\n        with sold as materialized (\n            select h.id as holding_id, h.account_id, i.name\n            from holding h\n            join account a    on a.id = h.account_id\n            join connection c on c.id = a.connection_id\n            join instrument i on i.id = h.instrument_id\n            where c.user_id = $1 and h.quantity = 0 and i.kind <> 'cash'\n              and exists (select 1 from lot l where l.holding_id = h.id)\n        ),\n        lb as (\n            select * from lot_basis(\n                array(select holding_id from sold),\n                array[user_today($1)]\n            )\n        )\n        select s.holding_id as \"holding_id!\", s.account_id as \"account_id!\",\n               s.name as \"name!\", lb.explained_qty as \"explained!\"\n        from sold s\n        join lb on lb.holding_id = s.holding_id\n        ",
   "describe": {
     "columns": [
       {
@@ -55,5 +55,5 @@
       null
     ]
   },
-  "hash": "28b0177a0fd5edc6766e57b5c3e558127717c886f750f94ca46a63050a578ef8"
+  "hash": "53af309882bdb6700eeb05e252db34f9b7e011645ec20fe20b84c90ea4b19f8e"
 }

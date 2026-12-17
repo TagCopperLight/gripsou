@@ -30,15 +30,14 @@ pub async fn status(
     State(pool): State<PgPool>,
     AuthUser { user_id, .. }: AuthUser,
 ) -> Result<Json<dto::MfaStatus>, ApiError> {
-    let st = mfa::status(&pool, user_id).await?;
+    let (st, passkeys) = tokio::try_join!(
+        mfa::status(&pool, user_id),
+        gripsou_core::repo::passkey::list(&pool, user_id),
+    )?;
     Ok(Json(dto::MfaStatus {
         totp: st.totp,
         recovery_remaining: st.recovery_remaining,
-        passkeys: gripsou_core::repo::passkey::list(&pool, user_id)
-            .await?
-            .into_iter()
-            .map(Into::into)
-            .collect(),
+        passkeys: passkeys.into_iter().map(Into::into).collect(),
     }))
 }
 

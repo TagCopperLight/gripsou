@@ -159,7 +159,6 @@ function TrendChart({ trend, onSelectMonth, masked }: {
   return (
     <ReactECharts
       option={option}
-      opts={{ renderer: "svg" }}
       notMerge
       onEvents={onEvents}
       style={{ height: HEIGHT, width: "100%" }}

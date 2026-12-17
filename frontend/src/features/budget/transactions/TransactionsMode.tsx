@@ -61,25 +61,34 @@ export function TransactionsMode() {
   const { start: startWrite, fail: onWriteError } = writes;
 
   const rows = useMemo(() => list.data?.pages.flat() ?? [], [list.data]);
+  const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   // An id, not a snapshot: the sheet follows the row through its edits.
   const [detailId, setDetailId] = useState<string | null>(null);
-  const detail = detailId ? (rows.find((r) => r.id === detailId) ?? null) : null;
+  const detail = detailId ? (rowById.get(detailId) ?? null) : null;
   const onOpenDetail = useCallback((tx: Transaction) => setDetailId(tx.id), []);
 
   // "All shown" is totalled by the server; an explicit selection is summed here.
-  const selectionTotal =
-    selection.mode === "allShown"
-      ? (counts.data?.matchingTotal ?? "0")
-      : sumDecimals(
-          rows
-            .filter((r) => selection.ids.has(r.id) && r.amountReporting !== null)
-            .map((r) => r.amountReporting!),
-        );
-  const selectionFxMissing =
-    selection.mode === "allShown"
-      ? Boolean(counts.data?.fxMissing)
-      : rows.some((r) => selection.ids.has(r.id) && r.amountReporting === null);
-  const chosen = chooserId ? (rows.find((r) => r.id === chooserId) ?? null) : null;
+  const { selectionTotal, selectionFxMissing } = useMemo(() => {
+    if (selection.mode === "allShown") {
+      return {
+        selectionTotal: counts.data?.matchingTotal ?? "0",
+        selectionFxMissing: Boolean(counts.data?.fxMissing),
+      };
+    }
+    if (selection.ids.size === 0) {
+      return { selectionTotal: "0", selectionFxMissing: false };
+    }
+    const amounts: string[] = [];
+    let fxMissing = false;
+    for (const id of selection.ids) {
+      const r = rowById.get(id);
+      if (!r) continue;
+      if (r.amountReporting === null) fxMissing = true;
+      else amounts.push(r.amountReporting);
+    }
+    return { selectionTotal: sumDecimals(amounts), selectionFxMissing: fxMissing };
+  }, [selection, counts.data?.matchingTotal, counts.data?.fxMissing, rowById]);
+  const chosen = chooserId ? (rowById.get(chooserId) ?? null) : null;
   const categoryFor = chooserKind === "category" ? chosen : null;
   const tagsFor = chooserKind === "tags" ? chosen : null;
 
@@ -177,6 +186,7 @@ export function TransactionsMode() {
           <TransactionsTable
             rows={rows}
             showChecked={prefs.showChecked}
+            anySelected={anySelected}
             counts={counts.data}
             filtered={isFiltered(filters)}
             loading={list.isPending}
@@ -195,8 +205,8 @@ export function TransactionsMode() {
                 showChecked={prefs.showChecked}
                 phone={phone}
                 masked={privacy.masked}
+                readerCurrency={prefs.currency}
                 selected={row.source !== "lot" && isSelected(row.id)}
-                anySelected={anySelected}
                 onToggleSelect={toggleRow}
                 onOpenCategory={onOpenCategory}
                 onOpenTags={onOpenTags}

@@ -128,15 +128,16 @@ pub fn router(
                 .then(|| HeaderValue::from_static("public, max-age=31536000, immutable"))
         },
     );
-    // Nothing in front of the app is assumed to compress: the JavaScript shrinks to about a third.
     let static_files = Router::new()
         .nest_service("/assets", assets)
-        .fallback_service(ServeDir::new(static_dir).not_found_service(ServeFile::new(index_html)))
-        .layer(CompressionLayer::new());
+        .fallback_service(ServeDir::new(static_dir).not_found_service(ServeFile::new(index_html)));
 
+    // Nothing in front of the app is assumed to compress: both the SPA bundle and JSON API
+    // payloads shrink substantially under gzip/brotli.
     Router::new()
         .nest("/api", api.layer(trace_layer))
         .merge(static_files)
+        .layer(CompressionLayer::new())
         .layer(axum::middleware::from_fn(
             security_headers::security_headers,
         ))

@@ -32,7 +32,6 @@ function renderRow(over: Partial<Transaction> = {}, props: Record<string, unknow
           showChecked={false}
           phone={false}
           selected={false}
-          anySelected={false}
           {...handlers}
           {...props}
         />
@@ -67,7 +66,7 @@ describe("TransactionRow", () => {
         source: "lot", type: "buy", description: null, ticker: "CW8",
         quantity: "3", unitPrice: "512.30", amount: "-1536.90",
       },
-      { showChecked: true, anySelected: true },
+      { showChecked: true },
     );
     expect(screen.queryByTestId("tx-select")).toBeNull();
     expect(screen.queryByTestId("tx-checked")).toBeNull();
@@ -75,10 +74,11 @@ describe("TransactionRow", () => {
   });
 
   it("swaps the avatar for a checkbox once anything is selected", () => {
-    const h = renderRow({}, { anySelected: true, selected: true });
-    expect(screen.queryByTestId("tx-avatar")).toBeNull();
+    const h = renderRow({}, { selected: true });
     const box = screen.getByTestId("tx-select");
     expect(box).toBeChecked();
+    expect(box.parentElement?.className).toContain("group-data-[selecting]/ledger:opacity-100");
+    expect(screen.getByTestId("tx-avatar").parentElement?.className).toContain("group-data-[selecting]/ledger:opacity-0");
     fireEvent.click(box);
     expect(h.onToggleSelect).toHaveBeenCalledWith("t1");
   });
@@ -95,7 +95,7 @@ describe("TransactionRow", () => {
 
   it("keeps the selection checkbox reachable by keyboard even before anything is selected", () => {
     // jsdom ignores Tailwind: this proves the checkbox is in the DOM, not `hidden`, and clickable without hover.
-    const h = renderRow({}, { anySelected: false, selected: false });
+    const h = renderRow({}, { selected: false });
     const box = screen.getByRole("checkbox", { name: "Select this transaction: ALDI SARL 1234" });
     expect(box).toBe(screen.getByTestId("tx-select"));
     expect(box.className).not.toMatch(/(^|\s)hidden(\s|$)/);

@@ -17,7 +17,7 @@ export default defineConfig(async ({ mode }) => ({
     },
   },
   build: {
-    chunkSizeWarningLimit: 1800,
+    chunkSizeWarningLimit: 600,
   },
   test: {
     environment: 'jsdom',

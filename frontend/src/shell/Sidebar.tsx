@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   ChartColumn,
   LayoutDashboard,
+  ReceiptEuro,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -11,7 +12,6 @@ import { Avatar } from "../ui/Avatar";
 import { Bone, Skeleton, TextBone } from "../ui/Skeleton";
 import { useAuth } from "../auth/context";
 import { useHealth } from "../api/health";
-import { BudgetIcon } from "../features/budget/budgetIcons";
 
 type NavItem = {
   to: string;
@@ -23,7 +23,7 @@ const navItems: NavItem[] = [
   { to: "/", labelKey: "nav.dashboard", icon: LayoutDashboard },
   { to: "/accounts", labelKey: "nav.accounts", icon: Wallet },
   { to: "/investments", labelKey: "nav.investments", icon: ChartColumn },
-  { to: "/budget", labelKey: "nav.budget", icon: BudgetIcon },
+  { to: "/budget", labelKey: "nav.budget", icon: ReceiptEuro },
 ];
 
 /** On a phone each link is an equal-width tab of the bottom bar. */
