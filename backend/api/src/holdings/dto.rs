@@ -48,16 +48,18 @@ impl Holding {
         let price_currency = r.unit_price_currency().to_string();
         let value_native = r.value_native().map(|v| v.to_string());
         let spark = r.spark().map(|s| s.iter().map(|d| d.to_string()).collect());
+        let logo = logos.instrument(
+            &r.kind,
+            &r.instrument_name,
+            r.instrument_isin.as_deref(),
+            r.instrument_symbol.as_deref(),
+        );
         Holding {
             id: r.holding_id.to_string(),
             ticker: r.symbol.unwrap_or_else(|| r.currency.clone()),
             name: r.instrument_name,
             kind,
-            logo: logos.instrument(
-                &r.kind,
-                r.instrument_isin.as_deref(),
-                r.instrument_symbol.as_deref(),
-            ),
+            logo,
             account_id: r.account_id.to_string(),
             account_name: r.account_name,
             account_color: r.account_color,

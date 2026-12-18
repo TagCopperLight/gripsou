@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, Repeat, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 
 import { safeBudgetColor } from "../../lib/budget";
-import { logoUrl } from "../../lib/logo";
+import { useLogo } from "../../lib/useLogo";
 import { tint } from "../../lib/color";
 import { CategoryIcon } from "./CategoryIcon";
 import type { Transaction } from "../../api/wire";
@@ -22,14 +22,19 @@ function genericIconKey(tx: Transaction): keyof typeof GENERIC_ICONS {
 }
 
 export function TransactionAvatar({ tx }: { tx: Transaction }) {
-  const logo = tx.source === "lot" ? logoUrl(tx.logo) : null;
-  if (logo) {
+  const logo = useLogo(tx.source === "lot" ? tx.logo : null);
+  if (logo.url) {
     return (
-      <span
-        data-testid="tx-avatar"
-        style={{ backgroundImage: `url(${logo})` }}
-        className="inline-flex size-8 shrink-0 rounded-lg bg-cover bg-center"
-      />
+      <span data-testid="tx-avatar" className="inline-flex size-8 shrink-0 overflow-hidden rounded-lg">
+        <img
+          src={logo.url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover"
+          onError={logo.onError}
+        />
+      </span>
     );
   }
   if (tx.categoryId) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import { TransactionAvatar } from "./TransactionAvatar";
 import type { Transaction } from "../../api/wire";
@@ -38,13 +38,21 @@ describe("TransactionAvatar", () => {
         tx={tx({ source: "lot", ticker: "SPCX", logo: "https://cdn.brandfetch.io/isin/US84615Q1031" })}
       />,
     );
-    expect(screen.getByTestId("tx-avatar").style.backgroundImage).toContain("US84615Q1031");
+    expect(screen.getByTestId("tx-avatar").querySelector("img")?.src).toContain("US84615Q1031");
   });
 
   it("keeps the generic lot glyph when the instrument has no logo", () => {
     render(<TransactionAvatar tx={tx({ source: "lot", ticker: "SPCX", logo: null })} />);
     const el = screen.getByTestId("tx-avatar");
-    expect(el.style.backgroundImage).toBe("");
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.querySelector("svg")).not.toBeNull();
+  });
+
+  it("falls back to the generic lot glyph when the logo fails to load", () => {
+    render(<TransactionAvatar tx={tx({ source: "lot", ticker: "SPCX", logo: "https://cdn.example/missing" })} />);
+    fireEvent.error(screen.getByTestId("tx-avatar").querySelector("img")!);
+    const el = screen.getByTestId("tx-avatar");
+    expect(el.querySelector("img")).toBeNull();
     expect(el.querySelector("svg")).not.toBeNull();
   });
 });
