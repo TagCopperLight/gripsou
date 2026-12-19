@@ -2,7 +2,7 @@ use gripsou_core::budget::vocab::AiRunOutcome;
 use gripsou_core::testkit::seed_user_and_connection;
 use std::collections::BTreeMap;
 
-use gripsou_core::budget::ai_cost::usage_report;
+use gripsou_core::budget::ai_cost::{cost_of, usage_report};
 use gripsou_core::categorize::Usage;
 use gripsou_core::repo::budget::ai::{finish_run, record_usage, start_run, usage_by_model};
 use gripsou_core::repo::settings::{ModelPrice, budget_ai_prices, set_budget_ai_prices};
@@ -183,4 +183,15 @@ async fn a_run_with_one_unreported_call_counts_as_without_usage(
     assert_eq!(rows[0].tokens_in, 500, "the known calls still count");
     assert_eq!(rows[0].tokens_out, 50);
     Ok(())
+}
+
+#[test]
+fn cost_is_per_million_tokens() {
+    let p = ModelPrice {
+        input: Decimal::new(10, 2),
+        output: Decimal::new(40, 2),
+    };
+    assert_eq!(cost_of(1_000_000, 500_000, &p), Decimal::new(30, 2));
+    assert_eq!(cost_of(0, 0, &p), Decimal::ZERO);
+    assert_eq!(cost_of(1, 0, &p), Decimal::new(1, 7));
 }

@@ -1,10 +1,11 @@
 use chrono::NaiveDate;
+use gripsou_core::dto::Composition;
 use gripsou_core::dto::SyncResult;
 use gripsou_core::ingest::ingest;
 use gripsou_core::repo::account::upsert_account;
 use gripsou_core::repo::holding::upsert_holding;
 use gripsou_core::repo::instrument::resolve_instrument;
-use gripsou_core::repo::valuation;
+use gripsou_core::repo::valuation::{self, HoldingRow};
 use gripsou_core::testkit::{
     self, Lot, cash_holding, checking_account, equity_holding, holding_ids, insert_price_on,
     seed_connection, seed_equity_holding, stamp_on,
@@ -2289,4 +2290,46 @@ async fn accounts_in_the_readers_currency_have_native_equal_value(
     assert_eq!(rows[0].currency, "EUR");
     assert_eq!(rows[0].value_native, Some(rows[0].value));
     Ok(())
+}
+
+fn holding_row(kind: &str, composition: Option<Composition>) -> HoldingRow {
+    HoldingRow {
+        holding_id: Uuid::nil(),
+        symbol: None,
+        instrument_name: "X".into(),
+        kind: kind.into(),
+        instrument_isin: None,
+        instrument_symbol: None,
+        currency: "EUR".into(),
+        price_currency: None,
+        account_currency: "EUR".into(),
+        account_id: Uuid::nil(),
+        account_name: "A".into(),
+        account_color: "#000000".into(),
+        type_key: "brokerage".into(),
+        quantity: Decimal::ONE,
+        price: None,
+        spark: vec![],
+        composition,
+        value: Decimal::ZERO,
+        invested: Decimal::ZERO,
+        invested_native: Decimal::ZERO,
+        fx_missing: false,
+        unexplained_quantity: Decimal::ZERO,
+        mean_price: Decimal::ZERO,
+    }
+}
+
+#[test]
+fn display_kind_promotes_only_an_equity_with_a_composition() {
+    let some = || {
+        Some(Composition {
+            countries: vec![],
+            sectors: vec![],
+        })
+    };
+    assert_eq!(holding_row("equity", some()).display_kind(), "etf");
+    assert_eq!(holding_row("equity", None).display_kind(), "equity");
+    assert_eq!(holding_row("cash", some()).display_kind(), "cash");
+    assert_eq!(holding_row("etf", None).display_kind(), "etf");
 }

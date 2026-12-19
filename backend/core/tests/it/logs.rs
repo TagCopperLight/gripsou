@@ -1,5 +1,5 @@
 use chrono::{Duration, Utc};
-use gripsou_core::logs::LogLine;
+use gripsou_core::logs::{LogLine, error_chain};
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -160,4 +160,62 @@ async fn a_nul_in_a_field_or_the_message_does_not_lose_the_batch(pool: PgPool) {
     assert_eq!(fields["error"], "badvalue");
     assert_eq!(fields["reason"], "rs");
     assert_eq!(fields["connection_id"], "cspan");
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("outer failed")]
+struct Outer(#[source] Inner);
+
+#[derive(Debug, thiserror::Error)]
+#[error("inner timed out")]
+struct Inner;
+
+#[test]
+fn error_chain_joins_every_cause() {
+    assert_eq!(error_chain(&Outer(Inner)), "outer failed: inner timed out");
+}
+
+#[test]
+fn error_chain_of_a_leaf_is_its_message() {
+    assert_eq!(error_chain(&Inner), "inner timed out");
+}
+
+const TERMINAL_CHILD: &str = "GRIPSOU_TERMINAL_CHILD";
+
+#[test]
+fn uuids_print_shortened_and_everything_else_as_before() {
+    let id = "1fe32d5a-d04f-490a-8771-529996fbfaee";
+    if std::env::var_os(TERMINAL_CHILD).is_some() {
+        let _writer = gripsou_core::logs::install(tracing_subscriber::EnvFilter::new("info"));
+        let span = tracing::info_span!("sync", sync_id = %id, trigger = "manual");
+        span.in_scope(|| {
+            tracing::info!(connection_id = %id, accounts = 2, "sync finished");
+        });
+        return;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "logs::uuids_print_shortened_and_everything_else_as_before",
+            "--exact",
+            "--nocapture",
+            "--color=never",
+        ])
+        .env(TERMINAL_CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let line = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        line.contains(r#"sync{sync_id=1fe32d5a trigger="manual"}"#),
+        "{line}"
+    );
+    assert!(
+        line.contains("sync finished connection_id=1fe32d5a accounts=2"),
+        "{line}"
+    );
+    assert!(!line.contains(id), "{line}");
+    assert!(
+        !line.contains('\x1b'),
+        "no colour when stdout is not a terminal: {line}"
+    );
 }

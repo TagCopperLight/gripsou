@@ -624,15 +624,3 @@ pub async fn account_series(
         .collect();
     Ok(rows)
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn display_kind_promotes_only_an_equity_with_a_composition() {
-        use super::display_kind;
-        assert_eq!(display_kind("equity", true), "etf");
-        assert_eq!(display_kind("equity", false), "equity");
-        assert_eq!(display_kind("cash", true), "cash");
-        assert_eq!(display_kind("etf", false), "etf");
-    }
-}

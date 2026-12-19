@@ -1,3 +1,4 @@
+use gripsou_core::provider_config::{ProviderConfig, ProviderKind, Switches};
 use gripsou_core::repo::provider_config::{load, set_field};
 use gripsou_core::testkit;
 use sqlx::PgPool;
@@ -66,4 +67,32 @@ async fn a_bundle_under_another_key_is_reported_not_fatal(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(c.get("jev", "api_key"), Some("k2"));
+}
+
+#[test]
+fn set_then_remove_drops_the_empty_provider() {
+    let mut c = ProviderConfig::default();
+    c.set("jev", "api_key", Some("k".into()));
+    assert_eq!(c.get("jev", "api_key"), Some("k"));
+    c.set("jev", "api_key", None);
+    assert_eq!(c.provider("jev"), None);
+}
+
+#[test]
+fn an_unswitched_provider_follows_its_kind() {
+    let mut s = Switches::default();
+    assert!(s.is_on("yahoo", ProviderKind::Prices));
+    assert!(!s.is_on("jev", ProviderKind::Categorize));
+    s.set("yahoo", false);
+    s.set("jev", true);
+    assert!(!s.is_on("yahoo", ProviderKind::Prices));
+    assert!(s.is_on("jev", ProviderKind::Categorize));
+}
+
+#[test]
+fn debug_never_shows_values() {
+    let mut c = ProviderConfig::default();
+    c.set("powens", "client_secret", Some("hunter2".into()));
+    let s = format!("{c:?}");
+    assert!(s.contains("client_secret") && !s.contains("hunter2"), "{s}");
 }

@@ -51,19 +51,3 @@ pub async fn usage_report(pool: &sqlx::PgPool) -> Result<UsageReport, CoreError>
     let total_cost = models.iter().filter_map(|m| m.cost).sum();
     Ok(UsageReport { models, total_cost })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cost_is_per_million_tokens() {
-        let p = ModelPrice {
-            input: Decimal::new(10, 2),
-            output: Decimal::new(40, 2),
-        };
-        assert_eq!(cost_of(1_000_000, 500_000, &p), Decimal::new(30, 2));
-        assert_eq!(cost_of(0, 0, &p), Decimal::ZERO);
-        assert_eq!(cost_of(1, 0, &p), Decimal::new(1, 7));
-    }
-}

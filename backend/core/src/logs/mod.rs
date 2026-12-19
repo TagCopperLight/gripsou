@@ -89,26 +89,3 @@ impl tracing::Subscriber for Sometimes {
     fn enter(&self, _: &tracing::span::Id) {}
     fn exit(&self, _: &tracing::span::Id) {}
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[derive(Debug, thiserror::Error)]
-    #[error("outer failed")]
-    struct Outer(#[source] Inner);
-
-    #[derive(Debug, thiserror::Error)]
-    #[error("inner timed out")]
-    struct Inner;
-
-    #[test]
-    fn error_chain_joins_every_cause() {
-        assert_eq!(error_chain(&Outer(Inner)), "outer failed: inner timed out");
-    }
-
-    #[test]
-    fn error_chain_of_a_leaf_is_its_message() {
-        assert_eq!(error_chain(&Inner), "inner timed out");
-    }
-}

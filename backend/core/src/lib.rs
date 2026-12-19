@@ -13,8 +13,6 @@ pub mod provider;
 pub mod provider_config;
 pub mod repo;
 pub mod returns;
-#[cfg(any(test, feature = "test-util"))]
+#[cfg(feature = "test-util")]
 pub mod testkit;
-#[cfg(test)]
-extern crate self as gripsou_core;
 pub mod text_enum;
