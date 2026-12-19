@@ -546,6 +546,3 @@ pub(crate) fn routes() -> Routes {
         .post("/budget/review/{id}/accept", accept_review)
         .post("/budget/review/{id}/undo", undo_review)
 }
-
-#[cfg(test)]
-mod tests;

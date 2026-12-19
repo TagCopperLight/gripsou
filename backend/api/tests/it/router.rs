@@ -5,12 +5,10 @@ use axum::{
 use tower::ServiceExt;
 
 fn app(db: sqlx::PgPool, static_dir: &std::path::Path) -> axum::Router {
-    let passkeys = gripsou_api::Passkeys::parse(Some("https://gripsou.test")).unwrap();
-    gripsou_api::router(
-        db,
+    crate::kit::router(
+        &db,
         static_dir,
-        std::sync::Arc::new(gripsou_jobs::testing::deps()),
-        passkeys,
+        crate::kit::deps(),
         gripsou_api::setup::Setup::closed(),
     )
 }
@@ -205,18 +203,7 @@ async fn totp_setup_without_a_token_is_unauthorized() {
 
 async fn member_token(pool: &sqlx::PgPool) -> String {
     let member = gripsou_core::testkit::seed_user(pool).await;
-    let token = gripsou_api::auth::generate_token();
-    gripsou_core::repo::session::create(
-        pool,
-        member,
-        &gripsou_api::auth::hash_token(&token),
-        None,
-        None,
-        false,
-    )
-    .await
-    .unwrap();
-    token
+    crate::kit::session_token(pool, member).await
 }
 
 #[gripsou_core::testkit::db_test]

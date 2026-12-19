@@ -82,18 +82,3 @@ impl RangeParams {
         Ok(self.range.window(today))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn calendar_range_uses_the_supplied_local_day() {
-        let today = NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
-        assert_eq!(Range::YearToDate.window(today), (today, today));
-        assert_eq!(
-            Range::Week.window(today),
-            (NaiveDate::from_ymd_opt(2026, 12, 25).unwrap(), today)
-        );
-    }
-}

@@ -1,2 +1,12 @@
+mod accounts;
+mod admin;
 mod auth;
+mod budget;
+mod cli;
+mod connections;
+mod holdings;
 mod kit;
+mod prefs;
+mod router;
+mod setup;
+mod transactions;

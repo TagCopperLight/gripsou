@@ -11,8 +11,6 @@ mod prefs;
 pub mod routes;
 mod security_headers;
 pub mod setup;
-#[cfg(test)]
-mod testkit;
 mod transactions;
 mod wire;
 pub mod wire_ts;

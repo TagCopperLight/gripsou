@@ -65,11 +65,6 @@ impl Routes {
         self
     }
 
-    #[cfg(test)]
-    pub(crate) fn list(&self) -> impl Iterator<Item = (&Method, &'static str)> {
-        self.0.iter().map(|route| (&route.method, route.path))
-    }
-
     pub(crate) fn into_router(self) -> Router<AppState> {
         self.0.into_iter().fold(Router::new(), |router, route| {
             router.route(route.path, route.router)
