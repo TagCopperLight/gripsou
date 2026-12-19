@@ -124,7 +124,7 @@ Categories are per user (`budget_category`, seeded by a trigger on `users` inser
 - **Translations:** every UI string is in both `src/i18n/en.json` and `fr.json`. Review added or changed text in both languages for natural phrasing and consistent terms. Keep placeholders, plural keys and rich-text tags. API key field labels are not translated: each provider declares them in its own words (`ConfigField.label`).
 - **Exports:** a component file exports only components (`react-refresh/only-export-components`). Put shared constants and types in a sibling `.ts`. Only `bun run lint` catches this, not `build`.
 - **Warnings:** to see a passing test's warnings (e.g. `act(...)`), run `bunx vitest run --reporter=verbose`.
-- **Tests:** adapters against recorded fixtures, integration against a real Postgres, Vitest for the frontend. A DB test is `#[gripsou_core::testkit::db_test]` (`crate::testkit::db_test` inside core), never `#[sqlx::test]`, which compiles a copy of its harness into each test.
+- **Tests:** adapters against recorded fixtures, integration against a real Postgres, Vitest for the frontend. Rust tests live in each crate's `tests/it/` (one binary, one module per topic; a test that needs its own process, like one setting env vars, gets its own file in `tests/`) and go through the crate's public API: `./ci.sh` fails on a test or `cfg(test)` in `src/`. API handlers are tested over HTTP with `api/tests/it/kit.rs`. A DB test is `#[gripsou_core::testkit::db_test]`, never `#[sqlx::test]`, which compiles a copy of its harness into each test.
 - **Frontend tests pin behaviour, not code.** Write one only if it can fail for a reason a user would notice (an edge case, a computed figure, a regression, an exact request to the server). Not: props rendering, static strings, callbacks, URLs, CSS classes, constants, the same case twice (a `lib/` helper and its component), or the formula restated as the expected value.
 
 ## Logs
@@ -139,7 +139,7 @@ Info-and-above lines from gripsou's crates are printed *and* saved to the `log` 
 - **Installing:** use `gripsou_core::logs::install`, never `.init()`. `.init()` adds the `log`-crate bridge, whose per-query checks made the filters drop the next line (pinned by `core/tests/logs_install.rs`).
 - **UUIDs:** the terminal cuts them to 8 characters. The saved log keeps them whole, so match with `like '1fe32d5a%'`.
 - **Tests on saved logs:** capture with `gripsou_core::logs::capture(capacity)`.
-- **Sync history is the `sync finished` lines**, one per sync (shape pinned by `jobs/tests/sync_log.rs`; change both together). A panicking or 30-minute-timeout sync still gets one (`failed_step` `panic` / `timeout`); one cut off by a restart doesn't, so the history isn't guaranteed complete.
+- **Sync history is the `sync finished` lines**, one per sync (shape pinned by `jobs/tests/it/sync_log.rs`; change both together). A panicking or 30-minute-timeout sync still gets one (`failed_step` `panic` / `timeout`); one cut off by a restart doesn't, so the history isn't guaranteed complete.
 
 ```sql
 -- One connection's sync history
