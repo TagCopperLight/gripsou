@@ -1,0 +1,270 @@
+{
+ "average_coupon_rate": {
+  "bench_value": null,
+  "ptf_value": null
+ },
+ "average_rating": {
+  "ptf_value": null
+ },
+ "bench_holdings_number": 503,
+ "breakdowns": [
+  {
+   "asset_class_focus": "ALL",
+   "include_derivatives": " ",
+   "include_mutual_funds": " ",
+   "is_lookthrough": false,
+   "labels": {
+    "disclaimer": null,
+    "footer": "FUNDSHEET_HOLDINGS_MAIN_HOLDINGS_TOTAL_BENCH",
+    "header": "FUNDSHEET_HOLDINGS_MAIN_HOLDINGS"
+   },
+   "level_1_breakdowns": [
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0273624,
+     "label": "ALPHABET CLASS A A",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 5,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0219104,
+     "label": "ALPHABET CLASS C C",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 8,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0401222,
+     "label": "AMAZON COM INC",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 4,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0816187,
+     "label": "APPLE",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 1,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0243747,
+     "label": "BROADCOM INC",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 6,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0176255,
+     "label": "ELI LILLY",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0220682,
+     "label": "META PLATFORMS CLASS A A",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 7,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0571535,
+     "label": "MICROSOFT",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 3,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0583223,
+     "label": "NVIDIA",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 2,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0184206,
+     "label": "TESLA INC",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 9,
+     "total_exposure": 0.0
+    }
+   ],
+   "level_1_type_key": "TOP_10_BENCHMARK_FUND",
+   "level_1_type_label": "TOP 10 Benchmark Fund",
+   "level_2_type_key": null,
+   "level_2_type_label": null,
+   "total_exposure": 0.0
+  },
+  {
+   "asset_class_focus": "ALL",
+   "include_derivatives": "Integrate",
+   "include_mutual_funds": "Separate",
+   "is_lookthrough": false,
+   "labels": {
+    "disclaimer": null,
+    "footer": "FUNDSHEET_HOLDINGS_TOTAL_EXPOSURE",
+    "header": "FUNDSHEET_HOLDINGS_TITLE_BY_SECTOR_BENCH"
+   },
+   "level_1_breakdowns": [
+    {
+     "asset_class": null,
+     "bench_value": 0.0920897,
+     "label": "Services de communication",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0535622,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0978541,
+     "label": "Consommation discrétionnaire",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0497847,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0524071,
+     "label": "Consommation de base",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0332982,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0355542,
+     "label": "Energie",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0183961,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.126212,
+     "label": "Finance",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.2455375,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.1047131,
+     "label": "Santé",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.037403,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0836577,
+     "label": "Industrie",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.1697737,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.3495121,
+     "label": "Technologie de l'Information",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.1154995,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0176613,
+     "label": "Matériaux",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0493475,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0187327,
+     "label": "Autres",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0082727,
+     "rank": 35,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0215071,
+     "label": "Services publics",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0562506,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 9.9e-05,
+     "label": "Liquidités",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.1628742,
+     "rank": 40,
+     "total_exposure": 0.0
+    }
+   ],
+   "level_1_type_key": "MSCI_SECTOR",
+   "level_1_type_label": "Secteur MSCI",
+   "level_2_type_key": null,
+   "level_2_type_label": null,
+   "total_exposure": 0.9999998999999999
+  }
+ ],
+ "compartment_id": "14806",
+ "currency": "EUR",
+ "duration": {
+  "bench_value": null,
+  "ptf_value": null
+ },
+ "holdings_number": 166,
+ "modified_duration": {
+  "bench_value": null,
+  "ptf_value": null
+ },
+ "product_asset_class": "EQ",
+ "product_id": "14256",
+ "update_date": "2026-11-30",
+ "wal": {
+  "ptf_value": null
+ },
+ "wam": {
+  "ptf_value": null
+ },
+ "yield_to_maturity": {
+  "bench_value": null,
+  "ptf_value": null
+ }
+}

@@ -1,4 +1,5 @@
 pub mod amundi;
+pub mod bnp;
 pub mod boursorama;
 pub mod brandfetch;
 pub(crate) mod composition;

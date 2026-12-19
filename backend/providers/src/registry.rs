@@ -9,7 +9,7 @@ use gripsou_core::categorize::{CategorizeError, Categorizer};
 use gripsou_core::provider::{AccountProvider, CompositionProvider, LogoProvider, PriceProvider};
 use gripsou_core::provider_config::{ConfigField, ProviderConfig, ProviderKind, Switches};
 
-use crate::{amundi, boursorama, brandfetch, jev, powens, yahoo};
+use crate::{amundi, bnp, boursorama, brandfetch, jev, powens, yahoo};
 
 pub struct About {
     pub key: &'static str,
@@ -86,8 +86,9 @@ impl Entry {
 pub const PROVIDERS: &[&Entry] = &[
     &powens::PROVIDER,
     &yahoo::PROVIDER,
-    // Amundi first: the issuer's own index data, in GICS sectors. Boursorama covers every other fund.
+    // The issuers first: their own index data, in GICS sectors. Boursorama covers every other fund.
     &amundi::PROVIDER,
+    &bnp::PROVIDER,
     &boursorama::PROVIDER,
     &brandfetch::PROVIDER,
     &jev::PROVIDER,
@@ -316,7 +317,7 @@ mod tests {
         let p = Providers::build(ProviderConfig::default(), Switches::default(), &ctx());
         assert!(p.account("powens").is_none());
         assert_eq!(p.prices().len(), 1);
-        assert_eq!(p.compositions().len(), 2);
+        assert_eq!(p.compositions().len(), 3);
         assert!(p.logos.0.is_empty(), "Brandfetch needs its client id");
         assert!(p.categorizer_entry().is_none());
 
@@ -333,7 +334,14 @@ mod tests {
     #[test]
     fn a_switched_off_provider_is_not_built() {
         let mut s = Switches::default();
-        for key in ["powens", "yahoo", "boursorama", "amundi", "brandfetch"] {
+        for key in [
+            "powens",
+            "yahoo",
+            "boursorama",
+            "amundi",
+            "bnp",
+            "brandfetch",
+        ] {
             s.set(key, false);
         }
         s.set("jev", true);

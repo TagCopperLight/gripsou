@@ -68,6 +68,67 @@ impl Vocabulary {
     }
 }
 
+/// Country names in French, as Boursorama and BNP Paribas write them.
+pub(crate) fn french_country(label: &str) -> Option<&'static str> {
+    Some(match label {
+        "Afrique du Sud" => "ZA",
+        "Allemagne" => "DE",
+        "Arabie Saoudite" => "SA",
+        "Argentine" => "AR",
+        "Australie" => "AU",
+        "Autriche" => "AT",
+        "Belgique" => "BE",
+        "Bermudes" => "BM",
+        "Brésil" => "BR",
+        "Canada" => "CA",
+        "Chili" => "CL",
+        "Chine" => "CN",
+        "Colombie" => "CO",
+        "Corée du Sud" => "KR",
+        "Danemark" => "DK",
+        "Egypte" | "Égypte" => "EG",
+        "Emirats Arabes Unis" | "Émirats Arabes Unis" => "AE",
+        "Espagne" => "ES",
+        "Etats-Unis" | "États-Unis" => "US",
+        "Finlande" => "FI",
+        "France" => "FR",
+        "Grèce" => "GR",
+        "Hong Kong" => "HK",
+        "Hongrie" => "HU",
+        "Iles Caïmans" | "Îles Caïmans" => "KY",
+        "Inde" => "IN",
+        "Indonésie" => "ID",
+        "Irlande" => "IE",
+        "Israël" => "IL",
+        "Italie" => "IT",
+        "Japon" => "JP",
+        "Jersey" => "JE",
+        "Koweït" => "KW",
+        "Luxembourg" => "LU",
+        "Macao" => "MO",
+        "Malaisie" => "MY",
+        "Mexique" => "MX",
+        "Norvège" => "NO",
+        "Nouvelle-Zélande" => "NZ",
+        "Pays-Bas" => "NL",
+        "Pérou" => "PE",
+        "Philippines" => "PH",
+        "Pologne" => "PL",
+        "Portugal" => "PT",
+        "Qatar" => "QA",
+        "République tchèque" => "CZ",
+        "Royaume-Uni" => "GB",
+        "Singapour" => "SG",
+        "Suède" => "SE",
+        "Suisse" => "CH",
+        "Taiwan" | "Taïwan" => "TW",
+        "Thaïlande" => "TH",
+        "Turquie" => "TR",
+        "Uruguay" => "UY",
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

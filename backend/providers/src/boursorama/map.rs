@@ -6,7 +6,7 @@
 use gripsou_core::dto::Sector;
 use serde::Deserialize;
 
-use crate::composition::{Label, Vocabulary};
+use crate::composition::{Label, Vocabulary, french_country};
 
 pub(crate) fn bare_ticker(symbol: &str) -> String {
     symbol.split('.').next().unwrap_or(symbol).to_string()
@@ -77,65 +77,10 @@ pub(crate) const VOCABULARY: Vocabulary = Vocabulary {
 };
 
 fn country(label: &str) -> Option<Label<&'static str>> {
-    let code = match label {
-        "Autres" => return Some(Label::Rest),
-        "Afrique du Sud" => "ZA",
-        "Allemagne" => "DE",
-        "Arabie Saoudite" => "SA",
-        "Argentine" => "AR",
-        "Australie" => "AU",
-        "Autriche" => "AT",
-        "Belgique" => "BE",
-        "Bermudes" => "BM",
-        "Brésil" => "BR",
-        "Canada" => "CA",
-        "Chili" => "CL",
-        "Chine" => "CN",
-        "Colombie" => "CO",
-        "Corée du Sud" => "KR",
-        "Danemark" => "DK",
-        "Egypte" | "Égypte" => "EG",
-        "Emirats Arabes Unis" | "Émirats Arabes Unis" => "AE",
-        "Espagne" => "ES",
-        "Etats-Unis" | "États-Unis" => "US",
-        "Finlande" => "FI",
-        "France" => "FR",
-        "Grèce" => "GR",
-        "Hong Kong" => "HK",
-        "Hongrie" => "HU",
-        "Iles Caïmans" | "Îles Caïmans" => "KY",
-        "Inde" => "IN",
-        "Indonésie" => "ID",
-        "Irlande" => "IE",
-        "Israël" => "IL",
-        "Italie" => "IT",
-        "Japon" => "JP",
-        "Jersey" => "JE",
-        "Koweït" => "KW",
-        "Luxembourg" => "LU",
-        "Macao" => "MO",
-        "Malaisie" => "MY",
-        "Mexique" => "MX",
-        "Norvège" => "NO",
-        "Nouvelle-Zélande" => "NZ",
-        "Pays-Bas" => "NL",
-        "Pérou" => "PE",
-        "Philippines" => "PH",
-        "Pologne" => "PL",
-        "Portugal" => "PT",
-        "Qatar" => "QA",
-        "République tchèque" => "CZ",
-        "Royaume-Uni" => "GB",
-        "Singapour" => "SG",
-        "Suède" => "SE",
-        "Suisse" => "CH",
-        "Taiwan" | "Taïwan" => "TW",
-        "Thaïlande" => "TH",
-        "Turquie" => "TR",
-        "Uruguay" => "UY",
-        _ => return None,
-    };
-    Some(Label::Known(code))
+    match label {
+        "Autres" => Some(Label::Rest),
+        _ => french_country(label).map(Label::Known),
+    }
 }
 
 fn sector(label: &str) -> Option<Label<Sector>> {
