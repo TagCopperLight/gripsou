@@ -44,10 +44,11 @@ impl std::ops::DerefMut for UserWriteTx<'_> {
     }
 }
 
-pub async fn lock_user_writes(
-    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+pub async fn begin_user_writes(
+    pool: &PgPool,
     user_id: Uuid,
-) -> Result<UserWriteTx<'_>, CoreError> {
+) -> Result<UserWriteTx<'static>, CoreError> {
+    let mut tx = pool.begin().await?;
     sqlx::query!(
         "select pg_advisory_xact_lock(hashtext($1))",
         user_id.to_string()
@@ -55,11 +56,4 @@ pub async fn lock_user_writes(
     .execute(&mut *tx)
     .await?;
     Ok(UserWriteTx { tx, user_id })
-}
-
-pub async fn begin_user_writes(
-    pool: &PgPool,
-    user_id: Uuid,
-) -> Result<UserWriteTx<'static>, CoreError> {
-    lock_user_writes(pool.begin().await?, user_id).await
 }

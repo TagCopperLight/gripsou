@@ -32,12 +32,10 @@ pub async fn ingest(
     connection_id: Uuid,
     sync: &SyncResult,
 ) -> Result<IngestSummary, CoreError> {
-    let mut tx = pool.begin().await?;
-
-    let user_id = connection::user_id(&mut *tx, connection_id)
+    let user_id = connection::user_id(pool, connection_id)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
-    let mut tx = crate::db::lock_user_writes(tx, user_id).await?;
+    let mut tx = crate::db::begin_user_writes(pool, user_id).await?;
 
     let today = crate::repo::prefs::today(&mut *tx, user_id).await?;
 
