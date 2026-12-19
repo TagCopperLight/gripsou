@@ -71,19 +71,3 @@ pub(crate) fn routes() -> Routes {
         .delete("/auth/sessions", account::revoke_other_sessions)
         .delete("/auth/sessions/{id}", account::revoke_session)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn generated_tokens_are_unique_and_hash_stably() {
-        let a = generate_token();
-        let b = generate_token();
-        assert_ne!(a, b);
-        assert!(a.len() >= 40);
-        assert_eq!(hash_token(&a), hash_token(&a));
-        assert_eq!(hash_token(&a).len(), 32);
-        assert_ne!(hash_token(&a), hash_token(&b));
-    }
-}
