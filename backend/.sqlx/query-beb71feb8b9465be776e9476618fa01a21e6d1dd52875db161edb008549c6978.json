@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        -- Filter, sort and page before converting, so the grid holds only this page's days and currencies.\n        with filtered as materialized (\n            select *\n            from budget_transaction_matches(\n                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14\n            )\n        ),\n        reporting as (\n            select currency as code from users where id = $1\n        ),\n        grid as materialized (\n            select as_of, currency, rate\n            from fx_grid(\n                array(select distinct day from filtered),\n                array(\n                    select distinct account_currency from filtered\n                    union\n                    select code from reporting\n                )\n            )\n        ),\n        rates as materialized (\n            select g.as_of, g.currency, g.rate as account_rate, r.rate as reporting_rate\n            from grid g\n            left join grid r\n              on r.as_of = g.as_of\n             and r.currency = (select code from reporting)\n        )\n        select id as \"id!\", day as \"day!\", kind as \"kind!\", description, amount as \"amount!\",\n               fx_convert(filtered.amount, fx.account_rate, fx.reporting_rate) as \"amount_reporting?\",\n               source as \"source!: RowSource\", ticker, instrument_kind, instrument_isin,\n               instrument_symbol, quantity, unit_price, fee,\n               account_id as \"account_id!\", account_name as \"account_name!\",\n               account_color as \"account_color!\", account_currency as \"account_currency!\",\n               filtered.category_id, category_name, category_default_key, category_color,\n               category_icon, category_kind as \"category_kind: CategoryKind\",\n               category_source as \"category_source: CategorySource\", category_confidence,\n               needs_review as \"needs_review!\", checked as \"checked!\",\n               is_transfer as \"is_transfer!\",\n               is_orphan_transfer as \"is_orphan_transfer!\"\n        from filtered\n        left join rates fx on fx.as_of = filtered.day\n                          and fx.currency = filtered.account_currency\n        order by day desc, id\n        ",
+  "query": "\n        -- Filter, sort and page before converting, so the grid holds only this page's days and currencies.\n        with filtered as materialized (\n            select *\n            from budget_transaction_matches(\n                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14\n            )\n        ),\n        reporting as (\n            select currency as code from users where id = $1\n        ),\n        grid as materialized (\n            select as_of, currency, rate\n            from fx_grid(\n                array(select distinct day from filtered),\n                array(\n                    select distinct account_currency from filtered\n                    union\n                    select code from reporting\n                )\n            )\n        ),\n        rates as materialized (\n            select g.as_of, g.currency, g.rate as account_rate, r.rate as reporting_rate\n            from grid g\n            left join grid r\n              on r.as_of = g.as_of\n             and r.currency = (select code from reporting)\n        )\n        select id as \"id!\", day as \"day!\", kind as \"kind!\", description, amount as \"amount!\",\n               fx_convert(filtered.amount, fx.account_rate, fx.reporting_rate) as \"amount_reporting?\",\n               source as \"source!: RowSource\", ticker, instrument_kind, instrument_isin,\n               instrument_symbol, instrument_name, quantity, unit_price, fee,\n               account_id as \"account_id!\", account_name as \"account_name!\",\n               account_color as \"account_color!\", account_currency as \"account_currency!\",\n               filtered.category_id, category_name, category_default_key, category_color,\n               category_icon, category_kind as \"category_kind: CategoryKind\",\n               category_source as \"category_source: CategorySource\", category_confidence,\n               needs_review as \"needs_review!\", checked as \"checked!\",\n               is_transfer as \"is_transfer!\",\n               is_orphan_transfer as \"is_orphan_transfer!\"\n        from filtered\n        left join rates fx on fx.as_of = filtered.day\n                          and fx.currency = filtered.account_currency\n        order by day desc, id\n        ",
   "describe": {
     "columns": [
       {
@@ -71,114 +71,120 @@
       },
       {
         "ordinal": 11,
+        "name": "instrument_name",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
         "name": "quantity",
         "type_info": "Numeric",
         "origin": "Expression"
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "unit_price",
         "type_info": "Numeric",
         "origin": "Expression"
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "fee",
         "type_info": "Numeric",
         "origin": "Expression"
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "account_id!",
         "type_info": "Uuid",
         "origin": "Expression"
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "account_name!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "account_color!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "account_currency!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "category_id",
         "type_info": "Uuid",
         "origin": "Expression"
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "category_name",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "category_default_key",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "category_color",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "category_icon",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "category_kind: CategoryKind",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 24,
+        "ordinal": 25,
         "name": "category_source: CategorySource",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 25,
+        "ordinal": 26,
         "name": "category_confidence",
         "type_info": "Numeric",
         "origin": "Expression"
       },
       {
-        "ordinal": 26,
+        "ordinal": 27,
         "name": "needs_review!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 27,
+        "ordinal": 28,
         "name": "checked!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 28,
+        "ordinal": 29,
         "name": "is_transfer!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 29,
+        "ordinal": 30,
         "name": "is_orphan_transfer!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -232,8 +238,9 @@
       null,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "5e81a27ca26145a6d1f0e7a7f518080cdbb188d234ecda41066a057f24f07e35"
+  "hash": "beb71feb8b9465be776e9476618fa01a21e6d1dd52875db161edb008549c6978"
 }

@@ -14,6 +14,37 @@ pub const ABOUT: About = About {
     }],
 };
 
+/// Fund brands that start an instrument's name, and their issuer's website. Brandfetch misses many
+/// funds' ISINs, and when it knows one it shows the issuer's logo anyway.
+const ISSUERS: &[(&str, &str)] = &[
+    ("amundi", "amundi.com"),
+    ("bnp paribas easy", "bnpparibas-am.com"),
+    ("franklin", "franklintempleton.com"),
+    ("global x", "globalxetfs.com"),
+    ("hsbc", "hsbc.com"),
+    ("invesco", "invesco.com"),
+    ("ishares", "ishares.com"),
+    // Amundi bought Lyxor and is renaming its ETFs.
+    ("lyxor", "amundi.com"),
+    ("spdr", "ssga.com"),
+    ("ubs", "ubs.com"),
+    ("vaneck", "vaneck.com"),
+    ("vanguard", "vanguard.com"),
+    ("wisdomtree", "wisdomtree.com"),
+    ("xtrackers", "xtrackers.com"),
+];
+
+fn issuer_domain(name: &str) -> Option<&'static str> {
+    let name = name.trim_start().to_lowercase();
+    ISSUERS
+        .iter()
+        .find(|(brand, _)| {
+            name.strip_prefix(brand)
+                .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+        })
+        .map(|(_, domain)| *domain)
+}
+
 pub struct Logos {
     client_id: Option<String>,
 }
@@ -40,16 +71,18 @@ impl Logos {
     pub fn instrument(
         &self,
         kind: &str,
+        name: &str,
         isin: Option<&str>,
         symbol: Option<&str>,
     ) -> Option<String> {
         if kind == "cash" {
             return None;
         }
-        let path = match (isin, symbol) {
-            (Some(isin), _) => format!("isin/{isin}"),
-            (None, Some(symbol)) => format!("ticker/{symbol}"),
-            (None, None) => return None,
+        let path = match (issuer_domain(name), isin, symbol) {
+            (Some(domain), _, _) => domain.to_string(),
+            (None, Some(isin), _) => format!("isin/{isin}"),
+            (None, None, Some(symbol)) => format!("ticker/{symbol}"),
+            (None, None, None) => return None,
         };
         Some(self.url(&path))
     }
@@ -66,18 +99,43 @@ mod tests {
     }
 
     #[test]
-    fn instrument_logo_prefers_isin_over_ticker() {
+    fn instrument_logo_prefers_issuer_then_isin_then_ticker() {
         let l = logos(None);
         assert_eq!(
-            l.instrument("etf", Some("IE00B5BMR087"), Some("CSPX")),
-            Some("https://cdn.brandfetch.io/isin/IE00B5BMR087/fallback/404/theme/light".into())
+            l.instrument(
+                "equity",
+                "AMUNDI PEA MONDE MSCI WORLD UCITS ETF ACC",
+                Some("FR001400U5Q4"),
+                None
+            ),
+            Some("https://cdn.brandfetch.io/amundi.com/fallback/404/theme/light".into())
         );
         assert_eq!(
-            l.instrument("equity", None, Some("AAPL")),
+            l.instrument("equity", "Apple Inc.", Some("US0378331005"), Some("AAPL")),
+            Some("https://cdn.brandfetch.io/isin/US0378331005/fallback/404/theme/light".into())
+        );
+        assert_eq!(
+            l.instrument("equity", "Apple Inc.", None, Some("AAPL")),
             Some("https://cdn.brandfetch.io/ticker/AAPL/fallback/404/theme/light".into())
         );
-        assert_eq!(l.instrument("cash", None, Some("EUR")), None);
-        assert_eq!(l.instrument("equity", None, None), None);
+        assert_eq!(l.instrument("cash", "Euro", None, Some("EUR")), None);
+        assert_eq!(l.instrument("equity", "Apple Inc.", None, None), None);
+    }
+
+    #[test]
+    fn issuer_is_a_whole_brand_at_the_start_of_the_name() {
+        assert_eq!(
+            issuer_domain("BNP PARIBAS EASY S&P 500 UCITS ETF EUR C"),
+            Some("bnpparibas-am.com")
+        );
+        assert_eq!(
+            issuer_domain("iShares MSCI World Swap PEA"),
+            Some("ishares.com")
+        );
+        assert_eq!(issuer_domain("Lyxor MSCI World"), Some("amundi.com"));
+        assert_eq!(issuer_domain("BNP PARIBAS"), None);
+        assert_eq!(issuer_domain("UBSOFT"), None);
+        assert_eq!(issuer_domain("MSCI WORLD AMUNDI"), None);
     }
 
     #[test]

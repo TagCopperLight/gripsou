@@ -68,13 +68,18 @@ impl Transaction {
             account_color: r.account_color,
             source: r.source,
             ticker: r.ticker,
-            logo: r.instrument_kind.as_deref().and_then(|kind| {
-                logos.instrument(
-                    kind,
-                    r.instrument_isin.as_deref(),
-                    r.instrument_symbol.as_deref(),
-                )
-            }),
+            logo: r
+                .instrument_kind
+                .as_deref()
+                .zip(r.instrument_name.as_deref())
+                .and_then(|(kind, name)| {
+                    logos.instrument(
+                        kind,
+                        name,
+                        r.instrument_isin.as_deref(),
+                        r.instrument_symbol.as_deref(),
+                    )
+                }),
             quantity: r.quantity.map(|d| d.to_string()),
             unit_price: r.unit_price.map(|d| d.to_string()),
             fee: r.fee.map(|d| d.to_string()),
