@@ -1,22 +1,14 @@
-//! Pure: the loader in `repo::returns` gathers the inputs.
-
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 use uuid::Uuid;
 
-/// Negative when money goes in (a buy), positive when it comes out (a sale, a dividend,
-/// today's value).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Flow {
     pub day: NaiveDate,
     pub amount: f64,
 }
 
-/// The yearly rate `r` with `Σ amount · (1 + r)^(−days / 365) = 0`, counting days from the first
-/// flow. `None` when there is nothing to solve: no flows, all on one day, or no sign change over
-/// the search range. Bisection, not Newton: no starting guess to get wrong. Flows of mixed shape
-/// can have several roots; one is returned.
 pub fn xirr(flows: &[Flow]) -> Option<f64> {
     let first = flows.iter().map(|f| f.day).min()?;
     let last = flows.iter().map(|f| f.day).max()?;
@@ -29,7 +21,6 @@ pub fn xirr(flows: &[Flow]) -> Option<f64> {
             .map(|f| f.amount / (1.0 + r).powf((f.day - first).num_days() as f64 / 365.0))
             .sum()
     };
-    // Just above a total loss, up to a billion-fold gain a year.
     let (mut lo, mut hi) = (-0.9999_f64, 1.0e9_f64);
     let at_lo = npv(lo);
     let at_hi = npv(hi);
@@ -67,8 +58,6 @@ pub struct Position {
     pub fx_missing: bool,
 }
 
-/// `holding_id` is none for dividends: transactions carry no instrument. `amount` is `None`
-/// when that day's rate is missing.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CashFlow {
     pub holding_id: Option<Uuid>,
@@ -86,12 +75,9 @@ pub struct Missing {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScopeReturn {
-    /// Per year, as a ratio (0.071 = +7.1 %/yr).
     pub annualised: Option<f64>,
     pub since: Option<NaiveDate>,
-    /// `None` when a rate is missing for one of them.
     pub invested: Option<Decimal>,
-    /// `None` when a rate is missing for one of them.
     pub received: Option<Decimal>,
     pub value: Decimal,
     pub missing: Vec<Missing>,
@@ -107,7 +93,6 @@ impl ScopeReturn {
         self.received.map(|d| d.round_dp(2))
     }
 
-    /// The money the return annualises. `None` when a rate is missing for a flow it needs.
     pub fn gain(&self) -> Option<Decimal> {
         self.invested_cents()
             .zip(self.received_cents())
@@ -153,8 +138,6 @@ pub fn scope_return(positions: &[&Position], flows: &[&CashFlow], today: NaiveDa
         .filter(|p| p.complete && !p.fx_missing)
         .map(|p| p.value)
         .sum();
-    // A dividend counts only when every position of its account in scope is complete (else it
-    // may pay for a holding whose purchases we don't know), from the account's first purchase.
     let mut account_all_complete: std::collections::HashMap<Uuid, bool> =
         std::collections::HashMap::new();
     for p in positions {
@@ -187,7 +170,6 @@ pub fn scope_return(positions: &[&Position], flows: &[&CashFlow], today: NaiveDa
         }
     };
     let included: Vec<&&CashFlow> = flows.iter().filter(|f| counts(f)).collect();
-    // Same flows as the return, so the two can't tell different stories about one account.
     let total = |buy: bool| -> Option<Decimal> {
         included
             .iter()

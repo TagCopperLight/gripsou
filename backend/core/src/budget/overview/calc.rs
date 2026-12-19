@@ -1,5 +1,3 @@
-//! The Overview's arithmetic: pure functions over `DayCategoryRow`s, no database.
-
 use std::collections::BTreeMap;
 
 use chrono::{Datelike, NaiveDate};
@@ -13,10 +11,8 @@ pub struct DayCategoryRow {
     pub day: NaiveDate,
     pub category_id: Option<Uuid>,
     pub category_kind: Option<CategoryKind>,
-    /// Rows with no rate on their day are left out (see `fx_missing`).
     pub amount: Decimal,
     pub txn_count: i64,
-    /// A row in this bucket had no rate on its day and is left out of `amount`.
     pub fx_missing: bool,
 }
 
@@ -44,7 +40,6 @@ pub struct Figures {
 pub struct Sankey {
     pub sources: Vec<SliceAmount>,
     pub destinations: Vec<SliceAmount>,
-    /// At most one of `not_spent` and `drawn_from_savings` is `Some`; both are `None` when the remainder is zero.
     pub not_spent: Option<Decimal>,
     pub drawn_from_savings: Option<Decimal>,
 }
@@ -54,7 +49,6 @@ fn sankey_min_share() -> Decimal {
 }
 const SANKEY_MAX_SLICES: usize = 8;
 
-/// Shared by `figures()` and `side()` so the headline and the diagram agree on which side a category belongs.
 fn category_net_amounts(rows: &[DayCategoryRow], kind: CategoryKind) -> Vec<(Uuid, Decimal)> {
     let mut by_category: Vec<(Uuid, Decimal)> = vec![];
     for r in rows.iter().filter(|r| r.category_kind == Some(kind)) {
@@ -67,7 +61,6 @@ fn category_net_amounts(rows: &[DayCategoryRow], kind: CategoryKind) -> Vec<(Uui
     by_category
 }
 
-/// A category that nets inward contributes nothing, not a negative.
 fn net_outflows(rows: &[DayCategoryRow], kind: CategoryKind) -> Vec<(Uuid, Decimal)> {
     category_net_amounts(rows, kind)
         .into_iter()
@@ -83,7 +76,6 @@ fn net_inflows(rows: &[DayCategoryRow], kind: CategoryKind) -> Vec<(Uuid, Decima
         .collect()
 }
 
-/// Net is the saving.
 pub fn figures(rows: &[DayCategoryRow]) -> Figures {
     let income_categorised: Decimal = net_inflows(rows, CategoryKind::Income)
         .iter()
@@ -94,7 +86,6 @@ pub fn figures(rows: &[DayCategoryRow]) -> Figures {
         .map(|(_, v)| *v)
         .sum();
 
-    // No category to net within, so each row's sign stands in for its kind.
     let mut income_uncategorised = Decimal::ZERO;
     let mut expenses_uncategorised = Decimal::ZERO;
     for r in rows.iter().filter(|r| r.category_kind.is_none()) {
@@ -115,7 +106,6 @@ pub fn figures(rows: &[DayCategoryRow]) -> Figures {
     }
 }
 
-/// Uncategorised rows stay per-row by sign.
 fn side(rows: &[DayCategoryRow], want_income_side: bool) -> Vec<SliceAmount> {
     let mut out: Vec<SliceAmount> = if want_income_side {
         net_inflows(rows, CategoryKind::Income)
@@ -168,7 +158,6 @@ fn collapse(mut slices: Vec<SliceAmount>, expenses_total: Decimal) -> Vec<SliceA
     slices
 }
 
-/// Takes no `expenses_total`: a caller-supplied total could disagree with the collapse threshold.
 pub fn sankey(rows: &[DayCategoryRow]) -> Sankey {
     let f = figures(rows);
     let sources = collapse(side(rows, true), f.expenses);
@@ -178,8 +167,6 @@ pub fn sankey(rows: &[DayCategoryRow]) -> Sankey {
     let (not_spent, drawn_from_savings) = if remainder > Decimal::ZERO {
         (Some(remainder), None)
     } else if remainder < Decimal::ZERO {
-        // The deficit is carried by `drawn_from_savings` alone, never pushed into `sources`: it would add
-        // a second `Slice::Other` key when `collapse` already produced one.
         (None, Some(-remainder))
     } else {
         (None, None)
@@ -194,9 +181,7 @@ pub fn sankey(rows: &[DayCategoryRow]) -> Sankey {
 }
 
 const BREAKDOWN_KEEP: usize = 7;
-/// Below this many months of history no comparison is made.
 const MIN_BASELINE_MONTHS: usize = 3;
-/// Must cover what `super::summary` fetches: a narrower window would silently average fewer months.
 pub(super) const BASELINE_MONTHS: u32 = 12;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -206,7 +191,6 @@ pub struct Month {
 }
 
 impl Month {
-    /// Zero-padded only, e.g. `"2026-09"`.
     pub fn parse(s: &str) -> Option<Month> {
         let (y, m) = s.split_once('-')?;
         if y.len() != 4 || m.len() != 2 {
@@ -284,18 +268,15 @@ struct MonthSummary {
     expense_side: Vec<SliceAmount>,
 }
 
-/// Months with no rows are present and zero: dropping them would raise the average.
 struct Baseline {
     months: Vec<MonthSummary>,
 }
 
-/// `None` when there is too little history. History counts from the earliest row present, not from the window asked.
 fn baseline(buckets: &BTreeMap<Month, Vec<DayCategoryRow>>, selected: Month) -> Option<Baseline> {
     let first_month = *buckets.keys().next()?;
     let months: Vec<MonthSummary> = (1..=BASELINE_MONTHS)
         .rev()
         .map(|back| selected.minus(back))
-        // Months before the user had any data at all are not part of the mean.
         .filter(|m| *m >= first_month)
         .map(|m| {
             let rows = month_rows(buckets, m);
@@ -336,7 +317,6 @@ pub struct BreakdownEntry {
     pub slice: Slice,
     pub amount: Decimal,
     pub txn_count: i64,
-    /// `None` on `Other` (its membership changes monthly) and with too little history.
     pub avg12: Option<Decimal>,
 }
 
@@ -385,28 +365,21 @@ fn breakdown_against(rows: &[DayCategoryRow], baseline: Option<&Baseline>) -> Ve
             slice: Slice::Other,
             amount: rest,
             txn_count: rest_count,
-            // Other's membership changes monthly, so it has no comparison.
             avg12: None,
         });
     }
     out
 }
 
-/// Same cap as the Sankey, so a category gets the same colour on both.
 const TREND_KEEP: usize = SANKEY_MAX_SLICES;
-/// Ranking by total alone would let old spikes crowd the anchor month into Other.
 const TREND_ANCHOR_KEEP: usize = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrendSeries {
     pub slice: Slice,
-    /// Zeros included so the frontend never aligns sparse arrays.
     pub values: Vec<Decimal>,
 }
 
-/// The baseline excludes the selected month; the chart includes it as the last bar.
-///
-/// `fold` is the user's catch-all category, always rolled into `Other` so the legend never shows two.
 pub fn trend(rows: &[DayCategoryRow], anchor: Month, months: u32, fold: Option<Uuid>) -> Trend {
     let axis: Vec<Month> = (0..months).rev().map(|back| anchor.minus(back)).collect();
 
@@ -417,7 +390,6 @@ pub fn trend(rows: &[DayCategoryRow], anchor: Month, months: u32, fold: Option<U
         .collect();
     let foldable = |s: Slice| fold.is_some_and(|id| s == Slice::Category(id));
 
-    // Ranked by window total so a stack's composition is the same in every bar.
     let mut totals: Vec<(Slice, Decimal)> = vec![];
     for month in &per_month {
         for x in month {
@@ -429,7 +401,6 @@ pub fn trend(rows: &[DayCategoryRow], anchor: Month, months: u32, fold: Option<U
     }
     totals.sort_by_key(|(_, total)| std::cmp::Reverse(*total));
 
-    // The anchor month's largest first, then the window's largest: one set for the whole window.
     let anchor_top = per_month
         .last()
         .into_iter()
@@ -447,7 +418,6 @@ pub fn trend(rows: &[DayCategoryRow], anchor: Month, months: u32, fold: Option<U
             kept.push(slice);
         }
     }
-    // Stacked in window-total order.
     kept.sort_by_key(|s| totals.iter().position(|(t, _)| t == s));
 
     let amount_of = |month: &[SliceAmount], slice: Slice| {
@@ -496,11 +466,7 @@ pub struct Trend {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Period {
     Month(Month),
-    /// Never compared: a range that runs 1-30 September is not "September".
-    Range {
-        from: NaiveDate,
-        to: NaiveDate,
-    },
+    Range { from: NaiveDate, to: NaiveDate },
 }
 
 impl Period {
@@ -528,7 +494,6 @@ pub struct Comparison {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Summary {
-    /// Paired transfers, neutral rows and lots are not counted.
     pub txn_count: i64,
     pub fx_missing: bool,
     pub figures: Figures,

@@ -9,7 +9,6 @@ use crate::auth::{self, password, session};
 use crate::error::ApiError;
 use gripsou_core::repo::invite_token::{self, TokenKind};
 
-/// `user_id` names the account a reset is for; an invitee creates their own.
 pub async fn mint(
     pool: &PgPool,
     kind: TokenKind,
@@ -28,7 +27,6 @@ pub async fn mint(
     Ok(token)
 }
 
-/// Public. 404: unknown, expired or used.
 pub async fn token_info(
     State(pool): State<PgPool>,
     Path(token): Path<String>,

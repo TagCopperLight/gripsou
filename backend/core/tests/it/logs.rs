@@ -54,7 +54,6 @@ async fn purge_deletes_only_rows_older_than_the_retention(pool: PgPool) {
     assert_eq!(left, vec!["recent".to_string()]);
 }
 
-/// `db_test` runs a current-thread runtime, so spawned tasks are covered too.
 fn install(
     capacity: usize,
 ) -> (

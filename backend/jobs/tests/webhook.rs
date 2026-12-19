@@ -235,7 +235,6 @@ async fn handle_webhook_refuses_a_disabled_provider(pool: PgPool) -> anyhow::Res
     Ok(())
 }
 
-/// Its first sync waits for `release`, so a webhook can land while it runs.
 struct SlowBank {
     syncs: std::sync::atomic::AtomicUsize,
     started: tokio::sync::Notify,

@@ -383,7 +383,6 @@ fn maps_types_by_sign_not_by_label() {
     assert_eq!(by_id(&txns, "1003").kind, "dividend", "profit -> dividend");
     assert_eq!(by_id(&txns, "1004").kind, "buy", "negative market_order");
     assert_eq!(by_id(&txns, "1005").kind, "sell", "positive market_order");
-    // A positive market_fee is interest, not a fee.
     assert_eq!(by_id(&txns, "1006").kind, "interest");
     assert_eq!(by_id(&txns, "1007").kind, "fee");
     assert_eq!(by_id(&txns, "1008").kind, "deposit");
@@ -439,8 +438,6 @@ fn a_zero_value_is_not_negative() {
 
 #[test]
 fn map_sync_drops_transactions_of_accounts_it_did_not_emit() {
-    // `/users/me/transactions` is user-scoped, so it returns rows of accounts `map_sync` skips
-    // (liability, deleted); emitting them would hand the core a dangling account reference.
     let fx = load("sync_multi.json");
     let result = map::map_sync(
         &fx.accounts,
@@ -477,8 +474,6 @@ fn map_sync_drops_transactions_of_accounts_it_did_not_emit() {
     }
 }
 
-/// `spent_on` is the day the card was tapped; `booked_on` is the day the money moved. They disagree
-/// on 70% of real rows by up to five days, and the backward walk can only use `booked_on`.
 #[test]
 fn carries_both_the_spend_date_and_the_booking_date() {
     let txns = mapped_txns();

@@ -50,7 +50,6 @@ pub async fn providers(
     Json(dto::Provider::all(&jobs.providers(), jobs.context()))
 }
 
-/// Answers every provider: switching on one of a `One` kind switches the others off.
 pub async fn set_provider(
     State(pool): State<PgPool>,
     State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
@@ -901,7 +900,6 @@ mod tests {
                 .0,
         )
         .unwrap();
-        // 9.495459 * 0.042 = 0.398809278 → 0.3988
         assert_eq!(
             v,
             serde_json::json!({

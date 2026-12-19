@@ -62,7 +62,6 @@ async fn fetch_composition_extracts_country_and_sector_from_real_page() {
     assert!((comp.countries[0].weight - 0.9755).abs() < 1e-9);
     assert_eq!(comp.sectors[0].sector, Sector::InformationTechnology);
     assert!((comp.sectors[0].weight - 0.5853).abs() < 1e-9);
-    // Every one of the page's ten sector labels is known, so none falls to "other".
     assert_eq!(comp.sectors.len(), 10);
 }
 

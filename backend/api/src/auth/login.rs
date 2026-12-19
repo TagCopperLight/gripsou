@@ -22,7 +22,6 @@ pub async fn login(
     let unauthorized = || ApiError::InvalidCredentials;
     let user_agent = client.user_agent.as_str();
     let ip = client.ip.as_str();
-    // Refused before the email can become a throttle key or a log field.
     if body.email.len() > password::MAX_EMAIL_LEN {
         return Err(unauthorized());
     }
@@ -30,7 +29,6 @@ pub async fn login(
     let account = creds
         .as_ref()
         .map_or(Account::Email(&body.email), |c| Account::User(c.id));
-    // Counted as a failure until the password proves right.
     let attempt = throttles.password(account, ip, Instant::now())?;
     let ok = password::verify_or_dummy_async(
         body.password.clone(),
@@ -43,7 +41,6 @@ pub async fn login(
     };
     let status = mfa::status(&pool, creds.id).await?;
     if mfa::has_second_factor(&status) {
-        // Stays counted until the second factor is right (see `login_verify`).
         drop(attempt);
         let token = challenge::issue(
             &pool,
@@ -96,7 +93,6 @@ pub async fn login_verify(
         }
     };
 
-    // One transaction: a request that loses the race for the challenge rolls back and leaves its code unspent.
     let mut tx = pool.begin().await?;
     let challenge = challenge::consume::<Mfa>(&mut *tx, &body.challenge)
         .await?

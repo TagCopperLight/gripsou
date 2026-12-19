@@ -41,8 +41,6 @@ impl<S: Send + Sync> FromRequestParts<S> for Client {
     }
 }
 
-/// The last X-Forwarded-For hop (written by the nearest proxy; earlier hops come from the client), else the peer.
-/// The per-IP login limit relies on it: the backend must sit behind a proxy that sets the header.
 fn client_ip(headers: &HeaderMap, peer: SocketAddr) -> String {
     headers
         .get("x-forwarded-for")
@@ -53,7 +51,6 @@ fn client_ip(headers: &HeaderMap, peer: SocketAddr) -> String {
         .map_or_else(|| peer.ip().to_string(), str::to_string)
 }
 
-/// Order matters: Edge/Opera UAs also contain "Chrome", and Chrome UAs also contain "Safari".
 pub fn device_name(ua: &str) -> String {
     let browser = if ua.contains("Edg/") {
         "Edge"
@@ -71,7 +68,6 @@ pub fn device_name(ua: &str) -> String {
     let os = if ua.contains("Windows") {
         "Windows"
     } else if ua.contains("iPhone") || ua.contains("iPad") {
-        // Their UAs also say "Mac OS X".
         "iOS"
     } else if ua.contains("Mac OS X") || ua.contains("Macintosh") {
         "macOS"

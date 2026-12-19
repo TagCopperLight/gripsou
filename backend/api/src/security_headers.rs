@@ -1,17 +1,13 @@
-//! Set here, not by the reverse proxy, so they hold whatever sits in front. The login token lives in browser storage: `script-src 'self'` keeps an injected script from reading it.
-
 use axum::extract::Request;
 use axum::http::{HeaderValue, header};
 use axum::middleware::Next;
 use axum::response::Response;
 
-/// Inline styles stay allowed (React style props, ECharts); scripts get no exception. Logos come from Brandfetch's CDN; Vite inlines small fonts as `data:` URLs.
 const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
 img-src 'self' data: blob: https://cdn.brandfetch.io; font-src 'self' data:; connect-src 'self'; \
 frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
 
 pub(crate) async fn security_headers(req: Request, next: Next) -> Response {
-    // Behind Caddy the scheme only survives in X-Forwarded-Proto. HSTS must never reach a localhost dev server.
     let https = req
         .headers()
         .get("x-forwarded-proto")

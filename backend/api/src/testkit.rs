@@ -238,7 +238,6 @@ pub(crate) fn auth(user_id: Uuid) -> auth::AuthUser {
     }
 }
 
-/// Their holding is snapshotted today, so it shows in account lists.
 pub(crate) struct Owned {
     pub(crate) user: Uuid,
     pub(crate) account: Uuid,

@@ -2,8 +2,6 @@ use uuid::Uuid;
 
 use crate::error::CoreError;
 
-/// Past it the row is dead and swept, so a stolen session can't keep guessing codes against an
-/// abandoned setup.
 pub const SETUP_TTL_MINUTES: i32 = 10;
 
 pub struct TotpRow {
@@ -28,7 +26,6 @@ pub async fn totp(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Option<TotpRow>,
     Ok(row)
 }
 
-/// Returns `false` and writes nothing when a confirmed row exists.
 pub async fn upsert_unconfirmed_totp(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -49,8 +46,6 @@ pub async fn upsert_unconfirmed_totp(
     Ok(res.rows_affected() == 1)
 }
 
-/// Only the row still holding `secret_enc` (the secret the code was checked against) and within
-/// [`SETUP_TTL_MINUTES`] is confirmed; `false` otherwise.
 pub async fn confirm_totp(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -112,7 +107,6 @@ pub async fn delete_stale_setups(pool: &sqlx::PgPool) -> Result<u64, CoreError> 
     Ok(res.rows_affected())
 }
 
-/// A single atomic update, so a step is accepted at most once.
 pub async fn use_totp_step(
     db: impl sqlx::PgExecutor<'_>,
     user_id: Uuid,
@@ -130,8 +124,6 @@ pub async fn use_totp_step(
     Ok(res.rows_affected() == 1)
 }
 
-/// `true` only when a confirmed TOTP existed; a pending setup is discarded too but reports
-/// `false`.
 pub async fn delete_totp(pool: &sqlx::PgPool, user_id: Uuid) -> Result<bool, CoreError> {
     let mut tx = pool.begin().await?;
     sqlx::query!(
@@ -162,8 +154,6 @@ pub async fn replace_recovery_codes(
     Ok(())
 }
 
-/// One atomic mark-used: a code works once even under concurrent requests. Takes a connection
-/// so login can spend the challenge in the same transaction.
 pub async fn use_recovery_code(
     conn: &mut sqlx::PgConnection,
     user_id: Uuid,
@@ -199,7 +189,6 @@ pub struct Status {
     pub passkeys: i64,
 }
 
-/// `totp` counts only a confirmed row.
 pub async fn status(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Status, CoreError> {
     let row = sqlx::query_as!(
         Status,
@@ -255,7 +244,6 @@ pub async fn clear_all(conn: &mut sqlx::PgConnection, user_id: Uuid) -> Result<C
     })
 }
 
-/// Operator escape hatch. `None` when no such user exists.
 pub async fn reset_for_email(
     pool: &sqlx::PgPool,
     email: &str,

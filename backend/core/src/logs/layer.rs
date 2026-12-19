@@ -1,6 +1,3 @@
-//! Copies saved events (see [`is_saved`]) onto the writer's channel with enclosing span fields merged in.
-//! Never blocks: a full channel drops the line and counts it.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -16,8 +13,6 @@ use tracing_subscriber::registry::LookupSpan;
 
 use super::LogLine;
 
-/// Saved: gripsou's own lines at info and above. Library chatter stays terminal-only, and so does the
-/// writer, so saving can't loop.
 fn is_saved(meta: &Metadata<'_>) -> bool {
     meta.target().starts_with("gripsou") && *meta.level() <= Level::INFO
 }
@@ -29,7 +24,6 @@ pub struct LogLayer {
 }
 
 impl LogLayer {
-    /// Attached as a per-layer filter so the terminal's `RUST_LOG` never decides what is saved.
     pub fn filtered<S>(self) -> impl Layer<S>
     where
         S: Subscriber + for<'a> LookupSpan<'a>,
@@ -38,7 +32,6 @@ impl LogLayer {
     }
 }
 
-/// Postgres refuses a NUL in text and jsonb, and one such line would reject the writer's whole batch.
 fn text(v: &str) -> Value {
     if v.contains('\0') {
         Value::from(v.replace('\0', ""))
@@ -69,7 +62,6 @@ impl Visit for Fields {
     fn record_error(&mut self, f: &Field, v: &(dyn std::error::Error + 'static)) {
         self.0.insert(f.name().into(), text(&super::error_chain(v)));
     }
-    // `%x` and the message arrive here; their Debug is their Display.
     fn record_debug(&mut self, f: &Field, v: &dyn std::fmt::Debug) {
         self.0.insert(f.name().into(), text(&format!("{v:?}")));
     }

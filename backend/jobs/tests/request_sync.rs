@@ -91,7 +91,6 @@ async fn request_sync_direct_path_marks_syncing(pool: PgPool) -> anyhow::Result<
     Ok(())
 }
 
-/// A provider the admin turned off keeps its connections as they are: no sync, no error.
 #[gripsou_core::testkit::db_test]
 async fn request_sync_leaves_a_connection_whose_provider_is_off(
     pool: PgPool,
@@ -190,7 +189,6 @@ async fn request_sync_without_external_id_falls_back_to_direct(pool: PgPool) -> 
     Ok(())
 }
 
-/// A database that cannot answer is an Err (the handler turns it into a 500).
 #[gripsou_core::testkit::db_test]
 async fn request_sync_on_a_failing_database_is_an_error(pool: PgPool) -> anyhow::Result<()> {
     let user_id = testkit::seed_user(&pool).await;

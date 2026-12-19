@@ -41,8 +41,6 @@ pub async fn status(
     }))
 }
 
-/// Outside the welcome flow it needs a fresh reauth token, or a stolen session could enrol its own authenticator and lock the owner out.
-/// Checks that need no password come first, so a refusal doesn't spend the token.
 pub async fn totp_setup(
     State(pool): State<PgPool>,
     State(key): State<EncryptionKey>,
@@ -61,7 +59,6 @@ pub async fn totp_setup(
         .ok_or(ApiError::Unauthorized)?;
     let secret = factors::new_totp_secret();
     let enc = key.encrypt(&secret)?;
-    // Still refuses to replace a confirmed row, should one appear meanwhile.
     if !mfa::upsert_unconfirmed_totp(&pool, user_id, &enc).await? {
         return Err(already());
     }
@@ -72,8 +69,6 @@ pub async fn totp_setup(
     }))
 }
 
-/// Wrong codes count on the second-factor limiter, and only a setup started in the last 10 minutes can be confirmed:
-/// a stolen session must not guess its way into an abandoned setup and so to the backup codes.
 pub async fn totp_confirm(
     State(pool): State<PgPool>,
     State(key): State<EncryptionKey>,

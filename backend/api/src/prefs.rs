@@ -8,7 +8,6 @@ use crate::auth::dto;
 use crate::error::ApiError;
 use gripsou_core::repo::{prefs, user};
 
-/// `null` resets a display setting to its default and removes the avatar; the other settings refuse it.
 #[derive(serde::Deserialize, ts_rs::TS)]
 #[serde(transparent)]
 pub struct UpdatePrefsReq(
@@ -16,9 +15,6 @@ pub struct UpdatePrefsReq(
     pub  serde_json::Map<String, serde_json::Value>,
 );
 
-/// Saves only the settings in the body, so concurrent changes don't overwrite each other.
-/// A new currency is saved only once a rate into it is stored, as figures are converted at read time and left out without one:
-/// the rate is fetched now, and when it can't be had the whole change is refused.
 pub async fn update_prefs(
     State(pool): State<PgPool>,
     State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
@@ -61,7 +57,6 @@ pub async fn update_prefs(
 
 const RATE_FETCH_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// A provider failure or a fetch past `RATE_FETCH_LIMIT` stores nothing; `patch_prefs` then decides on the stored rates.
 async fn fetch_reporting_rate(
     pool: &PgPool,
     jobs: &gripsou_jobs::Deps,
@@ -95,7 +90,6 @@ mod tests {
         patch_prefs_with_rate(pool, user_id, patch, Some(Decimal::new(92, 2))).await
     }
 
-    /// `rate: None` stands for the rate provider failing.
     async fn patch_prefs_with_rate(
         pool: &PgPool,
         user_id: Uuid,
@@ -180,7 +174,6 @@ mod tests {
         assert_eq!(after.currency, "EUR");
         assert_ne!(after.display.ui_language, "fr");
 
-        // The pivot needs no rate, so going back to it never depends on one.
         patch_prefs(&pool, user_id, json!({ "currency": "USD" }))
             .await
             .unwrap();

@@ -43,6 +43,7 @@ test_db() {
 
 backend-lint() {
   step "fmt"    bash -c 'cd backend && cargo fmt --all --check'
+  step "rules"  bash -c 'cd backend && cargo run -q -p gripsou-lint'
   step "clippy" bash -c 'cd backend && cargo clippy --all-targets -- -D warnings'
   # Without the tests, so the test-util features stay off: production code
   # calling a test-only helper fails here.

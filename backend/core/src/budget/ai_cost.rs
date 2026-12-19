@@ -1,6 +1,3 @@
-//! What AI categorisation has cost: the run log's token totals priced with
-//! the admin-entered per-model rates (USD per million tokens).
-
 use rust_decimal::Decimal;
 
 use crate::error::CoreError;
@@ -9,7 +6,6 @@ use crate::repo::settings::{ModelPrice, budget_ai_prices};
 
 const PER: Decimal = Decimal::from_parts(1_000_000, 0, 0, false, 0);
 
-/// Full precision; callers round.
 pub fn cost_of(tokens_in: i64, tokens_out: i64, price: &ModelPrice) -> Decimal {
     Decimal::from(tokens_in) / PER * price.input + Decimal::from(tokens_out) / PER * price.output
 }

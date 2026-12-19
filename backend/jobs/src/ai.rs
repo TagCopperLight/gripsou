@@ -1,5 +1,3 @@
-//! The AI categorisation run: who may have one, and one at a time per user.
-
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -11,7 +9,6 @@ use uuid::Uuid;
 
 use crate::Deps;
 
-/// The categoriser in use and the model it drives; a blank model means its default.
 fn server_choice(model: Option<&str>, providers: &Providers) -> Option<(&'static str, String)> {
     let entry = providers.categorizer_entry()?;
     let Port::Categorize { default_model, .. } = entry.port else {
@@ -52,12 +49,10 @@ async fn open_gate(
     }
 }
 
-/// The API answers 409 when this is false.
 pub async fn categorize_ready(db: &Db, deps: &Deps, user_id: Uuid) -> bool {
     open_gate(db, &deps.providers(), user_id).await.is_some()
 }
 
-/// Never fails loudly: failures are logged or recorded in `budget_ai_run` for the banner.
 async fn categorize_user(db: Db, deps: Arc<Deps>, user_id: Uuid) {
     let providers = deps.providers();
     let Some((kind, model)) = open_gate(&db, &providers, user_id).await else {
@@ -83,7 +78,6 @@ async fn categorize_user(db: Db, deps: Arc<Deps>, user_id: Uuid) {
     }
 }
 
-/// The app is single-process, so this is every live run.
 static AI_RUNS: LazyLock<Mutex<HashMap<Uuid, bool>>> = LazyLock::new(Default::default);
 
 fn ai_runs() -> std::sync::MutexGuard<'static, HashMap<Uuid, bool>> {
@@ -104,7 +98,6 @@ fn claim_run(user_id: Uuid) -> bool {
     true
 }
 
-/// True when another run was asked for meanwhile (the slot is kept), false when freed.
 fn run_again(user_id: Uuid) -> bool {
     let mut runs = ai_runs();
     match runs.get_mut(&user_id) {
@@ -125,7 +118,6 @@ pub enum Categorize {
     Booked,
 }
 
-/// Fire and forget (a run can take minutes). Requests during a run coalesce into one more run, so rows a later sync brought in aren't left for tomorrow.
 pub fn request_categorize(db: Db, deps: Arc<Deps>, user_id: Uuid) -> Categorize {
     if !claim_run(user_id) {
         return Categorize::Booked;
@@ -147,7 +139,6 @@ pub fn request_categorize(db: Db, deps: Arc<Deps>, user_id: Uuid) -> Categorize 
     Categorize::Started
 }
 
-/// Runs after all of a user's syncs, not the first: it never holds a sync's lock, and doesn't miss the others' rows or pay for transfer halves their pairing is about to claim.
 pub(crate) async fn categorize_after(
     db: Db,
     deps: Arc<Deps>,
@@ -158,7 +149,6 @@ pub(crate) async fn categorize_after(
     for s in syncs {
         match s.await {
             Ok(ok) => any_ok |= ok,
-            // A panicking sync is caught by its supervisor; this is the supervisor dying.
             Err(e) => tracing::error!(user_id = %user_id, error = %e, "sync task crashed"),
         }
     }
@@ -167,13 +157,11 @@ pub(crate) async fn categorize_after(
     }
 }
 
-/// Runs in its own task so a panic frees the slot instead of holding the user until restart. A run row left `running` is closed as failed.
 async fn guarded<F>(db: &Db, user_id: Uuid, run: F)
 where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
     if let Err(e) = tokio::spawn(run.in_current_span()).await {
-        // The panic payload is in JoinError's Display.
         tracing::error!(user_id = %user_id, error = %e, "ai run crashed");
     }
     if let Err(e) = gripsou_core::repo::budget::ai::close_abandoned_runs(db, Some(user_id)).await {
@@ -242,7 +230,6 @@ mod categorize_gate_tests {
         id
     }
 
-    /// The admin configuring a provider is not consent: no opt-in, no transactions sent. One user's opt-in never opens it for another.
     #[gripsou_core::testkit::db_test]
     async fn open_only_for_the_users_who_opted_in(pool: PgPool) {
         let opted_in = seed_user(&pool, true).await;
@@ -292,7 +279,6 @@ mod categorize_run_tests {
         assert!(!run_again(b), "B was never asked twice either");
     }
 
-    /// Simultaneous requests start one run: two would pay the model twice.
     #[test]
     fn concurrent_requests_start_a_single_run() {
         let user = Uuid::new_v4();
@@ -332,7 +318,6 @@ mod categorize_run_tests {
         assert!(!run_again(user), "then frees the slot");
     }
 
-    /// A run that can't start must still free the slot, or later requests are swallowed until restart.
     #[gripsou_core::testkit::db_test]
     async fn a_run_that_cannot_start_frees_the_slot(pool: PgPool) {
         let user = gripsou_core::testkit::seed_user(&pool).await;

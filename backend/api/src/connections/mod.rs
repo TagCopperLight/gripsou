@@ -112,7 +112,6 @@ pub async fn manage_connection(
         }
         Err(ConnectError::Db(e)) => return Err(e.into()),
         Err(e) => {
-            // The access URL and provider response must never enter logs.
             tracing::warn!(
                 connection_id = %id,
                 error = %gripsou_core::logs::error_chain(&e),
@@ -166,7 +165,6 @@ pub async fn complete_connection(
     match gripsou_jobs::complete_connection(pool, &jobs, user_id, id, &body.params).await {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(ConnectError::NotFound) => Err(ApiError::NotFound("connection not found")),
-        // The provider's own words go to the log only.
         Err(ConnectError::Provider(e)) => {
             tracing::warn!(connection_id = %id, step = "complete", error = %gripsou_core::logs::error_chain(&e), "connect failed");
             Err(ApiError::bad_request(

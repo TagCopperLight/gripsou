@@ -17,7 +17,6 @@ async fn lists_seeded_categories_grouped_by_kind(pool: PgPool) -> anyhow::Result
 
     let rows = list_categories(&pool, user_id).await?;
     assert_eq!(rows.len(), 32);
-    // expense, income, neutral: the settings table order.
     let kinds: Vec<&str> = rows.iter().map(|r| r.kind.as_str()).collect();
     assert_eq!(kinds[0], "expense");
     assert_eq!(kinds[31], "neutral");
@@ -288,7 +287,6 @@ async fn categories_are_scoped_to_their_owner(pool: PgPool) -> anyhow::Result<()
     Ok(())
 }
 
-/// Another user's id is skipped so the caller can refuse the partial write.
 #[gripsou_core::testkit::db_test]
 async fn reordering_numbers_each_kind_in_the_order_given(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, _conn) = seed_user_and_connection(&pool).await;

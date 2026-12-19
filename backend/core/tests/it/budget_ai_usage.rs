@@ -11,7 +11,6 @@ use sqlx::PgPool;
 use std::str::FromStr;
 use uuid::Uuid;
 
-/// `None` is a count the provider did not report.
 struct Run {
     model: &'static str,
     tokens_in: Option<i64>,
@@ -56,7 +55,6 @@ async fn prices_round_trip_and_default_to_empty(pool: PgPool) -> anyhow::Result<
     set_budget_ai_prices(&pool, &prices).await?;
     assert_eq!(budget_ai_prices(&pool).await?, prices);
 
-    // Stored as decimal strings, never JSON numbers.
     let raw: serde_json::Value =
         sqlx::query_scalar("select budget_ai_prices from app_settings where id = 1")
             .fetch_one(&pool)
@@ -164,7 +162,6 @@ async fn report_prices_known_models_only(pool: PgPool) -> anyhow::Result<()> {
     assert_eq!(jev.runs_without_usage, 1);
     assert_eq!(jev.tokens_in, 9_495_459);
     assert_eq!(jev.tokens_out, 4_484_808);
-    // 9.495459 * 0.042 + 4.484808 * 0.1 = 0.398809278 + 0.4484808 = 0.847290078
     assert_eq!(jev.cost, Some(d("0.847290078")));
     assert_eq!(report.total_cost, d("0.847290078"));
     Ok(())

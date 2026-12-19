@@ -41,7 +41,6 @@ pub async fn password_hash(
     Ok(row)
 }
 
-/// First-run setup stays open until anyone has an account.
 pub async fn any_exists(pool: &sqlx::PgPool) -> Result<bool, CoreError> {
     let exists = sqlx::query_scalar!(r#"select exists (select 1 from users) as "exists!""#)
         .fetch_one(pool)
@@ -49,7 +48,6 @@ pub async fn any_exists(pool: &sqlx::PgPool) -> Result<bool, CoreError> {
     Ok(exists)
 }
 
-/// `None` when any user exists already, one made by hand in SQL included.
 pub async fn create_first_admin(
     pool: &sqlx::PgPool,
     email: &str,
@@ -133,7 +131,6 @@ pub struct UserRow {
     pub avatar: Option<String>,
 }
 
-/// Oldest first (the seeded admin sorts first).
 pub async fn list(pool: &sqlx::PgPool) -> Result<Vec<UserRow>, CoreError> {
     let rows = sqlx::query_as!(
         UserRow,
@@ -148,7 +145,6 @@ pub async fn list(pool: &sqlx::PgPool) -> Result<Vec<UserRow>, CoreError> {
     Ok(rows)
 }
 
-/// Both refuse to leave the server without an admin.
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdminGuarded {
     Done,
@@ -156,8 +152,6 @@ pub enum AdminGuarded {
     LastAdmin,
 }
 
-/// Locks every admin row until the transaction ends, so two admins removed at once wait for
-/// each other and the second sees the first gone.
 async fn lock_admins(conn: &mut sqlx::PgConnection) -> Result<Vec<Uuid>, CoreError> {
     Ok(sqlx::query_scalar!(
         "select id from users where role = $1 order by id for update",
@@ -205,8 +199,6 @@ pub async fn delete_user(pool: &sqlx::PgPool, user_id: Uuid) -> Result<AdminGuar
     Ok(AdminGuarded::Done)
 }
 
-/// A duplicate email surfaces as the unique-violation `sqlx::Error`, which the handler maps to
-/// 409.
 pub async fn update_profile(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -224,7 +216,6 @@ pub async fn update_profile(
     profile_by_id(pool, user_id).await
 }
 
-/// Keeps the first date when called again.
 pub async fn finish_welcome(pool: &sqlx::PgPool, user_id: Uuid) -> Result<bool, CoreError> {
     let res = sqlx::query!(
         r#"update users set welcomed_at = coalesce(welcomed_at, now()) where id = $1"#,

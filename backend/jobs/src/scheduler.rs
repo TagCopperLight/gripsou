@@ -1,6 +1,3 @@
-//! The in-process scheduler: the daily sync, the webhook-timeout fallback
-//! and the cleanup sweeps.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,10 +15,8 @@ use crate::sync::{Trigger, claim};
 
 const AWAITING_TIMEOUT_MINS: i32 = 5;
 const PENDING_TIMEOUT_MINS: i32 = 10;
-/// A little under a day, so the hourly check doesn't drift it later each day.
 const DAILY_SYNC_AFTER_HOURS: i32 = 23;
 
-/// `sweep failed` is an error: whatever it cleans stays stuck.
 async fn sweep<F>(name: &'static str, run: F)
 where
     F: std::future::Future<Output = Result<u64, CoreError>>,
@@ -38,7 +33,6 @@ where
 }
 
 pub async fn run_scheduler(db: Db, deps: Arc<Deps>) {
-    // Boot sweep: every 'syncing' row predates this process. The app is single-instance, so no live claim is stolen.
     sweep("boot_sync_locks", connection::clear_syncing(&db)).await;
     sweep(
         "boot_ai_runs",
@@ -72,7 +66,6 @@ async fn reap_awaiting(db: Db, deps: Arc<Deps>) {
             }
         }
 
-        // Backstop for abandoned webview flows whose callback never ran.
         sweep(
             "stale_pending",
             connection::delete_stale_pending(&db, PENDING_TIMEOUT_MINS),

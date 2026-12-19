@@ -17,12 +17,10 @@ use crate::routes::Routes;
 use gripsou_core::error::CoreError;
 use gripsou_core::repo::user;
 
-/// Crockford's base32: no I, L, O or U, which read like other characters.
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CODE_CHARS: usize = 12;
 const GROUP_CHARS: usize = 4;
 
-/// Held for a whole creation, so two requests can't both create the first admin.
 pub struct Setup(Mutex<Option<Vec<u8>>>);
 
 impl Setup {
@@ -35,7 +33,6 @@ impl Setup {
     }
 }
 
-/// Printed to the terminal only: info lines are saved in the `log` table, readable from the app, so the code never goes through `tracing`.
 pub async fn start(pool: &PgPool) -> Result<Setup, CoreError> {
     if user::any_exists(pool).await? {
         return Ok(Setup::closed());
@@ -59,8 +56,6 @@ fn new_code() -> String {
         .join("-")
 }
 
-/// The code as typed, the way Crockford reads it: any case, spaces and
-/// dashes ignored, O read as 0, I and L as 1.
 fn normalize(code: &str) -> String {
     code.chars()
         .filter(|c| !c.is_whitespace() && *c != '-')
@@ -104,7 +99,6 @@ pub async fn status(
     State(setup): State<Arc<Setup>>,
 ) -> Result<Json<SetupStatus>, ApiError> {
     let mut slot = setup.0.lock().await;
-    // A user made by hand in SQL after startup closes setup too.
     if slot.is_some() && user::any_exists(&pool).await? {
         *slot = None;
     }
@@ -120,12 +114,10 @@ pub async fn create(
     client: Client,
     Json(body): Json<SetupReq>,
 ) -> Result<Json<LoginResponse>, ApiError> {
-    // Before the code, so a typo in the password never counts as a guess.
     let (email, name) = invite::new_account_fields(&body.email, &body.name, &body.password)?;
     let mut slot = setup.0.lock().await;
     let expected = slot.as_deref().ok_or_else(closed)?;
     let attempt = throttles.setup(&client.ip, Instant::now())?;
-    // Checked before the password is hashed: no argon2 for a stranger's guesses.
     if !auth::ct_eq(&hash_code(&body.code), expected) {
         tracing::warn!(ip = %client.ip, "setup code refused");
         return Err(ApiError::WrongSetupCode);

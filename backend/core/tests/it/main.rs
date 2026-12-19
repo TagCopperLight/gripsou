@@ -1,5 +1,3 @@
-//! One binary for all of core's integration tests. `logs_install` stays separate: it installs the process-wide subscriber.
-
 mod backfill;
 mod budget_ai_run;
 mod budget_ai_usage;

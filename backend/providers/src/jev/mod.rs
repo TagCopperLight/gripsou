@@ -1,8 +1,3 @@
-//! Jev (TypeSafe) adapter for the categorisation port: one `choice` question per transaction, since
-//! the API evaluates a single `state` per request. Up to eight requests run at once. The first
-//! failure stops the batch: the requests in flight are awaited and every answer received is
-//! returned with the failure, so none is paid for twice.
-
 mod map;
 
 use std::sync::Arc;
@@ -111,7 +106,6 @@ impl Categorizer for JevCategorizer {
                 };
                 let answer = ask(&http, &url, &key, &body).await;
                 if answer.is_err() {
-                    // Before the permit is released, so no waiting item slips through.
                     gate.close();
                 }
                 answer.map(|json| Some((idx, json)))
@@ -185,15 +179,12 @@ async fn send(req: reqwest::RequestBuilder) -> Result<reqwest::Response, Categor
     }
     if !status.is_success() {
         let text = resp.text().await.unwrap_or_default();
-        // Bounded: the body can echo the prompt, and this text reaches the run row.
         let text: String = text.chars().take(300).collect();
         return Err(CategorizeError::Other(format!("jev {status}: {text}")));
     }
     Ok(resp)
 }
 
-/// `Ok(None)` is a body that could not be read: the item is left unanswered (sent again later) and
-/// the batch goes on.
 async fn ask(
     http: &reqwest::Client,
     url: &str,

@@ -15,7 +15,6 @@ pub enum CryptoError {
     InvalidBase64,
 }
 
-/// Parsed once at startup. Its `Debug` never shows the bytes.
 #[derive(Clone)]
 pub struct EncryptionKey([u8; 32]);
 
@@ -26,7 +25,6 @@ impl std::fmt::Debug for EncryptionKey {
 }
 
 impl EncryptionKey {
-    /// The error never repeats the value.
     pub fn parse(raw: Option<&str>) -> Result<EncryptionKey, String> {
         match raw {
             None | Some("") => Err(
@@ -43,7 +41,6 @@ impl EncryptionKey {
         Aes256Gcm::new(&self.0.into())
     }
 
-    /// Returns `base64(nonce || ciphertext)`.
     pub fn encrypt(&self, plaintext: &[u8]) -> Result<String, CryptoError> {
         let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
         let ciphertext = self

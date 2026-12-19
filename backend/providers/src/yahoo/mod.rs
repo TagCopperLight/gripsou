@@ -100,8 +100,6 @@ impl PriceProvider for YahooPriceProvider {
             .await
             .map_err(|e| ProviderError::Other(gripsou_core::logs::error_chain(&e)))?;
 
-        // Report Yahoo's own currency. If missing, do not guess: an empty string matches no instrument
-        // currency, so the orchestrator's currency guard drops the points rather than mislabel them.
         let currency = resp
             .metadata()
             .ok()
@@ -122,8 +120,6 @@ pub(crate) fn fx_symbol(currency: &str, pivot: &str) -> String {
     format!("{currency}{pivot}=X")
 }
 
-/// A well-formed ISO 4217 code. Anything else (lowercase, free text, an injection attempt) must never
-/// reach `fx_symbol` and so a live Yahoo URL.
 fn is_iso_currency(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|b| b.is_ascii_uppercase())
 }

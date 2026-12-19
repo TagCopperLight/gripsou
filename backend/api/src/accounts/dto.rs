@@ -122,7 +122,6 @@ pub struct AccountSeriesResponse {
 }
 
 impl AccountSeriesResponse {
-    /// Rows must be day-ascending. Accounts are sorted by latest value descending, as in the accounts grid.
     pub fn from_rows(rows: Vec<gripsou_core::repo::valuation::AccountSeriesRow>) -> Self {
         use std::collections::HashMap;
         let mut accounts: Vec<SeriesAccount> = Vec::new();

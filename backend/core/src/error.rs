@@ -15,7 +15,6 @@ pub enum CoreError {
     #[error("sync result references unknown account '{external_id}'")]
     UnknownAccountRef { external_id: String },
 
-    /// The API answers 404 either way, so it never confirms ids the caller can't see.
     #[error("{0}")]
     NotFound(&'static str),
 }

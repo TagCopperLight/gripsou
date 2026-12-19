@@ -36,7 +36,6 @@ pub async fn investment_returns(
     )?;
     let r = gripsou_core::returns::returns(&inputs.positions, &inputs.flows, inputs.today);
 
-    // Fails only for an account never synced.
     let rows = r
         .accounts
         .iter()
@@ -91,7 +90,6 @@ pub async fn holding_prices(
     ))
 }
 
-/// Shared by `save_lots` and `preview_lots` so both reject the same inputs.
 fn parse_lot_adds(adds: &[dto::LotEntry]) -> Result<Vec<NewLot>, ApiError> {
     adds.iter()
         .map(|a| {
@@ -233,7 +231,6 @@ mod tests {
         let a = &resp.0.accounts[0];
         assert_eq!(a.name, "PEA");
         assert!(a.missing.is_empty());
-        // Compared as numbers: numeric division can widen the string's scale.
         let figure = |f: &Option<String>| f.as_deref().map(|s| s.parse::<Decimal>().unwrap());
         assert_eq!(figure(&a.figures.invested), Some(Decimal::from(200)));
         assert_eq!(figure(&a.figures.received), Some(Decimal::ZERO));
@@ -762,7 +759,6 @@ mod tests {
         .await
         .expect("owner may preview")
         .0;
-        // `invested` would also carry the part of the position the previewed units leave unexplained: `lot_basis`'s business.
         assert_eq!(
             preview.account.mean_price.parse::<Decimal>().unwrap(),
             Decimal::new(15, 0)
@@ -814,7 +810,6 @@ mod tests {
         .await
         .unwrap()
         .0;
-        // 10 shares x 30 USD x 0.5 EUR per USD = 150 EUR, whatever the basis.
         let invested: Decimal = preview.account.invested.parse().unwrap();
         let unrealised: Decimal = preview.account.unrealised.unwrap().parse().unwrap();
         assert_eq!(invested + unrealised, Decimal::new(150, 0));

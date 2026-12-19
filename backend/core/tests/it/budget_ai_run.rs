@@ -20,13 +20,11 @@ use uuid::Uuid;
 type Script =
     Box<dyn Fn(&CategorizeRequest) -> Result<CategorizeOutput, CategorizeError> + Send + Sync>;
 
-/// Call n answers with `scripts[n]`, the last repeating. `edit_during_call` categorises one row by
-/// hand inside the call (a user acting mid-run); `sql_on_call` runs a statement during call n.
 struct Mock {
     batch: usize,
     seen: Mutex<Vec<CategorizeRequest>>,
     scripts: Vec<Script>,
-    edit_during_call: Option<(PgPool, Uuid, Uuid, Uuid)>, // (pool, user, txn, category)
+    edit_during_call: Option<(PgPool, Uuid, Uuid, Uuid)>,
     sql_on_call: Option<(PgPool, usize, &'static str)>,
 }
 
@@ -115,7 +113,6 @@ fn abstain_all() -> Script {
     })
 }
 
-/// `n` withdrawals of `amount`, one day apart, newest = t0. Returns (user, ids newest first).
 async fn ledger(pool: &PgPool, rows: &[(&str, i64)]) -> anyhow::Result<(Uuid, Vec<Uuid>)> {
     let (user_id, conn_id) = seed_user_and_connection(pool).await;
     let mut conn = pool.acquire().await?;
@@ -501,8 +498,6 @@ async fn the_work_set_skips_buy_and_sell(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A transfer half the provider labels a withdrawal can only pair once it sits in a neutral category, so
-/// it must pair as soon as the AI files it there, not at the next sync.
 #[gripsou_core::testkit::db_test]
 async fn a_row_the_ai_files_as_neutral_pairs_at_once(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;

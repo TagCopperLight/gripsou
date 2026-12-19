@@ -1,5 +1,3 @@
-//! `passkey` is the serialised webauthn-rs `Passkey`, opaque here: the API layer reads and writes it.
-
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
@@ -62,7 +60,6 @@ pub async fn find(
     .await?)
 }
 
-/// `None` when the credential is already saved (for anyone).
 pub async fn insert(
     db: impl sqlx::PgExecutor<'_>,
     user_id: Uuid,

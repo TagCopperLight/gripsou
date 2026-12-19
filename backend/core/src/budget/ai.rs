@@ -1,6 +1,3 @@
-//! The budget AI run: sends what pairing left uncategorised to the model, validates every answer and
-//! never overwrites something a person set.
-
 use std::collections::HashMap;
 
 use rust_decimal::Decimal;
@@ -13,7 +10,6 @@ use crate::error::CoreError;
 use crate::repo::budget::ai as repo;
 use crate::repo::budget::ai::Decision;
 
-/// A zero amount gets no candidates.
 pub fn candidates_for(amount: Decimal, categories: &[CategoryOption]) -> Vec<Uuid> {
     let side = if amount < Decimal::ZERO {
         CategoryKind::Expense
@@ -29,8 +25,6 @@ pub fn candidates_for(amount: Decimal, categories: &[CategoryOption]) -> Vec<Uui
         .collect()
 }
 
-/// A guess saying nothing fits, two guesses, or an id that was not offered is an abstention. An item with
-/// no guess at all gets no decision and stays in the work set.
 pub fn decide(items: &[CategorizeItem], guesses: Vec<Guess>) -> Vec<Decision> {
     let mut by_key: HashMap<Uuid, Vec<Guess>> = HashMap::new();
     for g in guesses {
@@ -93,9 +87,6 @@ struct Tally {
     items: i32,
 }
 
-/// Resumable: the work set is re-read every chunk, so a quota or a crash only leaves rows for the next run.
-/// The run row is written before the first call, so spend survives a failed run. A row left `running`
-/// is closed by the caller with [`repo::close_abandoned_runs`]. Run it inside [`run_span`].
 pub async fn run_for_user(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -145,7 +136,6 @@ pub async fn run_for_user(
     }
 }
 
-/// `Ok(Some(e))` is the model stopping the run; `Err` is a database failure.
 async fn run_chunks(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -154,7 +144,6 @@ async fn run_chunks(
     batch: i64,
     tally: &mut Tally,
 ) -> Result<Option<CategorizeError>, CoreError> {
-    // An unanswered row must not be picked again by this run.
     let mut attempted: Vec<Uuid> = vec![];
     let categories = repo::active_categories(pool, user_id).await?;
     let shared = repo::recent_corrections(pool, user_id, SHARED_EXAMPLES).await?;
@@ -186,7 +175,6 @@ async fn run_chunks(
             Err(e) => return Ok(Some(e)),
         };
         tally.batches += 1;
-        // Record spend first: the call was paid for whatever fails next.
         repo::record_usage(pool, tally.run_id, out.usage).await?;
         let decisions = decide(&req.items, out.guesses);
         let written = repo::write_decisions(pool, user_id, &decisions).await?;

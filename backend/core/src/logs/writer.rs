@@ -1,6 +1,3 @@
-//! Drains the layer's channel into the `log` table. Never logs through tracing (it would feed its own
-//! queue); its own trouble goes to stderr.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -23,8 +20,6 @@ pub struct WriterHandle {
 }
 
 impl LogWriter {
-    /// A batch that fails to insert is dropped and counted; the next written batch reports it as a
-    /// `log lines dropped` warn. Returns rows written.
     pub async fn flush(&mut self, db: &sqlx::PgPool) -> u64 {
         let mut written = 0;
         loop {
@@ -50,7 +45,6 @@ impl LogWriter {
                         "log writer: insert failed, {} line(s) dropped: {e}",
                         batch.len()
                     );
-                    // The dropped-count line itself was part of the batch.
                     let lost = batch.len() as u64 - u64::from(dropped > 0) + dropped;
                     self.dropped.fetch_add(lost, Ordering::Relaxed);
                     return written;

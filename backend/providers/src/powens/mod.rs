@@ -32,13 +32,10 @@ pub struct PowensProvider {
     pub(crate) domain: String,
     pub(crate) origin: String,
     pub(crate) http: reqwest::Client,
-    /// Optional HMAC secret for verifying incoming webhooks.
     pub(crate) webhook_secret: Option<String>,
 }
 
 const PAGE_LIMIT: usize = 1000;
-/// Bound so a provider bug cannot spin forever: 100 pages of 1000 rows is far past any real ledger,
-/// so reaching it means the cursor stopped advancing.
 const MAX_PAGES: usize = 100;
 
 pub(crate) trait ListPage: serde::de::DeserializeOwned {
@@ -76,7 +73,6 @@ struct Credentials {
 
 impl Credentials {
     fn parse(stored: &serde_json::Value) -> Result<Self, ProviderError> {
-        // The value is a secret: never quoted in the error.
         serde_json::from_value(stored.clone())
             .map_err(|_| ProviderError::Other("missing Powens auth token in credentials".into()))
     }
@@ -125,7 +121,6 @@ pub const PROVIDER: Entry = Entry {
         key: "powens",
         display_name: "Powens",
         description: "European bank & brokerage aggregation. Connects checking, savings, PEA and brokerage accounts.",
-        // The redirect address is not asked for: it is always `Context::callback_url`.
         fields: &[
             ConfigField {
                 key: "client_id",
@@ -145,7 +140,6 @@ pub const PROVIDER: Entry = Entry {
                 secret: true,
                 required: true,
             },
-            // Only real-time sync needs it.
             ConfigField {
                 key: "webhook_secret",
                 label: "Webhook secret",
@@ -202,12 +196,6 @@ impl PowensProvider {
         p
     }
 
-    /// Follows the `_links.next` cursor (transactions) when the page carries one, else offset paging
-    /// when a full page arrives without one (`/accounts` and `/investments` document only
-    /// `limit`/`offset`).
-    /// A fetch that cannot be walked to the end is an error, never a short list: ingest reads "holding
-    /// absent from this sync" as "position sold" and stamps a zero snapshot, so a truncated page would
-    /// destroy that position's history.
     async fn fetch_all<P: ListPage>(
         &self,
         auth_token: &str,
@@ -237,8 +225,6 @@ impl PowensProvider {
         )))
     }
 
-    /// Never fatal to a sync: on failure it goes on with none, so the institution keeps its last value
-    /// and the health reads as unknown.
     async fn connections_for_sync(&self, auth_token: &str) -> Vec<model::Connection> {
         let req = self
             .http
@@ -333,9 +319,6 @@ impl AccountProvider for PowensProvider {
             .await?;
         let connections = self.connections_for_sync(&auth_token).await;
 
-        // Full history every sync: the `last_update` filter returns only edited rows, so it cannot
-        // backfill. Full fetch + `external_id` dedup is idempotent. The largest history seen is 2,111
-        // rows.
         let transactions = self
             .fetch_all::<model::TransactionsResponse>(&auth_token, "/users/me/transactions")
             .await?;
@@ -365,7 +348,6 @@ impl AccountProvider for PowensProvider {
             "GET /users/me/connections",
         )
         .await?;
-        // Without a stored external id, resolve only when the token holds exactly one connection.
         let stored_id = provider_meta[EXTERNAL_CONNECTION_ID].as_str();
         let connection = match stored_id {
             Some(id) => connections
@@ -397,7 +379,6 @@ impl AccountProvider for PowensProvider {
             ("code", code.code.as_str()),
             ("connection_id", &connection.id.to_string()),
         ]);
-        // Not the add-connection callback: it can delete a failed pending row.
         Ok(ConnectInit {
             redirect_url: Some(url.to_string()),
         })
@@ -430,7 +411,6 @@ impl AccountProvider for PowensProvider {
             .bearer_auth(&auth_token)
             .query(&[("psu_requested", "false")]);
         let resp = transport(req, what).await?;
-        // 409: the connection is up to date (no webhook comes) or a refresh is running (its webhook comes when done).
         if resp.status() == reqwest::StatusCode::CONFLICT {
             return Ok(Refresh::AlreadyFresh);
         }
@@ -466,7 +446,6 @@ impl AccountProvider for PowensProvider {
         mac.update(format!("POST.{path}.{date}.{body_str}").as_bytes());
         let expected = STANDARD.encode(mac.finalize().into_bytes());
 
-        // Timing leakage is negligible here (HMAC over an unknown secret).
         let given_bytes = STANDARD.decode(given).unwrap_or_default();
         let expected_bytes = STANDARD.decode(&expected).unwrap_or_default();
         if given_bytes.is_empty() || given_bytes != expected_bytes {

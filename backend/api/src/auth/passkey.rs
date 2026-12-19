@@ -18,7 +18,6 @@ use crate::auth::throttle::Throttles;
 use crate::auth::{AuthUser, session as sessions};
 use crate::error::ApiError;
 
-/// Every saved passkey is bound to the host of `PUBLIC_URL`: changing it breaks them all.
 #[derive(Clone)]
 pub struct Passkeys(pub Arc<Webauthn>, Arc<str>);
 
@@ -80,7 +79,6 @@ fn default_name(client: &Client) -> String {
         .collect()
 }
 
-/// The reauth token is checked but not spent, so a cancelled browser prompt can be retried without the password.
 pub async fn register_options(
     State(pool): State<PgPool>,
     State(pk): State<Passkeys>,
@@ -100,7 +98,6 @@ pub async fn register_options(
         .collect();
     let (mut ccr, reg) =
         pk.0.start_passkey_registration(user_id, &profile.email, &profile.name, Some(exclude))?;
-    // Passwordless sign-in finds the passkey without an email: ask for a discoverable one (webauthn-rs leaves it optional).
     if let Some(sel) = ccr.public_key.authenticator_selection.as_mut() {
         sel.resident_key = Some(ResidentKeyRequirement::Required);
         sel.require_resident_key = true;
@@ -182,7 +179,6 @@ pub async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Each call stores a challenge, so it reserves one failure per IP, given back when the sign-in succeeds ([`sign_in`]).
 pub async fn sign_in_options(
     State(pool): State<PgPool>,
     State(pk): State<Passkeys>,
@@ -191,7 +187,6 @@ pub async fn sign_in_options(
 ) -> Result<Json<dto::PasskeyOptions>, ApiError> {
     throttles.passkey_options(&client.ip, Instant::now())?;
     let (mut rcr, auth) = pk.0.start_discoverable_authentication()?;
-    // webauthn-rs asks for the autofill style; this runs from a button.
     rcr.mediation = None;
     let token = challenge::issue(&pool, None, &PasskeyLogin { auth }).await?;
     Ok(Json(dto::PasskeyOptions {
@@ -200,8 +195,6 @@ pub async fn sign_in_options(
     }))
 }
 
-/// The passkey's own unlock (PIN or biometric) is the second factor, so this is a full sign-in even with two-factor on.
-/// The failure the options call reserved on the IP stays unless the passkey proves right.
 pub async fn sign_in(
     State(pool): State<PgPool>,
     State(pk): State<Passkeys>,
@@ -220,7 +213,6 @@ pub async fn sign_in(
     let (user_id, cred_id) =
         pk.0.identify_discoverable_authentication(&body.credential)
             .map_err(|_| refuse("no_user"))?;
-    // Only the claimed user's own passkey: a handle naming someone else finds nothing.
     let Some(row) = repo::find(&pool, user_id, cred_id).await? else {
         return Err(refuse("unknown_passkey"));
     };
@@ -295,7 +287,6 @@ pub(crate) mod soft {
 
     impl Soft {
         pub(crate) fn new() -> Self {
-            // `true`: claims user verification, as a real passkey's PIN or biometric does.
             Soft(WebauthnAuthenticator::new(SoftPasskey::new(true)))
         }
 
@@ -305,8 +296,6 @@ pub(crate) mod soft {
         ) -> RegisterPublicKeyCredential {
             let mut public_key: PublicKeyCredentialCreationOptions =
                 serde_json::from_value(options.clone()).unwrap();
-            // The software key refuses `requireResidentKey`, which a real
-            // passkey honours: drop the flag so it can answer.
             if let Some(sel) = public_key.authenticator_selection.as_mut() {
                 sel.require_resident_key = false;
             }
@@ -318,8 +307,6 @@ pub(crate) mod soft {
                 .unwrap()
         }
 
-        /// The software key can't pick a credential or send a user handle as a real passkey does on a passwordless sign-in:
-        /// `allow` names the credential and `user_handle` fills it in (not covered by the signature).
         pub(crate) fn sign(
             &mut self,
             options: &serde_json::Value,
@@ -835,7 +822,6 @@ mod tests {
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
     }
 
-    /// As `@simplewebauthn/browser` v14 posts it, extra fields included.
     fn browser_registration(
         c: &webauthn_rs::prelude::RegisterPublicKeyCredential,
     ) -> serde_json::Value {
@@ -856,7 +842,6 @@ mod tests {
         })
     }
 
-    /// As `@simplewebauthn/browser` v14 posts it.
     fn browser_authentication(c: &webauthn_rs::prelude::PublicKeyCredential) -> serde_json::Value {
         serde_json::json!({
             "id": c.id,

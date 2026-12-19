@@ -22,7 +22,6 @@ pub fn base32_secret(secret: &[u8]) -> String {
 pub fn otpauth_uri(secret: &[u8], email: &str) -> String {
     format!(
         "otpauth://totp/gripsou:{}?secret={}&issuer=gripsou&algorithm=SHA1&digits={TOTP_DIGITS}&period={TOTP_STEP_SECS}",
-        // The label is a path segment: authenticator apps read `+` there literally.
         url::form_urlencoded::byte_serialize(email.as_bytes())
             .collect::<String>()
             .replace('+', "%20"),
@@ -58,7 +57,6 @@ pub fn check_totp(
     Ok(match_totp(&secret, code, now))
 }
 
-/// Every candidate is compared, without early exit.
 pub fn match_totp(secret: &[u8], code: &str, now_unix: u64) -> Option<u64> {
     let code: String = code.chars().filter(|c| *c != ' ').collect();
     if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
@@ -93,7 +91,7 @@ fn recovery_code_strings() -> Vec<String> {
         let chars: Vec<char> = raw
             .iter()
             .map(|b| *b as usize)
-            .filter(|n| *n < 248) // 248 = 31 * 8, keeps the pick uniform
+            .filter(|n| *n < 248)
             .map(|n| RECOVERY_ALPHABET[n % RECOVERY_ALPHABET.len()] as char)
             .collect();
         if chars.len() < 10 {
@@ -127,7 +125,6 @@ pub fn hash_recovery_code(input: &str) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    // RFC 6238 appendix B, SHA-1 secret, truncated to 6 digits.
     const RFC_SECRET: &[u8] = b"12345678901234567890";
 
     #[test]

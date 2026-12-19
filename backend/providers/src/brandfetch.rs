@@ -1,5 +1,3 @@
-//! Brandfetch logo URLs. Brandfetch refuses a request without the client id (`client_id_required`).
-
 use gripsou_core::provider::LogoProvider;
 use gripsou_core::provider_config::ConfigField;
 
@@ -23,8 +21,6 @@ pub const PROVIDER: Entry = Entry {
     }),
 };
 
-/// Fund brands that start an instrument's name, and their issuer's website. Brandfetch misses many
-/// funds' ISINs, and when it knows one it shows the issuer's logo anyway.
 const ISSUERS: &[(&str, &str)] = &[
     ("amundi", "amundi.com"),
     ("bnp paribas easy", "bnpparibas-am.com"),
@@ -33,7 +29,6 @@ const ISSUERS: &[(&str, &str)] = &[
     ("hsbc", "hsbc.com"),
     ("invesco", "invesco.com"),
     ("ishares", "ishares.com"),
-    // Amundi bought Lyxor and is renaming its ETFs.
     ("lyxor", "amundi.com"),
     ("spdr", "ssga.com"),
     ("ubs", "ubs.com"),

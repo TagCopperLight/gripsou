@@ -15,7 +15,6 @@ pub async fn load(pool: &sqlx::PgPool, user_id: Uuid) -> Result<ReturnInputs, Co
     let today_fut = crate::repo::prefs::today(pool, user_id);
     let positions_fut = crate::repo::valuation::security_positions(pool, user_id);
 
-    // `security_positions` skips quantity 0, but sold-out lots are part of what the money earned.
     let sold_out_fut = sqlx::query!(
         r#"
         with sold as materialized (
@@ -42,8 +41,6 @@ pub async fn load(pool: &sqlx::PgPool, user_id: Uuid) -> Result<ReturnInputs, Co
     )
     .fetch_all(pool);
 
-    // A NULL amount means a rate is missing for that day. A dividend's day is the day it
-    // reached the balance, as the backfill dates every cash move.
     let flows_fut = sqlx::query!(
         r#"
         with user_accounts as materialized (

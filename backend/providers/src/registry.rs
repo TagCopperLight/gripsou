@@ -1,7 +1,3 @@
-//! Every provider this build knows. Each adapter declares itself once (its `PROVIDER`); `PROVIDERS`
-//! is the only catalog, and its order is the order a chain kind tries them in. Adding a provider
-//! touches no schema.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -14,7 +10,6 @@ use crate::{amundi, bnp, boursorama, brandfetch, jev, powens, yahoo};
 pub struct About {
     pub key: &'static str,
     pub display_name: &'static str,
-    /// The provider's own words, like its field labels.
     pub description: &'static str,
     pub fields: &'static [ConfigField],
 }
@@ -22,12 +17,10 @@ pub struct About {
 #[derive(Debug, Clone)]
 pub struct Context {
     pub public_url: String,
-    /// The currency every sum is computed in; FX rates are quoted against it.
     pub pivot: String,
 }
 
 impl Context {
-    /// The address a bank provider's console must allow as the return URL.
     pub fn callback_url(&self) -> String {
         format!(
             "{}/connections/callback",
@@ -36,10 +29,8 @@ impl Context {
     }
 }
 
-/// Builds the adapter once the provider's required fields are set.
 pub type Build<T> = fn(&ProviderConfig, &Context) -> Option<T>;
 
-/// One variant per kind, holding that kind's port.
 pub enum Port {
     Bank {
         build: Build<Arc<dyn AccountProvider>>,
@@ -86,7 +77,6 @@ impl Entry {
 pub const PROVIDERS: &[&Entry] = &[
     &powens::PROVIDER,
     &yahoo::PROVIDER,
-    // The issuers first: their own index data, in GICS sectors. Boursorama covers every other fund.
     &amundi::PROVIDER,
     &bnp::PROVIDER,
     &boursorama::PROVIDER,
@@ -107,7 +97,6 @@ pub fn institution_domain(provider_key: &str, institution_key: &str) -> Option<&
     }
 }
 
-/// The logo providers in use, as one chain.
 #[derive(Default)]
 pub struct Logos(Vec<Box<dyn LogoProvider>>);
 
@@ -131,8 +120,6 @@ impl Logos {
     }
 }
 
-/// The adapters one saved state builds: only providers in use, switched on and ready. A sync keeps
-/// the snapshot it started with.
 pub struct Providers {
     config: ProviderConfig,
     switches: Switches,
@@ -168,7 +155,6 @@ impl Providers {
                     .is_some(),
                 Port::Logos(build) => build(&p.config, ctx).map(|a| p.logos.0.push(a)).is_some(),
                 Port::Categorize { .. } => {
-                    // Built per run, with the admin's model.
                     p.categorizer = Some(entry);
                     true
                 }
@@ -214,8 +200,6 @@ impl Providers {
         self.is_on(entry) && entry.ready(&self.config)
     }
 
-    /// The bank providers in use: offered for a new connection, and the only ones whose
-    /// connections sync.
     pub fn banks(&self) -> impl Iterator<Item = &'static Entry> + '_ {
         PROVIDERS
             .iter()
@@ -223,7 +207,6 @@ impl Providers {
             .filter(|e| self.accounts.contains_key(e.key()))
     }
 
-    /// `None` when the provider is off or not set up: its connections don't sync.
     pub fn account(&self, key: &str) -> Option<Arc<dyn AccountProvider>> {
         self.accounts.get(key).cloned()
     }
@@ -244,12 +227,10 @@ impl Providers {
         &self.logos
     }
 
-    /// The AI categoriser in use, if any.
     pub fn categorizer_entry(&self) -> Option<&'static Entry> {
         self.categorizer
     }
 
-    /// The categoriser in use, driving `model` (blank is its default).
     pub fn categorizer(&self, model: Option<&str>) -> Option<Box<dyn Categorizer>> {
         let Port::Categorize {
             default_model,
@@ -262,7 +243,6 @@ impl Providers {
         build(&self.config, model.unwrap_or(default_model))
     }
 
-    /// `None` when `key` is not a categoriser that is set up.
     pub async fn categorizer_models(
         &self,
         key: &str,

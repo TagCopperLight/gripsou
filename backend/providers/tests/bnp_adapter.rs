@@ -9,7 +9,6 @@ const FUNDSHEET_UNKNOWN: &str = include_str!("fixtures/bnp/fundsheet_unknown.jso
 const HOLDINGS_STOXX600: &str = include_str!("fixtures/bnp/holdings_stoxx600.json");
 const HOLDINGS_SP500: &str = include_str!("fixtures/bnp/holdings_sp500.json");
 
-/// The server stops when dropped, so the caller keeps it.
 async fn serving(route: &str, status: u16, body: &str) -> (MockServer, BnpCompositionProvider) {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
@@ -81,7 +80,6 @@ async fn a_swap_fund_gets_its_index_breakdown_not_its_basket() {
     let (_server, p) = serving("/push/holdings/FRE/14263", 200, HOLDINGS_STOXX600).await;
     let comp = p.fetch_composition("14263").await.unwrap();
 
-    // The basket holds no British stock; the index is a fifth British.
     let gb = comp.countries.iter().find(|c| c.country == "GB").unwrap();
     assert!((gb.weight - 0.1915).abs() < 1e-4);
     let fin = comp
@@ -90,7 +88,6 @@ async fn a_swap_fund_gets_its_index_breakdown_not_its_basket() {
         .find(|s| s.sector == Sector::Financials)
         .unwrap();
     assert!((fin.weight - 0.2521).abs() < 1e-4);
-    // "Autres", "Europe" and "Liquidités" are left unlisted, like the rest of a fund.
     assert_eq!(comp.countries.len(), 9);
     assert_eq!(comp.sectors.len(), 10);
     let listed: f64 = comp.sectors.iter().map(|s| s.weight).sum();

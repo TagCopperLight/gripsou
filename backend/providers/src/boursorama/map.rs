@@ -1,8 +1,3 @@
-//! Boursorama embeds the composition breakdowns as JSON for its pie charts, e.g.
-//! `"brs":{...,"valueField":"value","id":"regional"}, ... "amChartData":[{"name":..,"value":..}]`
-//! where `value` is already a percentage and `id` is `"regional"` (country) or `"sector"`.
-//! Recheck those `id` anchors and the search redirect shape if Boursorama changes its pages.
-
 use gripsou_core::dto::Sector;
 use serde::Deserialize;
 
@@ -27,11 +22,7 @@ struct AmPoint {
     value: f64,
 }
 
-/// Labels with weights as ratios in 0..1. `Ok(empty)` when the page has no such chart (not a tracker, or no
-/// breakdown). `Err` when the anchor is there but its data can't be read: the layout changed, and
-/// that must not be mistaken for "no composition".
 pub(crate) fn parse_amchart_data(html: &str, id: &str) -> Result<Vec<(String, f64)>, String> {
-    // Anchor on the full `valueField`+`id` pair: a stray `"id":"sector"` elsewhere must not match.
     let anchor = format!("\"valueField\":\"value\",\"id\":\"{id}\"");
     let Some(start) = html.find(&anchor) else {
         return Ok(Vec::new());
@@ -69,7 +60,6 @@ pub(crate) fn parse_amchart_data(html: &str, id: &str) -> Result<Vec<(String, f6
         .collect())
 }
 
-/// Boursorama shows Morningstar's sectors, in French, under more than one spelling.
 pub(crate) const VOCABULARY: Vocabulary = Vocabulary {
     provider: "boursorama",
     country,
@@ -156,7 +146,6 @@ mod tests {
 
     #[test]
     fn a_sector_label_sent_twice_is_left_to_other_and_two_spellings_add_up() {
-        // PUST's chart, November 2026: its second "cycliques" line is consumer staples.
         let html = r#""valueField":"value","id":"sector"},"amChartData":[{"name":"Technologie","value":54.15},{"name":"Biens de consommation cycliques","value":12.12},{"name":"Biens de consommation cycliques","value":7.4},{"name":"Industriels","value":3.0},{"name":"Produits industriels","value":5.56}]"#;
         let c =
             VOCABULARY.composition("X", Vec::new(), parse_amchart_data(html, "sector").unwrap());

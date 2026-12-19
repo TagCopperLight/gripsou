@@ -1,5 +1,3 @@
-//! Only the SHA-256 hash (base64url) of the raw token is stored.
-
 use uuid::Uuid;
 
 use crate::repo::mfa::{self, Cleared};
@@ -39,8 +37,6 @@ pub async fn find_valid(
     Ok(row)
 }
 
-/// A duplicate email rolls the whole transaction back, leaving the token unconsumed for a
-/// retry.
 pub async fn redeem_invite(
     pool: &sqlx::PgPool,
     token_hash: &str,
@@ -49,7 +45,6 @@ pub async fn redeem_invite(
     password_hash: &str,
 ) -> Result<Option<Uuid>, CoreError> {
     let mut tx = pool.begin().await?;
-    // FOR UPDATE: two concurrent redeems can't both succeed.
     let valid = sqlx::query_scalar!(
         r#"select 1 from invite_token
             where token = $1 and type = $2

@@ -1,15 +1,10 @@
-//! Turns a breakdown provider's own labels into gripsou's countries and sectors.
-
 use gripsou_core::dto::{Composition, Sector};
 
-/// What one provider's label means.
 pub(crate) enum Label<T> {
     Known(T),
-    /// The provider's own "other" line: left unlisted, like the rest of the fund.
     Rest,
 }
 
-/// Each provider's vocabulary: its country and sector labels.
 pub(crate) struct Vocabulary {
     pub provider: &'static str,
     pub country: fn(&str) -> Option<Label<&'static str>>,
@@ -17,11 +12,6 @@ pub(crate) struct Vocabulary {
 }
 
 impl Vocabulary {
-    /// A label the vocabulary doesn't know is logged and left unlisted, so its weight shows as
-    /// "other" rather than under a name that would split one country or sector in two. A label the
-    /// provider sends twice in one chart names two different lines with nothing to tell them apart
-    /// (Boursorama files Morningstar's consumer defensive sector as cyclical, and real estate as
-    /// finance), so both are left unlisted rather than added under one wrong key.
     pub(crate) fn composition(
         &self,
         symbol: &str,
@@ -68,7 +58,6 @@ impl Vocabulary {
     }
 }
 
-/// Country names in French, as Boursorama and BNP Paribas write them.
 pub(crate) fn french_country(label: &str) -> Option<&'static str> {
     Some(match label {
         "Afrique du Sud" => "ZA",

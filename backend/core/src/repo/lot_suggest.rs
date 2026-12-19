@@ -1,13 +1,3 @@
-//! Matches a snapshot quantity change to the one buy/sell transaction that explains it, offered
-//! as a pre-filled lot row. Nothing here writes.
-//!
-//! The match never reads the transaction's wording (broker-specific). Direction comes from the
-//! quantity change: Trade Republic mirrors each trade on its portfolio account with the opposite
-//! sign and type.
-//!
-//! The fee is not guessed: readers use `quantity × price ± fee`, so putting the whole amount in
-//! the price changes no figure.
-
 use std::collections::HashMap;
 
 use chrono::NaiveDate;
@@ -30,8 +20,6 @@ pub struct Jump {
     pub holding_id: Uuid,
     pub day: NaiveDate,
     pub dq: Decimal,
-    /// False when a lot or the holding's lots already explain it: no suggestion, but it still
-    /// claims its candidates.
     pub open: bool,
     pub candidates: Vec<Candidate>,
 }
@@ -46,8 +34,6 @@ pub struct Suggestion {
     pub fee: Decimal,
 }
 
-/// Closed jumps give no suggestion but still count as claimants, so their transaction is never
-/// handed to another holding.
 pub fn pick(jumps: &[Jump]) -> Vec<Suggestion> {
     let mut claims: HashMap<Uuid, usize> = HashMap::new();
     for j in jumps {
@@ -85,11 +71,6 @@ pub fn pick(jumps: &[Jump]) -> Vec<Suggestion> {
         .collect()
 }
 
-/// A jump is a snapshot whose quantity differs from the holding's previous one, or a first
-/// snapshot when the account had an earlier one (a rise from 0). Candidates are the account's
-/// buys and sells in [min(prev_day + 1, day − 3), day + 3] whose absolute amount is within 5 %
-/// of the shares' market value that day. A jump is closed (`open = false`) when a same-side lot
-/// lies in the window or the holding's lots explain its quantity.
 async fn account_jumps(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -195,8 +176,6 @@ async fn account_jumps(
     Ok(jumps)
 }
 
-/// Uniqueness is decided across the whole account (two holdings may compete for one
-/// transaction), then filtered to the holding asked for.
 pub async fn suggest_lots(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -259,7 +238,6 @@ mod tests {
 
     #[test]
     fn the_sign_of_the_amount_is_ignored() {
-        // A mirrored row: positive amount for a purchase.
         let got = pick(&[jump(1, "2", vec![cand(10, 8, "100")])]);
         assert_eq!(got[0].side, LotSide::Buy);
         assert_eq!(got[0].unit_price, dec("50"));
@@ -323,7 +301,6 @@ mod tests {
 
     #[test]
     fn the_quantity_is_written_without_trailing_zeros() {
-        // Snapshots store quantities as numeric(…, 6): 23.000000.
         let got = pick(&[jump(1, "23.000000", vec![cand(10, 8, "-146.1700000000")])]);
         assert_eq!(got[0].quantity.to_string(), "23");
         assert_eq!(got[0].unit_price.to_string(), "6.35521739");

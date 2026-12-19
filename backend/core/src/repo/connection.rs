@@ -28,7 +28,6 @@ pub struct ConnectionListRow {
     pub health: Option<SyncHealth>,
 }
 
-/// Connections of one provider are adjacent: the API groups on that.
 pub async fn list_connections(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -75,7 +74,6 @@ pub struct ConnectionAccountRow {
     pub name: String,
     pub color: String,
     pub type_key: String,
-    /// Null when the reader's currency has no rate today.
     pub value: Option<Decimal>,
     pub last_sync_at: Option<DateTime<Utc>>,
 }
@@ -130,12 +128,9 @@ pub enum BeginSync {
     Started(ConnectionState),
     AlreadySyncing,
     NotFound,
-    /// The connection's provider is off or not set up. Only `gripsou_jobs::request_sync` answers it.
     ProviderOff,
 }
 
-/// The per-connection sync lock. A `pending` connection has no credentials yet, so it
-/// cannot be claimed.
 pub async fn begin_sync(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -162,7 +157,6 @@ pub async fn begin_sync(
     claim_outcome(pool, user_id, id, claimed).await
 }
 
-/// A `pending` connection counts as not there.
 async fn claim_outcome(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -189,7 +183,6 @@ async fn claim_outcome(
     })
 }
 
-/// A sync that lost the lock must not release one another sync has taken.
 pub async fn mark_synced_ok(pool: &sqlx::PgPool, id: Uuid) -> Result<(), CoreError> {
     sqlx::query!(
         "update connection
@@ -208,7 +201,6 @@ pub async fn mark_synced_error(pool: &sqlx::PgPool, id: Uuid, msg: &str) -> Resu
     release_with_error(pool, id, ConnectionStatus::Syncing, msg).await
 }
 
-/// A connection the awaiting-timeout fallback already claimed is left to that sync.
 pub async fn mark_refresh_failed(
     pool: &sqlx::PgPool,
     id: Uuid,
@@ -235,8 +227,6 @@ async fn release_with_error(
     Ok(())
 }
 
-/// `None` once active or not the user's: a replayed or foreign callback never reaches
-/// the provider.
 pub async fn pending_provider_key(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -307,7 +297,6 @@ pub async fn sync_source(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<SyncSou
     Ok(row)
 }
 
-/// A `pending` connection is still on the provider's page.
 pub async fn ids_for_user(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Vec<Uuid>, CoreError> {
     let ids = sqlx::query_scalar!(
         r#"select id as "id!" from connection where user_id = $1 and status <> $2"#,
@@ -324,7 +313,6 @@ pub struct ActiveConnection {
     pub user_id: Uuid,
 }
 
-/// Only connections of the bank providers in use (`providers`): the others stay as they are.
 pub async fn connections_needing_sync(
     pool: &sqlx::PgPool,
     hours: i32,
@@ -369,7 +357,6 @@ pub async fn connections_awaiting_timeout(
     Ok(rows)
 }
 
-/// Marked `error`, not `ok`: the claiming process is gone and the sync did not complete.
 pub async fn clear_syncing(pool: &sqlx::PgPool) -> Result<u64, CoreError> {
     let res = sqlx::query!(
         "update connection
@@ -418,8 +405,6 @@ pub async fn insert_pending(
     Ok(id)
 }
 
-/// False when not the user's or not pending: a replayed callback never touches an active
-/// connection.
 pub async fn finish_connect(
     pool: &sqlx::PgPool,
     id: Uuid,

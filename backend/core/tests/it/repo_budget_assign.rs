@@ -13,7 +13,6 @@ use rust_decimal::Decimal;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// Returns (user, Groceries category id, transaction ids in insertion order).
 async fn fixture(pool: &PgPool, descriptions: &[&str]) -> anyhow::Result<(Uuid, Uuid, Vec<Uuid>)> {
     let (user_id, conn_id) = seed_user_and_connection(pool).await;
     let mut conn = pool.acquire().await?;
@@ -53,7 +52,6 @@ async fn patch(
     Ok(patch_transaction(pool, user_id, id, &patch, false).await?)
 }
 
-/// Unconfirmed; returns the ids written.
 async fn apply_to_all(
     pool: &PgPool,
     user_id: Uuid,
@@ -236,7 +234,6 @@ async fn bulk_operations_touch_only_the_users_rows(pool: PgPool) -> anyhow::Resu
     Ok(())
 }
 
-/// The count ignores the corrected row and matches the normalised string, so card masks and dates don't split a merchant.
 #[gripsou_core::testkit::db_test]
 async fn same_description_counts_and_applies_across_wordings(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, groceries, ids) = fixture(
@@ -296,7 +293,6 @@ async fn a_bulk_adding_no_tags_touches_nothing(pool: PgPool) -> anyhow::Result<(
     Ok(())
 }
 
-/// Must agree with `count_same_description`: a blank description never clusters, and a blank anchor applies to nothing.
 #[gripsou_core::testkit::db_test]
 async fn applying_to_same_description_refuses_a_blank_anchor(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;
@@ -344,7 +340,6 @@ async fn applying_to_same_description_refuses_a_blank_anchor(pool: PgPool) -> an
     Ok(())
 }
 
-/// Must agree with `count_same_description` both ways: unrelated digit-only descriptions normalise to `''` and must not cluster.
 #[gripsou_core::testkit::db_test]
 async fn digit_only_descriptions_never_cluster_and_the_pair_agrees(
     pool: PgPool,
@@ -367,7 +362,6 @@ async fn digit_only_descriptions_never_cluster_and_the_pair_agrees(
     Ok(())
 }
 
-/// A blank anchor with a digit-only sibling: both normalise to `''`, so preview and apply must both say zero.
 #[gripsou_core::testkit::db_test]
 async fn blank_anchor_with_digit_only_sibling_agrees_on_nothing(
     pool: PgPool,
@@ -417,7 +411,6 @@ async fn blank_anchor_with_digit_only_sibling_agrees_on_nothing(
     Ok(())
 }
 
-/// Returns `(user_id, groceries, outgoing, incoming)`.
 async fn paired_fixture(pool: &PgPool) -> anyhow::Result<(Uuid, Uuid, Uuid, Uuid)> {
     let (user_id, groceries, ids) = fixture(pool, &["VIREMENT A", "VIREMENT B"]).await?;
     sqlx::query("update transaction set transfer_pair_id = $2 where id = $1")
@@ -453,7 +446,6 @@ async fn an_unconfirmed_bulk_reports_the_pairs_it_would_break(pool: PgPool) -> a
     Ok(())
 }
 
-/// The guard runs before any write, so tags can't half-apply while a confirmation is pending.
 #[gripsou_core::testkit::db_test]
 async fn an_unconfirmed_bulk_writes_nothing_at_all(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, groceries, out, _inn) = paired_fixture(&pool).await?;
@@ -822,7 +814,6 @@ async fn applying_to_a_description_is_checked_and_confirmed(pool: PgPool) -> any
     Ok(())
 }
 
-/// "Apply to N others" from review only widens to rows still in the queue. The resolved anchor is neither counted nor rewritten.
 #[gripsou_core::testkit::db_test]
 async fn review_scope_touches_only_rows_still_in_review(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, groceries, ids) = fixture(&pool, &["LECLERC"; 6]).await?;
@@ -832,14 +823,13 @@ async fn review_scope_touches_only_rows_still_in_review(pool: PgPool) -> anyhow:
         .find(|c| c.default_key.as_deref() == Some("restaurants"))
         .unwrap()
         .id;
-    // (category, source, confidence, reviewed)
     let states: [(Option<Uuid>, &str, Option<Decimal>, bool); 6] = [
-        (Some(groceries), "ai", Some(Decimal::new(40, 2)), true), // anchor, just accepted
-        (Some(groceries), "user", None, true),                    // set by hand
-        (Some(groceries), "ai", Some(Decimal::new(40, 2)), true), // accepted earlier
-        (Some(groceries), "ai", Some(Decimal::new(95, 2)), false), // confident: not in review
-        (Some(groceries), "ai", Some(Decimal::new(40, 2)), false), // in review
-        (None, "ai", None, false),                                // in review, no guess
+        (Some(groceries), "ai", Some(Decimal::new(40, 2)), true),
+        (Some(groceries), "user", None, true),
+        (Some(groceries), "ai", Some(Decimal::new(40, 2)), true),
+        (Some(groceries), "ai", Some(Decimal::new(95, 2)), false),
+        (Some(groceries), "ai", Some(Decimal::new(40, 2)), false),
+        (None, "ai", None, false),
     ];
     for (id, (cat, source, conf, reviewed)) in ids.iter().zip(states) {
         sqlx::query(
@@ -993,7 +983,6 @@ async fn applying_a_neutral_category_to_a_description_keeps_the_pair(
     Ok(())
 }
 
-/// A budget write waits for the user's sync lock instead of racing it for row locks.
 #[gripsou_core::testkit::db_test]
 async fn bulk_apply_waits_for_a_sync_in_progress(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, _, ids) = fixture(&pool, &["LECLERC", "LIDL"]).await?;

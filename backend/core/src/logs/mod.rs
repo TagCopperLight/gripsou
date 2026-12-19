@@ -1,6 +1,3 @@
-//! Logging support: the saved-log layer and writer, and shared helpers. Conventions are in CLAUDE.md
-//! "Logs".
-
 mod layer;
 mod terminal;
 mod writer;
@@ -10,10 +7,6 @@ pub use writer::{LogWriter, WriterHandle};
 
 const QUEUE_CAPACITY: usize = 10_000;
 
-/// Returns the writer to spawn once the database is migrated.
-///
-/// Not `.init()`: it installs the `log`-crate bridge, whose per-query "is this enabled?" checks make
-/// tracing drop the next line. Crates logging through `log` go unbridged; at info they are silent anyway.
 pub fn install(terminal: tracing_subscriber::EnvFilter) -> LogWriter {
     use tracing_subscriber::{Layer, layer::SubscriberExt};
     let (layer, writer) = channel(QUEUE_CAPACITY);
@@ -25,8 +18,6 @@ pub fn install(terminal: tracing_subscriber::EnvFilter) -> LogWriter {
     writer
 }
 
-/// Create both before the pool exists so startup lines are queued; spawn the writer once migrations have
-/// run.
 pub fn channel(capacity: usize) -> (LogLayer, LogWriter) {
     let (tx, rx) = tokio::sync::mpsc::channel(capacity);
     let dropped = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
@@ -41,13 +32,11 @@ pub fn channel(capacity: usize) -> (LogLayer, LogWriter) {
 
 pub const RETENTION_DAYS: i32 = 90;
 
-/// reqwest's `Display` leaves the reason (timeout, DNS, TLS) in the chain, so a plain `{e}` loses it.
 pub fn error_chain(e: &(dyn std::error::Error + 'static)) -> String {
     let mut out = e.to_string();
     let mut cur = e.source();
     while let Some(c) = cur {
         let msg = c.to_string();
-        // Some errors repeat their source in their own message; don't stutter.
         if !out.ends_with(&msg) {
             out.push_str(": ");
             out.push_str(&msg);
@@ -60,16 +49,12 @@ pub fn error_chain(e: &(dyn std::error::Error + 'static)) -> String {
 #[derive(Debug, Clone)]
 pub struct LogLine {
     pub at: chrono::DateTime<chrono::Utc>,
-    /// `error` | `warn` | `info`.
     pub level: &'static str,
     pub target: String,
     pub message: String,
     pub fields: serde_json::Value,
 }
 
-/// Public because `cfg(test)` does not cross crates. Installs the saving layer as this thread's subscriber
-/// and returns its writer. A permanently registered "sometimes" dispatcher stops a parallel test with no
-/// subscriber from caching a call site's interest as "never".
 pub fn capture(capacity: usize) -> (tracing::subscriber::DefaultGuard, LogWriter) {
     use tracing_subscriber::layer::SubscriberExt;
     static KEEP: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();

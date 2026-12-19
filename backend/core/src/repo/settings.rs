@@ -1,11 +1,8 @@
-//! Provider keys live in the same row but are encrypted, in `repo::provider_config`.
-
 use sqlx::types::Json;
 
 use crate::error::CoreError;
 use crate::provider_config::Switches;
 
-/// Never displayed; the Yahoo provider builds `{currency}{pivot}=X` symbols from it.
 pub async fn base_currency(pool: &sqlx::PgPool) -> Result<String, CoreError> {
     let row = sqlx::query!(
         r#"
@@ -19,7 +16,6 @@ pub async fn base_currency(pool: &sqlx::PgPool) -> Result<String, CoreError> {
     Ok(row.base_currency)
 }
 
-/// The admin's model for the categoriser in use; `None` is that provider's default.
 pub async fn budget_ai_model(pool: &sqlx::PgPool) -> Result<Option<String>, CoreError> {
     let model = sqlx::query_scalar!("select budget_ai_model from app_settings where id = 1")
         .fetch_one(pool)
@@ -40,7 +36,6 @@ pub async fn set_budget_ai_model(
     Ok(())
 }
 
-/// USD per million tokens.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ModelPrice {
     #[serde(rename = "in", with = "rust_decimal::serde::str")]
@@ -73,7 +68,6 @@ pub async fn set_budget_ai_prices(
     Ok(())
 }
 
-/// The catalog itself is in code (`gripsou_providers::registry::PROVIDERS`).
 pub async fn provider_switches(pool: &sqlx::PgPool) -> Result<Switches, CoreError> {
     let switches = sqlx::query_scalar!(
         r#"select provider_enabled as "s!: Json<Switches>" from app_settings where id = 1"#
@@ -83,8 +77,6 @@ pub async fn provider_switches(pool: &sqlx::PgPool) -> Result<Switches, CoreErro
     Ok(switches.0)
 }
 
-/// Writes every change at once, so switching on one provider of a `One` kind and off the others
-/// is never seen half done.
 pub async fn set_provider_switches(
     pool: &sqlx::PgPool,
     changes: &[(&str, bool)],

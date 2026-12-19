@@ -1,13 +1,9 @@
-//! Idempotent on (instrument_id, ts): re-running overwrites the price.
-
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
 use crate::error::CoreError;
 
-/// Prices and rates are dated in UTC (`fx_asof` and `unit_value_asof` cut days at UTC
-/// midnight), whoever reads them.
 pub fn market_today() -> chrono::NaiveDate {
     Utc::now().date_naive()
 }
@@ -22,7 +18,6 @@ pub async fn has_fx_rate(db: impl sqlx::PgExecutor<'_>, currency: &str) -> Resul
     .await?)
 }
 
-/// The points share one currency (they come from one listing).
 pub async fn insert_prices(
     conn: &mut sqlx::PgConnection,
     instrument_id: Uuid,
@@ -52,7 +47,6 @@ pub async fn insert_prices(
     Ok(res.rows_affected())
 }
 
-/// Drives the refetch window's start and the same-day guard.
 pub async fn latest_price_ts(
     conn: &mut sqlx::PgConnection,
     instrument_id: Uuid,

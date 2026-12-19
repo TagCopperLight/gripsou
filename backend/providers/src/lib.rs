@@ -8,8 +8,6 @@ pub mod powens;
 pub mod registry;
 pub mod yahoo;
 
-/// serde's own text quotes the offending value (an amount, a description) and this text reaches
-/// saved logs, so it is dropped: the position is enough to find it in a recorded body.
 pub(crate) fn json_decode_error(what: &str, e: &serde_json::Error) -> String {
     format!(
         "{what} decode error ({:?}) at line {} column {}",

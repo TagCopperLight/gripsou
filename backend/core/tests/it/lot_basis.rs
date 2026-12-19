@@ -63,7 +63,6 @@ async fn seed(pool: &PgPool, quantity: &str, cost_basis: &str) -> Uuid {
     holding_id
 }
 
-/// Fee-inclusive PRMP must reconcile to Powens' ACHAT COMPTANT cash line (197,79).
 #[gripsou_core::testkit::db_test]
 async fn fee_is_part_of_the_basis(pool: PgPool) {
     let h = seed(&pool, "2", "197.78").await;
@@ -74,7 +73,6 @@ async fn fee_is_part_of_the_basis(pool: PgPool) {
     assert_eq!(mean_price, Some(dec("98.895")));
 }
 
-/// A sale removes qty x mu from the basis, never its proceeds.
 #[gripsou_core::testkit::db_test]
 async fn a_sale_removes_cost_not_proceeds(pool: PgPool) {
     let h = seed(&pool, "5", "500").await;
@@ -132,7 +130,6 @@ async fn no_lots_falls_back_to_the_provider_figure(pool: PgPool) {
     );
 }
 
-/// mu is order-independent: a later buy shifts the mean of an earlier sale. Pinned so nobody turns it into a running average.
 #[gripsou_core::testkit::db_test]
 async fn mean_price_is_order_independent(pool: PgPool) {
     let a = seed(&pool, "15", "0").await;
@@ -148,7 +145,6 @@ async fn mean_price_is_order_independent(pool: PgPool) {
     );
 }
 
-/// Cash basis is read from `holding_point` on the day asked, not `holding.cost_basis`, which would back-date today's balance.
 #[gripsou_core::testkit::db_test]
 async fn cash_basis_is_the_balance_on_that_day(pool: PgPool) {
     let conn_id = seed_connection(&pool).await;

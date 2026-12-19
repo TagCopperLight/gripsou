@@ -1,7 +1,3 @@
-//! One string per variant gives the Rust enum, its wire spelling (serde) and its database
-//! spelling (sqlx) for a `text` column with a check constraint. `core/tests/it/value_sets.rs`
-//! pins each set against its migration.
-
 #[derive(Debug)]
 pub struct UnknownValue {
     pub set: &'static str,

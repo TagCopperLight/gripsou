@@ -1,5 +1,3 @@
-//! The review queue's writes: accept and undo.
-
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -14,7 +12,6 @@ pub enum ReviewWrite {
     BadConfidence,
 }
 
-/// Runs only after a scoped write matched nothing, so the common path is one statement.
 async fn not_written(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -36,7 +33,6 @@ async fn not_written(
     })
 }
 
-/// Only an unreviewed AI row with a category can be accepted; a "no guess" row can only be corrected.
 pub async fn accept(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -67,9 +63,6 @@ pub async fn accept(
     }
 }
 
-/// Only a reviewed row can be undone, never a paired one, and only into one of the user's categories.
-/// The update checks the state itself, so a sync that pairs the row in between makes it match nothing
-/// instead of turning half a transfer back into an AI guess.
 pub async fn undo(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -115,8 +108,6 @@ pub async fn undo(
     }
 }
 
-/// Counts the list's own rows with `needs_review`, querying `budget_transactions` directly so the
-/// `transaction_needs_review_idx` partial index can satisfy the scan.
 pub async fn review_count(
     pool: &sqlx::PgPool,
     user_id: Uuid,

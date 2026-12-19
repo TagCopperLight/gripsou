@@ -4,13 +4,8 @@ use uuid::Uuid;
 
 use crate::error::CoreError;
 
-/// A 4000-day line is drawn into about 800 pixels.
 pub const CHART_TARGET_POINTS: usize = 400;
 
-/// Walks BACKWARD from `to`, returned ascending, so `to` is exact (the headline net worth reads
-/// it). `from` is prepended when the walk misses it, so the gain-over-range baseline isn't up to
-/// `step - 1` days late; hence the cap of `target + 1`. Points are real observed days, never
-/// averages.
 pub fn sample_days(from: NaiveDate, to: NaiveDate, target: usize) -> Vec<NaiveDate> {
     let span = (to - from).num_days();
     if span <= 0 {
@@ -35,8 +30,6 @@ pub fn sample_days(from: NaiveDate, to: NaiveDate, target: usize) -> Vec<NaiveDa
     days
 }
 
-/// `range=max` is 4000 days whatever the history, so without this clamp most of a max-range
-/// chart is empty days.
 pub async fn history_start(pool: &PgPool, user_id: Uuid) -> Result<Option<NaiveDate>, CoreError> {
     let row = sqlx::query_scalar!(
         r#"
@@ -90,7 +83,6 @@ mod tests {
             );
             assert_eq!(*days.first().unwrap(), from, "span {span}");
 
-            // Every gap is the same, except the first when `from` was prepended.
             let gaps: Vec<i64> = days.windows(2).map(|w| (w[1] - w[0]).num_days()).collect();
             let step = *gaps.last().unwrap();
             assert!(

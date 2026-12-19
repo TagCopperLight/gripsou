@@ -1,7 +1,5 @@
 use anyhow::{Context, bail};
 
-/// Reads the secret `name` from the file named by `<name>_FILE` (as Docker and
-/// systemd mount them), or else from `name` itself.
 pub fn secret(name: &str) -> anyhow::Result<Option<String>> {
     read_secret(name, |var| std::env::var(var).ok())
 }

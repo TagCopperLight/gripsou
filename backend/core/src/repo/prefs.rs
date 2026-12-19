@@ -1,6 +1,3 @@
-//! Server-read settings are `users` columns; display-only ones are the JSON in `users.prefs`.
-//! The API sends and accepts both as one object.
-
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -20,7 +17,6 @@ pub struct UserPrefs {
     pub budget_ai_threshold: u8,
 }
 
-/// A missing field reads as its default, so a partial object reads back whole.
 #[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DisplayPrefs {
@@ -31,10 +27,7 @@ pub struct DisplayPrefs {
     pub number_decimals: u8,
     pub currency_position: String,
     pub percent_decimals: u8,
-    /// Masks the headline net-worth figure. Display-only: the API still sends
-    /// the real amounts.
     pub private_mode: bool,
-    /// The pipeline never reads it.
     pub show_checked: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -60,8 +53,6 @@ impl Default for DisplayPrefs {
 
 pub const DEFAULT_BUDGET_AI_THRESHOLD: u8 = 70;
 
-/// The column defaults of `users` (pinned by `core/tests/it/value_sets.rs`) and
-/// `DisplayPrefs::default()`. The frontend shows these before anyone signs in.
 impl Default for UserPrefs {
     fn default() -> Self {
         Self {
@@ -146,8 +137,6 @@ impl From<sqlx::Error> for PrefsError {
     }
 }
 
-/// A key set to `null` goes back to its default (or, for `avatar`, is removed). The row stays
-/// locked from read to write, so two saves of different settings never undo each other.
 pub async fn patch_prefs(
     pool: &PgPool,
     user_id: Uuid,
@@ -248,8 +237,6 @@ pub async fn budget_ai_enabled(pool: &PgPool, user_id: Uuid) -> Result<bool, Cor
     )
 }
 
-/// SQL's `user_today(user_id)` is the same day. Market data is dated in UTC instead
-/// ([`crate::repo::price::market_today`]).
 pub async fn today(
     db: impl sqlx::PgExecutor<'_>,
     user_id: Uuid,

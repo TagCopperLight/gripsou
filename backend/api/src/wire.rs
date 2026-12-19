@@ -10,7 +10,6 @@ pub fn day_to_millis(d: NaiveDate) -> i64 {
     d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp_millis()
 }
 
-/// `part / whole` to four places ("0.0712"), zero when `whole` is zero.
 pub fn ratio(part: Decimal, whole: Decimal) -> Decimal {
     if whole.is_zero() {
         Decimal::ZERO

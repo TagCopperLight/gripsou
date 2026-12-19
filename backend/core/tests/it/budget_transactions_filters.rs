@@ -262,7 +262,6 @@ async fn counts_report_matching_total_and_uncategorized(pool: PgPool) -> anyhow:
     Ok(())
 }
 
-/// The header's `matching` counts lot rows like the list does. Bulk actions stay lot-free (`matching_transaction_ids`).
 #[gripsou_core::testkit::db_test]
 async fn counts_include_lot_rows_the_list_actually_shows(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, ids) = fixture(&pool).await?;
@@ -307,7 +306,6 @@ async fn counts_include_lot_rows_the_list_actually_shows(pool: PgPool) -> anyhow
     assert_eq!(lots_counts.matching, lots_only.len() as i64);
     assert_eq!(lots_counts.matching, 1, "the one lot row, not zero");
 
-    // Bulk actions never reach a lot row.
     let bulk_ids = matching_transaction_ids(&pool, user_id, &filters()).await?;
     assert_eq!(
         bulk_ids.len(),
@@ -452,7 +450,6 @@ async fn a_pair_categorised_row_with_no_pair_left_is_an_orphan(pool: PgPool) -> 
     Ok(())
 }
 
-/// A hand-categorised cross-currency transfer has no pair to lose: the orphan flag keys on `category_source = 'pair'`, not the category.
 #[gripsou_core::testkit::db_test]
 async fn a_hand_categorised_unpaired_row_is_not_an_orphan(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, ids) = fixture(&pool).await?;
@@ -605,7 +602,6 @@ async fn list_rows_carry_both_their_own_and_the_reporting_amount(
 #[gripsou_core::testkit::db_test]
 async fn a_row_without_a_rate_has_no_reporting_amount(pool: PgPool) -> anyhow::Result<()> {
     let usd = seed_cash_instrument(&pool, "USD").await;
-    // The only USD rate is after the row.
     rate_on(&pool, usd, day(2026, 3, 10), Decimal::new(50, 2)).await;
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;
     let mut conn = pool.acquire().await?;

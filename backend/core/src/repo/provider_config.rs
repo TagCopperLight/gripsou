@@ -10,7 +10,6 @@ type Stored = BTreeMap<String, String>;
 
 pub struct Loaded {
     pub config: ProviderConfig,
-    /// Bundles that could not be decrypted (`ENCRYPTION_KEY` changed): treated as not set up.
     pub unreadable: Vec<String>,
 }
 
@@ -39,7 +38,6 @@ pub async fn load(pool: &sqlx::PgPool, key: &EncryptionKey) -> Result<Loaded, Co
     Ok(decode_all(key, &stored.0))
 }
 
-/// A bundle that can't be decrypted starts afresh.
 pub async fn set_field(
     pool: &sqlx::PgPool,
     key: &EncryptionKey,

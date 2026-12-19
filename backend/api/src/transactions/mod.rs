@@ -21,9 +21,7 @@ pub struct TransactionParams {
     pub bucket: Option<String>,
     pub from: Option<NaiveDate>,
     pub to: Option<NaiveDate>,
-    /// Comma-separated uuids; several categories mean either.
     pub category_ids: Option<String>,
-    /// Comma-separated uuids; several tags mean all.
     pub tag_ids: Option<String>,
     pub uncategorized: Option<bool>,
     pub needs_review: Option<bool>,
@@ -36,7 +34,6 @@ pub const LIMIT_DEFAULT: i64 = 200;
 pub const LIMIT_MAX: i64 = 500;
 
 impl TransactionParams {
-    /// A filter the server can't fully honour is a 400, never silently widened: an unparseable id or an unknown `bucket` is refused.
     pub async fn filters(
         self,
         pool: &PgPool,
@@ -53,7 +50,6 @@ impl TransactionParams {
             tag_ids: parse_ids(self.tag_ids.as_deref())?,
             uncategorized: self.uncategorized.unwrap_or(false),
             needs_review: self.needs_review.unwrap_or(false),
-            // Hidden unless asked for, unlike every other filter.
             include_transfers: self.include_transfers.unwrap_or(false),
             review_threshold,
             limit: self.limit.unwrap_or(LIMIT_DEFAULT).clamp(1, LIMIT_MAX),
@@ -65,7 +61,6 @@ impl TransactionParams {
 fn parse_ids(raw: Option<&str>) -> Result<Vec<Uuid>, ApiError> {
     match raw {
         None => Ok(vec![]),
-        // A blank filter is how a frontend clears one: it must not 400.
         Some(s) if s.trim().is_empty() => Ok(vec![]),
         Some(s) => s
             .split(',')

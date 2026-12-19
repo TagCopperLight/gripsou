@@ -8,7 +8,6 @@ const PAASI: &str = include_str!("fixtures/amundi/products_paasi.json");
 const UNKNOWN: &str = include_str!("fixtures/amundi/products_unknown.json");
 const ENDPOINT: &str = "/mapi/ProductAPI/getProductsData";
 
-/// The server stops when dropped, so the caller keeps it.
 async fn serving(isin: &str, status: u16, body: &str) -> (MockServer, AmundiCompositionProvider) {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
@@ -51,7 +50,6 @@ async fn a_swap_fund_gets_its_index_breakdown() {
     assert_eq!(countries, ["TW", "CN", "KR", "IN", "TH", "MY", "ID", "PH"]);
     assert!((comp.countries[0].weight - 0.3326).abs() < 1e-4);
     assert_eq!(comp.sectors[0].sector, Sector::InformationTechnology);
-    // Amundi's "Others" line is left unlisted, like the rest of a fund.
     assert_eq!(comp.sectors.len(), 9);
     let listed: f64 = comp.sectors.iter().map(|s| s.weight).sum();
     assert!((listed - 0.9849).abs() < 1e-3, "{listed}");

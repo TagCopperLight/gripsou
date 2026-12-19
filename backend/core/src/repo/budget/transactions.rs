@@ -1,6 +1,3 @@
-//! The Transactions page: rows, header counts and "select all shown" ids, all through
-//! `budget_transaction_matches`, so they cannot disagree about which rows a filter admits.
-
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -8,7 +5,6 @@ use uuid::Uuid;
 use crate::budget::vocab::{CategoryKind, CategorySource, RowSource};
 use crate::error::CoreError;
 
-/// Passes `budget_transaction_matches`' twelve arguments as `$1`..`$12`, then `$extra` from `$13`.
 macro_rules! with_filter_args {
     ($macro:ident!($($head:tt)*), $user_id:expr, $f:expr $(, $extra:expr)* $(,)?) => {
         sqlx::$macro!(
@@ -35,15 +31,10 @@ pub struct TransactionListRow {
     pub day: NaiveDate,
     pub kind: String,
     pub description: Option<String>,
-    /// In `account_currency`, as the provider sent it; not converted.
     pub amount: Decimal,
-    /// The same movement in the reader's currency at the transaction's date, so a multi-row selection can be
-    /// totalled without a round trip. `None` when either currency has no rate that day.
     pub amount_reporting: Option<Decimal>,
-    /// Structured so the frontend's i18n and number formatting render the lot fields.
     pub source: RowSource,
     pub ticker: Option<String>,
-    /// Builds a lot row's logo (`Logos::instrument` in `providers`); null on a cash row.
     pub instrument_kind: Option<String>,
     pub instrument_isin: Option<String>,
     pub instrument_symbol: Option<String>,
@@ -54,11 +45,8 @@ pub struct TransactionListRow {
     pub account_id: Uuid,
     pub account_name: String,
     pub account_color: String,
-    /// Also the currency of a lot row's `amount`: lot prices are in the account's currency, as `lot_basis` and
-    /// the holdings table assume.
     pub account_currency: String,
 
-    // All null/false on a lot row: a purchase is an investment record, not a budget item.
     pub category_id: Option<Uuid>,
     pub category_name: Option<String>,
     pub category_default_key: Option<String>,
@@ -67,13 +55,9 @@ pub struct TransactionListRow {
     pub category_kind: Option<CategoryKind>,
     pub category_source: Option<CategorySource>,
     pub category_confidence: Option<Decimal>,
-    /// Derived: an unreviewed AI guess under the reader's threshold, with no category, or in a neutral category.
     pub needs_review: bool,
     pub checked: bool,
     pub is_transfer: bool,
-    /// The pairing pass categorised this row but its link is gone (the user corrected the other half). Keyed on
-    /// `category_source = 'pair'`, not the category: only pairing writes that source, always with a link. A
-    /// cross-currency transfer categorised by hand never had a link and must not be flagged forever.
     pub is_orphan_transfer: bool,
 }
 
@@ -90,22 +74,16 @@ crate::text_enum::text_enum! {
 
 #[derive(Debug, Clone)]
 pub struct TransactionFilters {
-    /// Case-insensitive substring of `description` (cash rows) or `ticker`
-    /// (lot rows).
     pub search: Option<String>,
     pub account_id: Option<Uuid>,
     pub bucket: TypeBucket,
     pub from: Option<NaiveDate>,
     pub to: Option<NaiveDate>,
-    /// Several categories mean either of them.
     pub category_ids: Vec<Uuid>,
-    /// Several tags mean all of them.
     pub tag_ids: Vec<Uuid>,
     pub uncategorized: bool,
     pub needs_review: bool,
-    /// Internal transfers are hidden unless this is set.
     pub include_transfers: bool,
-    /// Below this, an AI guess is in the review queue.
     pub review_threshold: Decimal,
     pub limit: i64,
     pub offset: i64,
@@ -133,8 +111,6 @@ impl Default for TransactionFilters {
     }
 }
 
-/// Every filter is optional inside `budget_transaction_matches`, so one prepared statement covers all
-/// combinations and the macro still checks this query at compile time.
 pub async fn transactions(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -207,10 +183,6 @@ pub struct TagRef {
     pub color: Option<String>,
 }
 
-/// Tags for a page of transactions in one round trip; untagged rows are absent from the map. Ordered like
-/// `list_tags` (oldest first), not by name, so the row and the tag chooser read alike and assigning a tag
-/// never makes one jump. The frontend drops the tail of an overflowing cell, so this order decides which
-/// survive.
 pub async fn tags_for_transactions(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -249,19 +221,12 @@ pub async fn tags_for_transactions(
 pub struct TransactionCounts {
     pub matching: i64,
     pub total: i64,
-    /// Cash rows with no category, filters ignored.
     pub uncategorized: i64,
-    /// The cash rows among `matching`: what "select all shown" selects. Lot rows carry no budget.
     pub selectable: i64,
-    /// Summed in the reader's reporting currency, each at its own date.
     pub matching_total: Decimal,
-    /// At least one selectable row had no rate on its day, so it is left out of `matching_total`.
     pub fx_missing: bool,
 }
 
-/// `matching` reads the same `budget_transaction_matches` as `transactions()`, so under `bucket: All` it
-/// includes lot rows, unlike `matching_transaction_ids`, which keeps only cash ones (`selectable` and the
-/// total follow that one).
 pub async fn transaction_counts(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -346,8 +311,6 @@ pub async fn transaction_counts(
     })
 }
 
-/// Ids of the cash transactions matching the filters: what "select all shown" and every bulk action run
-/// against. Lot rows are dropped because they carry no budget.
 pub async fn matching_transaction_ids(
     pool: &sqlx::PgPool,
     user_id: Uuid,

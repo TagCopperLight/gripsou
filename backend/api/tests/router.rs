@@ -17,7 +17,6 @@ fn app(db: sqlx::PgPool, static_dir: &std::path::Path) -> axum::Router {
 
 #[tokio::test]
 async fn public_health_auth_static_fallback_and_webhook_limit() {
-    // Short wait: a route reaching the database fails fast instead of retrying for 30 s.
     let db = sqlx::postgres::PgPoolOptions::new()
         .acquire_timeout(std::time::Duration::from_secs(1))
         .connect_lazy("postgres://unused:unused@localhost/unused")
@@ -66,7 +65,6 @@ async fn public_health_auth_static_fallback_and_webhook_limit() {
         .await
         .unwrap();
     assert_eq!(r.status(), StatusCode::METHOD_NOT_ALLOWED);
-    // The unused pool makes it fail later, but never as unauthorised.
     let r = app
         .clone()
         .oneshot(

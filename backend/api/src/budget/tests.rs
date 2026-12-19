@@ -1113,7 +1113,6 @@ async fn requesting_a_run_without_an_ai_is_409(pool: PgPool) {
     );
 }
 
-/// Both a repository-decided refusal (`Ok`) and a handler-decided one (`Err`) count: only the status matters.
 trait StatusOf {
     fn status(self) -> StatusCode;
 }

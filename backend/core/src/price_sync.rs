@@ -1,5 +1,3 @@
-//! Per-connection price-fetch pass, after `ingest()`. A per-instrument error is logged and the pass continues.
-
 use chrono::Duration;
 use uuid::Uuid;
 
@@ -8,11 +6,6 @@ use crate::provider::PriceProvider;
 use crate::repo::instrument::{InstrumentRow, ensure_cash, mark_unresolved, set_symbol};
 use crate::repo::price::{has_fx_rate, insert_prices, latest_price_ts, market_today};
 
-/// How far back of stored history each pass re-requests.
-///
-/// Asking only for bars newer than `max(ts)` loses days for good: the tail of Yahoo's daily series is its
-/// least stable part, and a bar missing from one response would never be asked for again. A trailing
-/// window self-heals, and `insert_prices` is an upsert. 30 days so a gap survives a week of failed syncs.
 const REFETCH_DAYS: i64 = 30;
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -21,13 +14,10 @@ pub struct PriceSyncSummary {
     pub prices_inserted: usize,
     pub skipped_fresh: usize,
     pub unresolved: usize,
-    /// Dropped because Yahoo reported no currency for the listing.
     pub skipped_unlabelled: usize,
     pub failed: usize,
 }
 
-// An FX rate can only be stored against a cash instrument, which otherwise exists only when a user holds
-// that currency, so every currency this connection converts through gets one.
 async fn ensure_cash_instruments_for_held_currencies(
     conn: &mut sqlx::PgConnection,
     connection_id: Uuid,
@@ -62,8 +52,6 @@ pub async fn fetch_prices_for_connection(
     Ok(summary)
 }
 
-/// Distinct non-cash instruments held under a connection, plus the cash instrument (the FX rate) for every
-/// currency it needs a rate for, excluding the pivot (`connection_fx_currencies`).
 pub async fn price_eligible_instruments_for_connection(
     pool: &sqlx::PgPool,
     connection_id: Uuid,
@@ -108,9 +96,6 @@ pub async fn price_eligible_instruments_for_connection(
     Ok(rows)
 }
 
-/// Fetches the rate now rather than at the next sync, for a reader switching currency: with no rate their
-/// figures are left out. True when a rate is stored afterwards (`pivot` needs none); a provider failure is
-/// logged and reads as false.
 pub async fn ensure_fx_rate(
     pool: &sqlx::PgPool,
     providers: &[Box<dyn PriceProvider>],
@@ -129,9 +114,6 @@ pub async fn ensure_fx_rate(
     has_fx_rate(pool, currency).await
 }
 
-/// Provider failures are logged and counted, never returned; only database errors are. A provider
-/// that finds no symbol hands the instrument to the next one; an error ends this pass for it.
-/// Acquires a pool connection only for short DB reads/writes, never across external HTTP calls.
 async fn fetch_instrument(
     pool: &sqlx::PgPool,
     providers: &[Box<dyn PriceProvider>],
@@ -201,12 +183,9 @@ async fn fetch_from(
     latest: Option<chrono::DateTime<chrono::Utc>>,
     summary: &mut PriceSyncSummary,
 ) -> Result<(), CoreError> {
-    // `latest` itself is deliberately not the start: see REFETCH_DAYS.
     let since = latest.map(|ts| ts - Duration::days(REFETCH_DAYS));
     match provider.fetch_prices(symbol, since).await {
         Ok(points) => {
-            // Points are stored in the listing's own currency (`unit_value_asof` converts at read time). A point with
-            // no currency at all is unconvertible, so the batch is dropped rather than mislabelled.
             let currency = points
                 .first()
                 .map(|p| p.currency.clone())

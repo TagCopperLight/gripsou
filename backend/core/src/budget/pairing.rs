@@ -1,9 +1,3 @@
-//! The budget pairing pass, run inside every ingest and every AI write: marks the two halves of a movement between the
-//! user's own accounts as one internal transfer.
-//!
-//! Matching is mutual nearest neighbour only; a tie pairs nothing, unless the tied rows are
-//! interchangeable and as many on each side. What is left gets one more look in [`forced_pairs`].
-
 use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDate;
@@ -14,7 +8,6 @@ use crate::budget::vocab::{CategoryKind, CategorySource, SystemKey};
 use crate::db::UserWriteTx;
 use crate::error::CoreError;
 
-/// Five days, not three, also catch a card top-up that settles a few days late.
 const WINDOW_DAYS: i64 = 5;
 
 struct Candidate {
@@ -25,22 +18,10 @@ struct Candidate {
     currency: String,
 }
 
-/// Two candidates that can be swapped in a nearest-neighbour tie: on one account they are the same
-/// movement for any total, whatever their date. [`forced_pairs`] uses a stricter test (same account and
-/// same day), because it measures reach from one day per node.
 fn interchangeable(a: &Candidate, b: &Candidate) -> bool {
     a.account_id == b.account_id
 }
 
-/// Computes the user's pairs from scratch, writes only the difference, and returns how many pairs it
-/// wrote. Starting from scratch lets a correction take effect. A pair that no longer holds is unlinked,
-/// and a half whose category pairing set goes back to uncategorised; a category someone chose stays.
-///
-/// One round of mutual nearest neighbour can leave true pairs (X's nearest is Y, but Y's nearest is W),
-/// so rounds repeat in memory until one pairs nothing. Each round removes the rows it paired, so the
-/// loop terminates.
-///
-/// A row in a neutral category may gain or lose a partner but keeps its category.
 pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, CoreError> {
     let user_id = tx.user_id();
     let rows = sqlx::query!(
@@ -92,8 +73,6 @@ pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, 
     let mut pairs: Vec<(Uuid, Uuid)> = vec![];
     loop {
         let mut round = nearest_pairs(&candidates);
-        // The rounds have converged. What is left is mostly chains through a middle account (every row ties,
-        // yet one pairing explains them all). Tried last so nearest-in-time gets first say.
         if round.is_empty() {
             round = forced_pairs(&candidates);
         }
@@ -108,8 +87,6 @@ pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, 
     let links: Vec<(Uuid, Uuid)> = pairs.iter().flat_map(|&(o, i)| [(o, i), (i, o)]).collect();
     let kept: Vec<Uuid> = links.iter().map(|&(id, _)| id).collect();
 
-    // Pairs this run did not find again: every paired row of the user outside `kept`. Clearing the source
-    // in the same statement keeps the partner-deleted trigger out of it.
     sqlx::query!(
         r#"
         update transaction t
@@ -136,8 +113,6 @@ pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, 
     if ids.is_empty() {
         return Ok(0);
     }
-    // A category the user chose is kept: only the link is added. Every other row becomes a pairing-set
-    // internal transfer, and the AI's confidence and review stamp go with the guess they described.
     sqlx::query!(
         r#"
         update transaction t
@@ -169,7 +144,6 @@ pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, 
     Ok(ids.len() / 2)
 }
 
-/// Only rows in one group can pair, so comparison cost follows a group, not the ledger.
 fn groups(candidates: &[Candidate]) -> impl Iterator<Item = Vec<&Candidate>> {
     let mut groups: HashMap<(&str, Decimal), Vec<&Candidate>> = HashMap::new();
     for c in candidates {
@@ -187,11 +161,6 @@ fn nearest_pairs(candidates: &[Candidate]) -> Vec<(Uuid, Uuid)> {
         let outs: Vec<&&Candidate> = group.iter().filter(|c| c.amount < Decimal::ZERO).collect();
         let ins: Vec<&&Candidate> = group.iter().filter(|c| c.amount > Decimal::ZERO).collect();
 
-        // The nearest counterpart of each row, or None when there is none or two genuinely tie.
-        //
-        // A tie between interchangeable candidates is not ambiguous when the chooser has as many twins (same
-        // account, near the tied group). Those resolve to the lowest id so both sides agree on one pick.
-        // The group sizes must match, or a lone row that merely shares the amount would claim one of them.
         let nearest =
             |from: &Candidate, own: &[&&Candidate], others: &[&&Candidate]| -> Option<Uuid> {
                 let mut best: Option<(i64, &Candidate)> = None;
@@ -232,7 +201,6 @@ fn nearest_pairs(candidates: &[Candidate]) -> Vec<(Uuid, Uuid)> {
                     return None;
                 }
                 if tie_size > 1 {
-                    // `from`'s twins: same account, close to the tied group.
                     let near = best.map(|(_, c)| c.day).unwrap_or(from.day);
                     let twins = own
                         .iter()
@@ -257,7 +225,6 @@ fn nearest_pairs(candidates: &[Candidate]) -> Vec<(Uuid, Uuid)> {
             .filter_map(|i| nearest(i, &ins, &outs).map(|pick| (i.id, pick)))
             .collect();
 
-        // Both halves must have chosen each other, so one popular counterpart is not claimed twice.
         for (out_id, in_id) in out_choice {
             if in_choice.get(&in_id) == Some(&out_id) {
                 pairs.push((out_id, in_id));
@@ -268,20 +235,9 @@ fn nearest_pairs(candidates: &[Candidate]) -> Vec<(Uuid, Uuid)> {
     pairs
 }
 
-/// Pairs that every consistent explanation of a cluster agrees on.
-///
-/// Rows sharing currency and amount are linked when they could be two halves of one transfer. A cluster
-/// is acted on only when every row in it can be paired off; within it, a link pairs only when no complete
-/// pairing can do without it.
-///
-/// Reach grows a day at a time up to [`WINDOW_DAYS`], so same-day chains settle first.
-///
-/// Rows on one account on one day count as one node, so two identical same-day chains pair instead of
-/// tying. Stricter than [`interchangeable`], which ignores the date.
 fn forced_pairs(candidates: &[Candidate]) -> Vec<(Uuid, Uuid)> {
     let mut pairs = vec![];
     for group in groups(candidates) {
-        // Nodes: identical rows, sorted by id so both runs of a converged pass pick the same rows.
         let mut outs: Vec<Vec<&Candidate>> = vec![];
         let mut ins: Vec<Vec<&Candidate>> = vec![];
         let mut by_key: HashMap<(bool, Uuid, NaiveDate), usize> = HashMap::new();
@@ -306,7 +262,6 @@ fn forced_pairs(candidates: &[Candidate]) -> Vec<(Uuid, Uuid)> {
         for reach in 0..=WINDOW_DAYS {
             let found = forced_in_group(&outs, &ins, reach);
             if !found.is_empty() {
-                // The next round starts again at same-day reach.
                 pairs.extend(found);
                 break;
             }
@@ -328,7 +283,6 @@ fn forced_in_group(
         })
         .collect();
 
-    // Clusters: union-find over out nodes 0..n and in nodes n..n+m.
     let n = outs.len();
     let mut parent: Vec<usize> = (0..n + ins.len()).collect();
     fn root(parent: &mut [usize], mut x: usize) -> usize {
@@ -366,7 +320,6 @@ fn forced_in_group(
             continue;
         }
 
-        // Rows a link must carry in every complete pairing: what the cluster loses without it.
         let mut taken_out = vec![0usize; outs.len()];
         let mut taken_in = vec![0usize; ins.len()];
         for (skip, &(o, i)) in cluster_links.iter().enumerate() {
@@ -381,8 +334,6 @@ fn forced_in_group(
     pairs
 }
 
-/// The most rows `links` can pair at once, each node pairing at most as many times as it has rows;
-/// `skip` leaves one link out. Max flow by augmenting paths.
 fn max_pairing(
     outs: &[Vec<&Candidate>],
     ins: &[Vec<&Candidate>],
@@ -395,8 +346,6 @@ fn max_pairing(
     let mut total = 0;
 
     loop {
-        // Breadth-first from every out node with rows to spare to any in node with room. `came_from` records
-        // the link used to reach a node.
         let mut out_from: Vec<Option<usize>> = vec![None; outs.len()];
         let mut in_from: Vec<Option<usize>> = vec![None; ins.len()];
         let mut out_seen: Vec<bool> = out_left.iter().map(|&l| l > 0).collect();
@@ -415,7 +364,6 @@ fn max_pairing(
                     end = Some(li);
                     break;
                 }
-                // Full in node: continue through a link already feeding it.
                 for (k2, &(lo2, li2)) in links.iter().enumerate() {
                     if li2 == li && flow[k2] > 0 && !out_seen[lo2] {
                         out_seen[lo2] = true;

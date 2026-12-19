@@ -7,18 +7,15 @@ use serde_json::Value;
 pub struct CanonicalAccount {
     pub external_id: String,
     pub name: String,
-    /// Maps onto `account_type.key`.
     pub type_key: String,
     pub currency: String,
     pub meta: Value,
     pub health: Option<SyncHealth>,
-    /// The day its holdings are true on; `None` means today. Dating stale balances today would save a false snapshot.
     pub balance_as_of: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone)]
 pub struct InstrumentRef {
-    /// `cash` | `equity` | `etf`
     pub kind: String,
     pub symbol: Option<String>,
     pub isin: Option<String>,
@@ -31,7 +28,6 @@ pub struct CanonicalHolding {
     pub account_external_id: String,
     pub instrument: InstrumentRef,
     pub quantity: Decimal,
-    /// Lots that explain the position take precedence (`lot_basis`).
     pub cost_basis: Decimal,
     pub valuation: Option<Decimal>,
 }
@@ -40,19 +36,11 @@ pub struct CanonicalHolding {
 pub struct CanonicalTransaction {
     pub account_external_id: String,
     pub external_id: String,
-    /// `deposit` | `withdrawal` | `buy` | `sell` | `dividend` | `fee` |
-    /// `interest` | `transfer`
     pub kind: String,
-    /// The day the user spent (Powens' `rdate`).
     pub spent_on: NaiveDate,
     pub amount: Decimal,
-    /// A column, not `provider_meta`: the list renders it and search matches it.
     pub description: Option<String>,
-    /// Kept for forensics only; nothing the app reads lives here.
     pub provider_meta: serde_json::Value,
-    /// The day the provider's balance moved, when it reports one separately from `spent_on` (they differ on
-    /// most real rows by up to five days). The backfill walks on this because it anchors on the balance;
-    /// the UI shows `spent_on`.
     pub booked_on: Option<NaiveDate>,
 }
 
@@ -63,7 +51,6 @@ pub struct PricePoint {
     pub currency: String,
 }
 
-/// `key` is the provider's raw identifier; `provider_key` on the connection namespaces it.
 #[derive(Debug, Clone, Default)]
 pub struct Institution {
     pub key: String,
@@ -77,8 +64,6 @@ pub struct SkippedCounts {
     pub transactions: usize,
 }
 
-/// Stored as `sync_health` in `provider_meta`, in this serde shape. Provider calendar dates are labels, not
-/// instants.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncHealth {
@@ -98,7 +83,6 @@ impl SyncHealth {
         meta
     }
 
-    /// Absent, null or unreadable reads as unknown.
     pub fn from_meta(meta: &Value) -> Option<SyncHealth> {
         let stored = meta.get("sync_health").filter(|v| !v.is_null())?;
         match serde_json::from_value(stored.clone()) {
@@ -113,7 +97,6 @@ impl SyncHealth {
 
 #[derive(Debug, Clone, Default)]
 pub struct SyncResult {
-    /// `None` when the provider can't tell (stored as unknown).
     pub health: Option<SyncHealth>,
     pub institution: Institution,
     pub accounts: Vec<CanonicalAccount>,
@@ -123,7 +106,6 @@ pub struct SyncResult {
 }
 
 crate::text_enum::text_enum! {
-    /// The eleven GICS sectors. Each provider maps its own labels onto them.
     pub enum Sector {
         CommunicationServices = "communication_services",
         ConsumerDiscretionary = "consumer_discretionary",
@@ -139,10 +121,8 @@ crate::text_enum::text_enum! {
     }
 }
 
-/// `weight` is a display ratio in 0..1, not money, so an f64.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ts_rs::TS)]
 pub struct CountryWeight {
-    /// ISO 3166-1 alpha-2.
     pub country: String,
     pub weight: f64,
 }
@@ -153,7 +133,6 @@ pub struct SectorWeight {
     pub weight: f64,
 }
 
-/// A fund's index, by country and sector. Weights left unlisted are the fund's "other".
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default, ts_rs::TS)]
 pub struct Composition {
     pub countries: Vec<CountryWeight>,
@@ -161,7 +140,6 @@ pub struct Composition {
 }
 
 impl Composition {
-    /// One line per country and sector: lines a provider sends under one key are added up.
     pub fn merged(
         countries: impl IntoIterator<Item = (String, f64)>,
         sectors: impl IntoIterator<Item = (Sector, f64)>,

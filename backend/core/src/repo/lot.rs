@@ -1,5 +1,3 @@
-//! Cost basis lives only in the `lot_basis` SQL function; nothing here restates it.
-
 use std::collections::BTreeSet;
 
 use chrono::NaiveDate;
@@ -69,7 +67,6 @@ pub struct NewLot {
     fee: Decimal,
 }
 
-/// Checked against the same cases as the frontend's `validateLot` (`shared/lot-cases.json`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidLot {
     #[error("{0} is not a decimal")]
@@ -122,7 +119,6 @@ impl NewLot {
         if fee < Decimal::ZERO {
             return Err(InvalidLot::NegativeFee);
         }
-        // A lot that doesn't fit a `Decimal` would make every read of its holding fail.
         let figures = [quantity, unit_price, fee];
         if figures.iter().any(|f| f.scale() > LOT_DECIMAL_PLACES) {
             return Err(InvalidLot::TooPrecise);
@@ -141,7 +137,6 @@ impl NewLot {
     }
 }
 
-/// `Decimal`'s parser also reads exponents and `_` separators, which the lot form rejects.
 fn is_plain_decimal(value: &str) -> bool {
     let unsigned = value.strip_prefix(['+', '-']).unwrap_or(value);
     let (int, frac) = unsigned.split_once('.').unwrap_or((unsigned, ""));
@@ -160,7 +155,6 @@ enum Removes {
 }
 
 impl LotChanges {
-    /// Every id must name a manual lot of the holding, or nothing is written.
     pub fn edit(adds: Vec<NewLot>, deletes: impl IntoIterator<Item = Uuid>) -> Self {
         LotChanges {
             adds,
@@ -241,8 +235,6 @@ async fn apply(
     Ok(())
 }
 
-/// Manual entry is the main path for securities, so the rebuilt history must move the chart now,
-/// not at the next sync.
 pub async fn save(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -260,7 +252,6 @@ pub async fn save(
     Ok(())
 }
 
-/// `unrealised` is `None` while today's price or rate is unknown: no figure, not a total loss.
 pub struct BasisFigures {
     pub mean_price: Decimal,
     pub invested: Decimal,
@@ -274,8 +265,6 @@ pub struct BasisPreview {
     pub reporting: Option<BasisFigures>,
 }
 
-/// Applies `changes` and rolls back, so the modal's preview and the figure after saving come
-/// from the same SQL function over the same rows.
 pub async fn basis_preview(
     pool: &sqlx::PgPool,
     user_id: Uuid,

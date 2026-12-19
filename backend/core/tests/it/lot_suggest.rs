@@ -105,7 +105,6 @@ async fn a_rise_with_one_matching_buy_is_suggested(pool: PgPool) {
 #[gripsou_core::testkit::db_test]
 async fn an_amount_six_percent_off_is_not_a_candidate(pool: PgPool) {
     let fx = bought_23(&pool).await;
-    // 23 × 6.36 = 146.28; +6 % ≈ 155.06.
     txn(&pool, fx.account, "t1", "buy", "-155.10", 8).await;
     let got = suggest_lots(&pool, fx.user, fx.holding).await.unwrap();
     assert!(got.is_empty());
@@ -122,7 +121,6 @@ async fn a_transaction_outside_the_window_is_not_a_candidate(pool: PgPool) {
 #[gripsou_core::testkit::db_test]
 async fn the_wording_and_the_sign_do_not_matter(pool: PgPool) {
     let fx = bought_23(&pool).await;
-    // A mirrored portfolio-account row: positive, typed as a sale.
     txn(&pool, fx.account, "t1", "sell", "146.17", 7).await;
     let got = suggest_lots(&pool, fx.user, fx.holding).await.unwrap();
     assert_eq!(got.len(), 1);
@@ -151,7 +149,6 @@ async fn a_lot_of_the_same_side_in_the_window_covers_the_jump(pool: PgPool) {
 #[gripsou_core::testkit::db_test]
 async fn a_new_holding_on_a_watched_account_rises_from_zero(pool: PgPool) {
     let fx = fixture(&pool, "23").await;
-    // Another holding proves the account was synced on Oct 4.
     let other = testkit::seed_equity_holding(&pool, fx.account, "ETF2", dec("1")).await;
     snap(&pool, other, 4, "1").await;
     snap(&pool, fx.holding, 8, "23").await;

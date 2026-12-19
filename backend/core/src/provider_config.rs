@@ -1,13 +1,8 @@
-//! What the admin chose for each provider: its keys, decrypted from `app_settings.provider_config`
-//! (`repo::provider_config`), and whether it is switched on (`app_settings.provider_enabled`). The
-//! adapters are built from this copy.
-
 use std::collections::BTreeMap;
 
 use crate::text_enum::text_enum;
 
 text_enum! {
-    /// What a provider brings in, in the order Settings lists the kinds.
     pub enum ProviderKind {
         Bank = "bank",
         Prices = "prices",
@@ -17,14 +12,10 @@ text_enum! {
     }
 }
 
-/// How the providers of one kind in use share the work (docs/DESIGN.md, Providers).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Policy {
-    /// Each one does its own work: every bank provider is offered.
     All,
-    /// Tried in registry order until one has the data.
     Chain,
-    /// At most one is on: switching one on switches the others off.
     One,
 }
 
@@ -37,14 +28,11 @@ impl ProviderKind {
         }
     }
 
-    /// For a provider the admin never switched: the one of a `One` kind is the admin's pick.
     pub const fn on_by_default(self) -> bool {
         !matches!(self.policy(), Policy::One)
     }
 }
 
-/// The admin's explicit choices only: a provider missing here follows its kind's default, so a
-/// provider added by a later release starts in that state with no migration.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Switches(BTreeMap<String, bool>);
 
@@ -58,8 +46,6 @@ impl Switches {
     }
 }
 
-/// A secret is never sent back to the browser, only whether it is set. `label` is the provider's own
-/// words, never translated. A provider works only once its required fields are set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConfigField {
     pub key: &'static str,
@@ -68,11 +54,9 @@ pub struct ConfigField {
     pub required: bool,
 }
 
-/// provider key → field key → value. A missing field is absent, never "".
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct ProviderConfig(BTreeMap<String, BTreeMap<String, String>>);
 
-// Never shows a value: only which fields are set.
 impl std::fmt::Debug for ProviderConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_map()
@@ -94,7 +78,6 @@ impl ProviderConfig {
         self.0.get(provider)
     }
 
-    /// `None` removes the field; a provider left with no field is dropped.
     pub fn set(&mut self, provider: &str, field: &str, value: Option<String>) {
         match value {
             Some(v) => {

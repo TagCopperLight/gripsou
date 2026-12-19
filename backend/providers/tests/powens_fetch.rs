@@ -6,8 +6,6 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 async fn follows_the_next_link_to_exhaustion() {
     let server = MockServer::start().await;
 
-    // Account 501 must exist: map_sync drops transactions of accounts it did not emit, so without it
-    // this test would pass vacuously.
     Mock::given(method("GET"))
         .and(path("/2.0/users/me/accounts"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -119,9 +117,6 @@ fn checking_account(id: i64) -> serde_json::Value {
     })
 }
 
-/// A full page with no `_links.next` on `/accounts` and `/investments` (which document only
-/// `limit`/`offset`) means "probably more". Stopping would hand the ingest a short holding list,
-/// which it reads as "sold" and zeroes.
 #[tokio::test]
 async fn a_full_account_page_without_a_cursor_is_followed_by_offset() {
     let server = MockServer::start().await;
@@ -164,7 +159,6 @@ async fn investments_follow_the_next_link() {
     )
     .await;
 
-    // The holdings need an account, or map_sync drops them and the assertion proves nothing.
     Mock::given(method("GET"))
         .and(path("/2.0/users/me/accounts"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -220,8 +214,6 @@ async fn investments_follow_the_next_link() {
     assert_eq!(isins, vec!["FR0000000001", "FR0000000002"]);
 }
 
-/// A cursor that never advances must fail the sync: a partial holding list would be zeroed into
-/// the snapshot history.
 #[tokio::test]
 async fn a_cursor_that_never_ends_fails_the_sync() {
     let server = MockServer::start().await;

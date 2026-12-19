@@ -14,7 +14,6 @@ use gripsou_core::repo::user::Role;
 
 const TOUCH_THROTTLE_SECS: i64 = 5 * 60;
 
-/// Logs nothing: each sign-in words its own line.
 pub async fn issue(
     pool: &sqlx::PgPool,
     client: &Client,
@@ -68,7 +67,6 @@ where
             .ok_or_else(unauthorized)?;
         tracing::Span::current().record("user_id", tracing::field::display(found.user_id));
 
-        // Failures here must not fail or delay the request.
         if (Utc::now() - found.last_active_at).num_seconds() >= TOUCH_THROTTLE_SECS {
             let pool = pool.clone();
             let session_id = found.id;
@@ -191,7 +189,6 @@ mod tests {
         assert_eq!(err.status(), StatusCode::UNAUTHORIZED);
     }
 
-    /// A database outage is a 5xx, not a 401, which would make the SPA drop the session.
     #[gripsou_core::testkit::db_test]
     async fn session_lookup_failure_is_a_server_error(pool: PgPool) {
         pool.close().await;

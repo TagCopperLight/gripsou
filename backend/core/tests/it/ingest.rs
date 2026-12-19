@@ -205,7 +205,6 @@ async fn unknown_account_ref_errors_and_rolls_back(pool: PgPool) -> anyhow::Resu
     let err = ingest(&pool, conn_id, &sync).await.unwrap_err();
     assert!(matches!(err, CoreError::UnknownAccountRef { .. }));
 
-    // The valid account must not have been committed.
     let accounts: i64 = sqlx::query_scalar("select count(*) from account")
         .fetch_one(&pool)
         .await?;
@@ -265,7 +264,6 @@ async fn ingest_stamps_institution_on_connection(pool: PgPool) -> anyhow::Result
     Ok(())
 }
 
-/// Powens' transactions endpoint is user-scoped, so it can name an account the mapper skipped. Failing would fail every later sync.
 #[gripsou_core::testkit::db_test]
 async fn unknown_account_ref_in_transaction_is_skipped(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -304,7 +302,6 @@ async fn unknown_account_ref_in_transaction_is_skipped(pool: PgPool) -> anyhow::
     Ok(())
 }
 
-/// Fatal: `map_sync` guarantees every holding belongs to an emitted account.
 #[gripsou_core::testkit::db_test]
 async fn unknown_account_ref_in_holding_still_rolls_back(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -482,7 +479,6 @@ async fn a_read_day_in_the_future_is_today(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// #58: the bank is unreachable and the provider keeps returning its last balance.
 #[gripsou_core::testkit::db_test]
 async fn an_outage_is_rebuilt_from_transactions_once_repaired(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;

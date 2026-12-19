@@ -1,6 +1,3 @@
-//! Yahoo's search ranks the primary/home-market listing first, so the top EQUITY/ETF candidate is
-//! taken, whatever its currency.
-
 pub(crate) struct Candidate {
     pub symbol: String,
     pub quote_type: String,

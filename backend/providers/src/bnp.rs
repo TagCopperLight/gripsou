@@ -1,8 +1,3 @@
-//! BNP Paribas Asset Management's breakdown of the index each of its funds tracks, from the API
-//! behind bnpparibas-am.com fund pages. Each line weighs both the index (`bench_value`) and the
-//! fund's own basket (`ptf_value`); a swap fund's basket is unrelated stocks, so only the index
-//! weight describes it.
-
 use async_trait::async_trait;
 use gripsou_core::dto::{Composition, InstrumentRef, Sector};
 use gripsou_core::provider::{CompositionProvider, ProviderError};
@@ -12,7 +7,6 @@ use crate::composition::{Label, Vocabulary, french_country};
 use crate::registry::{About, Entry, Port};
 
 const LIVE_BASE: &str = "https://api.bnpparibas-am.com";
-/// The French retail investor's view of the site, in French.
 const PROFILE: &str = "IP_FR-IND/FRE/FRA";
 const COUNTRIES: &str = "FUNDSHEET_HOLDINGS_TITLE_BY_COUNTRY_BENCH";
 const SECTORS: &str = "FUNDSHEET_HOLDINGS_TITLE_BY_SECTOR_BENCH";
@@ -55,7 +49,6 @@ struct Refusal {
     key: String,
 }
 
-/// A share id BNP doesn't know gets `{}`.
 #[derive(Deserialize)]
 struct Holdings {
     #[serde(default)]
@@ -76,7 +69,6 @@ struct Labels {
 #[derive(Deserialize)]
 struct Line {
     label: String,
-    /// Already a ratio in 0..1.
     bench_value: Option<f64>,
 }
 
@@ -90,7 +82,6 @@ impl CompositionProvider for BnpCompositionProvider {
         PROVIDER.about.key
     }
 
-    /// BNP's breakdowns are filed under its own share id, which its fund sheet gives for an ISIN.
     async fn resolve_symbol(
         &self,
         instrument: &InstrumentRef,
@@ -123,8 +114,6 @@ impl CompositionProvider for BnpCompositionProvider {
         Ok(Some(sheet.fundshare_id))
     }
 
-    /// A fund needs both charts: BNP gives no country chart for some funds (its S&P 500 one), and
-    /// the next provider's countries beat none.
     async fn fetch_composition(&self, share_id: &str) -> Result<Composition, ProviderError> {
         let resp = self
             .client
@@ -160,7 +149,6 @@ impl CompositionProvider for BnpCompositionProvider {
     }
 }
 
-/// BNP names countries in French and sectors with their GICS names in French.
 const VOCABULARY: Vocabulary = Vocabulary {
     provider: "bnp",
     country,
@@ -169,7 +157,6 @@ const VOCABULARY: Vocabulary = Vocabulary {
 
 fn country(label: &str) -> Option<Label<&'static str>> {
     match label {
-        // "Europe" is a region, and "Liquidités" the fund's cash: neither is one country.
         "Autres" | "Europe" | "Liquidités" => Some(Label::Rest),
         _ => french_country(label).map(Label::Known),
     }

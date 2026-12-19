@@ -14,7 +14,6 @@ fn day(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).unwrap()
 }
 
-/// One bucket. `kind` of `None` means uncategorised.
 fn row(d: NaiveDate, cat: Option<Uuid>, kind: Option<&str>, amount: Decimal) -> DayCategoryRow {
     DayCategoryRow {
         day: d,
@@ -54,8 +53,6 @@ fn uncategorised_money_counts_by_sign() {
 
 #[test]
 fn uncategorised_money_counts_by_sign_on_the_same_day() {
-    // Same as `uncategorised_money_counts_by_sign`, but both rows fall on one day (payday): SQL
-    // must hand `figures()` two same-day rows, one per sign, not one netted row.
     let rows = vec![
         row(day(2026, 3, 1), None, None, eur(200)),
         row(day(2026, 3, 1), None, None, eur(-50)),
@@ -186,7 +183,6 @@ fn a_side_never_exceeds_eight_slices_plus_other() {
 
 #[test]
 fn deficit_does_not_duplicate_the_other_key() {
-    // The deficit must not push a second `Slice::Other` onto `sources`.
     let mut rows = vec![];
     for _ in 0..9 {
         rows.push(row(
@@ -377,7 +373,6 @@ fn breakdown_rows_carry_their_transaction_count() {
 
 #[test]
 fn the_baseline_excludes_the_selected_month() {
-    // A spike must not inflate the average it is judged against.
     let rent = Uuid::new_v4();
     let mut rows = vec![];
     for m in 9..=20u32 {
@@ -424,7 +419,6 @@ fn a_short_baseline_averages_over_what_exists() {
 
 #[test]
 fn a_month_with_no_rows_still_counts_as_a_month() {
-    // The mean is over four, not three, or a quiet month would raise the average.
     let rent = Uuid::new_v4();
     let mut rows = vec![];
     for m in [5u32, 6, 8] {
@@ -593,8 +587,6 @@ fn summary_breakdown_and_trend_agree_on_a_shared_month() {
         row(day(2026, 9, 20), None, None, eur(-40)),
     ];
 
-    // Few enough slices that neither top-7 nor top-8 cap rolls anything into `Other`, so both
-    // slice sets match.
     let breakdown_rows = summarise(&rows, Period::Month(month)).breakdown;
 
     let Trend { months, series } = trend(&rows, month, 1, None);

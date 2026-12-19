@@ -1,5 +1,3 @@
-//! Only the SHA-256 hash of the raw token reaches the DB.
-
 use uuid::Uuid;
 
 use crate::error::CoreError;
@@ -23,7 +21,6 @@ pub struct Challenge {
     pub state: serde_json::Value,
 }
 
-/// Expiry uses the database's clock.
 pub async fn create(
     pool: &sqlx::PgPool,
     token_hash: &[u8],
@@ -63,8 +60,6 @@ pub async fn find_valid(
     Ok(row)
 }
 
-/// A single atomic delete: of two concurrent callers only one gets `Some`. A wrong-kind call
-/// leaves the row alone.
 pub async fn consume(
     db: impl sqlx::PgExecutor<'_>,
     token_hash: &[u8],

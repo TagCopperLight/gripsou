@@ -1,6 +1,3 @@
-//! Not append-only: Powens corrects rows after the fact, so the provider wins on the fields it
-//! owns.
-
 use uuid::Uuid;
 
 use crate::dto::CanonicalTransaction;
@@ -17,8 +14,6 @@ pub struct BatchTxnCounts {
     pub updated: usize,
 }
 
-/// Batch upsert for provider syncs. Deduplicates by `(account_id, external_id)` keeping the last
-/// occurrence and skips rewriting unchanged rows so dead tuples and GIN index churn stay minimal.
 pub async fn upsert_transactions(
     conn: &mut sqlx::PgConnection,
     items: &[(Uuid, &CanonicalTransaction)],
@@ -30,7 +25,6 @@ pub async fn upsert_transactions(
         });
     }
 
-    // Deduplicate on `(account_id, external_id)` keeping the latest row, matching sequential upserts.
     let mut last_idx: std::collections::HashMap<(Uuid, &str), usize> =
         std::collections::HashMap::with_capacity(items.len());
     for (i, (acct, txn)) in items.iter().enumerate() {
@@ -115,7 +109,6 @@ pub async fn upsert_transaction(
     account_id: Uuid,
     txn: &CanonicalTransaction,
 ) -> Result<TxnWrite, CoreError> {
-    // `xmax = 0` only for a fresh insert: one round trip tells insert from update.
     let inserted = sqlx::query_scalar!(
         r#"
         insert into transaction

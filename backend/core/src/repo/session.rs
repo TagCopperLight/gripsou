@@ -1,5 +1,3 @@
-//! The raw token never hits the DB, only its SHA-256 hash.
-
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
@@ -94,7 +92,6 @@ pub async fn touch(
     Ok(())
 }
 
-/// Scoped to its owner, so a user can never delete another user's session.
 pub async fn delete(pool: &sqlx::PgPool, user_id: Uuid, id: Uuid) -> Result<bool, CoreError> {
     let res = sqlx::query!(
         r#"delete from session where id = $1 and user_id = $2"#,

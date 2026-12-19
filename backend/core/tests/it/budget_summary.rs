@@ -104,7 +104,6 @@ async fn uncategorised_rows_come_back_with_a_null_category(pool: PgPool) -> anyh
 
 #[gripsou_core::testkit::db_test]
 async fn converts_at_the_transactions_own_date_not_todays(pool: PgPool) -> anyhow::Result<()> {
-    // $100 in March stays 50 EUR when read in September.
     let usd = seed_cash_instrument(&pool, "USD").await;
     rate_on(&pool, usd, day(2026, 3, 1), Decimal::new(50, 2)).await;
     rate_on(&pool, usd, day(2026, 9, 1), Decimal::new(90, 2)).await;
@@ -135,7 +134,6 @@ async fn converts_at_the_transactions_own_date_not_todays(pool: PgPool) -> anyho
 
 #[gripsou_core::testkit::db_test]
 async fn a_missing_rate_is_zero_and_flagged(pool: PgPool) -> anyhow::Result<()> {
-    // No price at all: the rate is unknown, never 1.
     seed_cash_instrument(&pool, "CNY").await;
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;
     let mut conn = pool.acquire().await?;
@@ -211,7 +209,6 @@ async fn neutral_categories_are_dropped(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// An orphaned pair half counts as uncategorised by its sign, not as neutral.
 #[gripsou_core::testkit::db_test]
 async fn a_pair_half_without_its_partner_counts_as_uncategorised(
     pool: PgPool,
@@ -249,7 +246,6 @@ async fn a_pair_half_without_its_partner_counts_as_uncategorised(
 
 #[gripsou_core::testkit::db_test]
 async fn buy_and_sell_are_dropped_on_every_account(pool: PgPool) -> anyhow::Result<()> {
-    // TR books trades on a checking account, so the rule can't key on account type.
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;
     let mut conn = pool.acquire().await?;
     let checking = upsert_account(&mut conn, conn_id, &checking_account("acct-1")).await?;
@@ -463,7 +459,6 @@ async fn another_users_rows_are_invisible(pool: PgPool) -> anyhow::Result<()> {
 
 #[gripsou_core::testkit::db_test]
 async fn reporting_currency_converts_at_its_own_days_rate(pool: PgPool) -> anyhow::Result<()> {
-    // Each spend uses the rate of its own day, not the latest.
     let gbp = seed_cash_instrument(&pool, "GBP").await;
     rate_on(&pool, gbp, day(2026, 3, 1), Decimal::new(125, 2)).await;
     rate_on(&pool, gbp, day(2026, 4, 1), Decimal::new(100, 2)).await;
@@ -583,8 +578,6 @@ async fn overview_and_transactions_list_agree_on_a_missing_reporting_rate(
 async fn a_partly_valued_bucket_keeps_the_valued_leg_and_flags_the_gap(
     pool: PgPool,
 ) -> anyhow::Result<()> {
-    // A mixed-sign uncategorised day is two buckets: `figures()` reads each row's sign.
-    // The unvalued leg's bucket sums to zero and flags `fx_missing`.
     seed_cash_instrument(&pool, "JPY").await;
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;
     let mut conn = pool.acquire().await?;
@@ -640,7 +633,6 @@ async fn a_partly_valued_bucket_keeps_the_valued_leg_and_flags_the_gap(
 
 #[gripsou_core::testkit::db_test]
 async fn a_payday_shape_keeps_income_and_expense_apart(pool: PgPool) -> anyhow::Result<()> {
-    // A same-day salary and small outflow must stay separate rows.
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;
     let mut conn = pool.acquire().await?;
     let account_id = upsert_account(&mut conn, conn_id, &checking_account("acct-1")).await?;
@@ -690,7 +682,6 @@ async fn pair(pool: &PgPool, user_id: Uuid) -> anyhow::Result<usize> {
     Ok(paired)
 }
 
-/// Folded into the Other series by seeded key, so renaming it doesn't add a second Other.
 #[gripsou_core::testkit::db_test]
 async fn a_renamed_catch_all_still_folds_into_other(pool: PgPool) -> anyhow::Result<()> {
     use gripsou_core::budget::overview::{

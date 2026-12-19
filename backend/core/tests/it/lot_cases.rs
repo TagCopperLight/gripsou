@@ -1,5 +1,3 @@
-//! The server's lot rules against `shared/lot-cases.json`, which the frontend also runs.
-
 use chrono::NaiveDate;
 use gripsou_core::repo::lot::{InvalidLot, LotSide, NewLot};
 use rust_decimal::Decimal;

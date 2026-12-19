@@ -135,7 +135,6 @@ async fn walks_cash_backward_from_the_later_snapshot(pool: PgPool) -> anyhow::Re
     Ok(())
 }
 
-/// A PEA counts every type like any other account: each provider buy is funded by a transfer-in on record.
 #[gripsou_core::testkit::db_test]
 async fn pea_cash_counts_transfer_buy_and_sell(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -200,7 +199,6 @@ async fn manual_txn(pool: &PgPool, account_id: Uuid, kind: &str, amount: &str, d
     .unwrap();
 }
 
-/// Before the provider's history starts the user's own record explains the cash; after it, the provider's buy row is the cash leg and the lot must not count again.
 #[gripsou_core::testkit::db_test]
 async fn lots_move_cash_before_the_provider_history_when_deposits_were_entered(
     pool: PgPool,
@@ -251,7 +249,6 @@ async fn lots_move_cash_before_the_provider_history_when_deposits_were_entered(
     Ok(())
 }
 
-/// Lots alone leave the pre-history cash flat: counting only the purchases would inflate it.
 #[gripsou_core::testkit::db_test]
 async fn lots_alone_do_not_move_cash_before_the_provider_history(
     pool: PgPool,
@@ -309,7 +306,6 @@ async fn non_pea_accounts_count_every_type(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Gaps between sparse snapshots are each filled from their own later anchor, not from today.
 #[gripsou_core::testkit::db_test]
 async fn fills_gaps_between_snapshots_from_the_nearest_later_anchor(
     pool: PgPool,
@@ -329,7 +325,6 @@ async fn fills_gaps_between_snapshots_from_the_nearest_later_anchor(
         quantity_on(&pool, holding_id, d(2026, 1, 9)).await,
         Some(dec("100"))
     );
-    // No derived row on a snapshot day.
     assert_eq!(backfill_rows_on(&pool, holding_id, d(2026, 1, 10)).await, 0);
     assert_eq!(backfill_rows_on(&pool, holding_id, d(2026, 1, 20)).await, 0);
     Ok(())
@@ -379,7 +374,6 @@ async fn is_idempotent_and_reflects_a_corrected_amount(pool: PgPool) -> anyhow::
     Ok(())
 }
 
-/// `transaction` carries no currency, so only the cash holding in the account's own currency is walked; another-currency cash holding is held flat.
 #[gripsou_core::testkit::db_test]
 async fn cash_walk_is_scoped_to_the_accounts_own_currency(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -461,7 +455,6 @@ async fn cash_walk_is_scoped_to_the_accounts_own_currency(pool: PgPool) -> anyho
     Ok(())
 }
 
-/// Two accounts on one connection keep separate derived series; another user's backfill rows survive this user's refill.
 #[gripsou_core::testkit::db_test]
 async fn multi_account_backfill_is_scoped_per_account_and_per_connection(
     pool: PgPool,
@@ -522,7 +515,6 @@ async fn multi_account_backfill_is_scoped_per_account_and_per_connection(
     Ok(())
 }
 
-/// The horizon is the whole user's, not one connection's: a per-connection horizon makes each bank pop into existence on a different day and steps net worth up.
 #[gripsou_core::testkit::db_test]
 async fn horizon_spans_every_connection_of_the_user(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, shallow_conn) = testkit::seed_user_and_connection(&pool).await;
@@ -578,7 +570,6 @@ async fn horizon_spans_every_connection_of_the_user(pool: PgPool) -> anyhow::Res
     Ok(())
 }
 
-/// Another user's deeper history must not widen this user's horizon.
 #[gripsou_core::testkit::db_test]
 async fn horizon_ignores_other_users(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -618,7 +609,6 @@ async fn horizon_ignores_other_users(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The walk follows the day the balance moved (booked), not the day the card was tapped (spent).
 #[gripsou_core::testkit::db_test]
 async fn walks_on_the_booking_date_not_the_spend_date(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -657,7 +647,6 @@ async fn walks_on_the_booking_date_not_the_spend_date(pool: PgPool) -> anyhow::R
     Ok(())
 }
 
-/// Reconciliation: with a complete ledger, walking back from a later snapshot lands exactly on the earlier one.
 #[gripsou_core::testkit::db_test]
 async fn walking_back_from_a_later_snapshot_reproduces_the_earlier_one(
     pool: PgPool,
@@ -705,7 +694,6 @@ async fn walking_back_from_a_later_snapshot_reproduces_the_earlier_one(
     Ok(())
 }
 
-/// Some banks stamp a whole statement period's rows on one day. The tell is a row booked before it was spent; such an account is walked on the spend date.
 #[gripsou_core::testkit::db_test]
 async fn a_bank_that_sends_statement_periods_is_walked_on_the_spend_date(
     pool: PgPool,
@@ -750,7 +738,6 @@ async fn a_bank_that_sends_statement_periods_is_walked_on_the_spend_date(
     Ok(())
 }
 
-/// A reconciliation gap on the earliest snapshot is a constant bias over the history, so each anchored stretch that dips below zero is lifted by its shortfall.
 #[gripsou_core::testkit::db_test]
 async fn a_stretch_that_dips_below_zero_is_lifted_to_it(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -787,7 +774,6 @@ async fn a_stretch_that_dips_below_zero_is_lifted_to_it(pool: PgPool) -> anyhow:
     Ok(())
 }
 
-/// The lift is per anchored stretch, not per holding.
 #[gripsou_core::testkit::db_test]
 async fn a_sound_stretch_is_not_lifted_by_another_ones_shortfall(
     pool: PgPool,
@@ -822,7 +808,6 @@ async fn a_sound_stretch_is_not_lifted_by_another_ones_shortfall(
     Ok(())
 }
 
-/// A snapshot dated after today must not be dropped by the inner join against the day axis.
 #[gripsou_core::testkit::db_test]
 async fn anchors_on_a_snapshot_dated_after_today(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -849,7 +834,6 @@ async fn anchors_on_a_snapshot_dated_after_today(pool: PgPool) -> anyhow::Result
     Ok(())
 }
 
-/// The `axis` union with `moves` is load-bearing when `anchor_day > today`: a movement in `(today, anchor_day]` would otherwise have no axis row and its delta would be dropped.
 #[gripsou_core::testkit::db_test]
 async fn a_movement_between_today_and_a_future_anchor_is_still_subtracted(
     pool: PgPool,
@@ -886,7 +870,6 @@ async fn a_movement_between_today_and_a_future_anchor_is_still_subtracted(
     Ok(())
 }
 
-/// A transaction dated after today must leave every derived day unchanged.
 #[gripsou_core::testkit::db_test]
 async fn a_future_dated_transaction_changes_nothing(pool: PgPool) -> anyhow::Result<()> {
     let today = chrono::Utc::now().date_naive();
@@ -941,7 +924,6 @@ async fn a_future_dated_transaction_changes_nothing(pool: PgPool) -> anyhow::Res
     Ok(())
 }
 
-/// A movement on the anchor day is inside the walk's window; one on the day being computed is outside.
 #[gripsou_core::testkit::db_test]
 async fn movements_on_the_window_boundaries(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -972,8 +954,6 @@ async fn movements_on_the_window_boundaries(pool: PgPool) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Pins the `uv` lateral's order: earliest non-zero snapshot strictly after the day, else latest at or before it.
-/// Uses a security holding: for cash the final select never reads `uv`, so a cash case passes under either order.
 #[gripsou_core::testkit::db_test]
 async fn values_a_sold_position_from_before_the_sale(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1005,7 +985,6 @@ async fn values_a_sold_position_from_before_the_sale(pool: PgPool) -> anyhow::Re
 
     let rows = backfill_digest(&pool, holding_id).await;
 
-    // 08-01: `nxt` is 08-10 (per-unit 15), so 600; preferring `prv` would give 400.
     let (_, qty, value) = rows
         .iter()
         .find(|(day, _, _)| *day == d(2026, 8, 1))
@@ -1034,7 +1013,6 @@ async fn values_a_sold_position_from_before_the_sale(pool: PgPool) -> anyhow::Re
     Ok(())
 }
 
-/// A holding with no transactions is held flat; the suffix-sum join must not drop it for want of a `moves` row.
 #[gripsou_core::testkit::db_test]
 async fn a_holding_with_no_transactions_is_held_flat(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1052,7 +1030,6 @@ async fn a_holding_with_no_transactions_is_held_flat(pool: PgPool) -> anyhow::Re
     Ok(())
 }
 
-/// The first and last day of the derived range both exist.
 #[gripsou_core::testkit::db_test]
 async fn covers_the_first_and_last_derived_day(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;

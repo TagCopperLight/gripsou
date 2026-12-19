@@ -1,4 +1,3 @@
-/// Also signs the user out everywhere. Returns the process exit code.
 pub async fn reset_two_factor(db: &sqlx::PgPool, email: Option<String>) -> i32 {
     let Some(email) = email else {
         eprintln!("usage: gripsou reset-2fa <email>");

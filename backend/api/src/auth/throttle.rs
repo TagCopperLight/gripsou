@@ -1,6 +1,3 @@
-//! In-memory login throttle: slows guessing per account and per IP, and never locks an account for good.
-//! Three limiters share the counting rules of [`Policy`]: passwords per account, attempts per IP, second-step codes per account.
-
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -9,7 +6,6 @@ use uuid::Uuid;
 const MIN: Duration = Duration::from_secs(60);
 const PRUNE_ABOVE: usize = 10_000;
 
-/// Failures are forgotten `window` after the last one; from the `free_failures`-th on, each starts a wait from `waits` (the last repeats).
 pub struct Policy {
     pub window: Duration,
     pub free_failures: u32,
@@ -81,12 +77,10 @@ impl Reason {
 pub struct Blocked {
     pub retry_after: Duration,
     pub reason: Reason,
-    /// True only for the first refusal of a wait, so a flood logs one line.
     pub first_refusal: bool,
 }
 
 impl Blocked {
-    /// Whole seconds for the `Retry-After` header, rounded up, at least 1.
     pub fn retry_after_secs(&self) -> u64 {
         let d = self.retry_after;
         (d.as_secs() + u64::from(d.subsec_nanos() > 0)).max(1)
@@ -159,7 +153,6 @@ impl Limiter {
         lock(&self.keys).remove(key);
     }
 
-    /// Other failures stay, and so does any wait they earned: only a wait this reservation started is lifted.
     fn refund(&self, key: &str) {
         if let Some(entry) = lock(&self.keys).get_mut(key) {
             entry.failures = entry.failures.saturating_sub(1);
@@ -170,8 +163,6 @@ impl Limiter {
     }
 }
 
-/// Counts the attempt as a failure on all slots before the secret is checked, so concurrent attempts can't slip through.
-/// Locks are taken in the order given: callers keep one global order (IP limiter last).
 fn try_all(slots: &[(&Limiter, &str)], now: Instant) -> Result<(), Blocked> {
     let mut guards: Vec<_> = slots.iter().map(|(l, _)| lock(&l.keys)).collect();
     for ((limiter, key), map) in slots.iter().zip(guards.iter_mut()) {
@@ -193,7 +184,6 @@ fn try_all(slots: &[(&Limiter, &str)], now: Instant) -> Result<(), Blocked> {
     Ok(())
 }
 
-/// An unknown email is throttled as typed, so unknown addresses slow down like real ones.
 #[derive(Debug, Clone, Copy)]
 pub enum Account<'a> {
     User(Uuid),
@@ -209,12 +199,10 @@ impl Account<'_> {
     }
 }
 
-/// A panic while holding the lock leaves plain counters behind: still usable.
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Each check counts the attempt as a failure up front; only [`Attempt::succeeded`] gives it back.
 pub struct Throttles {
     passwords: Limiter,
     ips: Limiter,
@@ -238,8 +226,6 @@ pub struct Attempt<'a> {
 }
 
 impl Attempt<'_> {
-    /// Clears the account counters this attempt names and gives back the failure it reserved on the IP.
-    /// Other IP failures stay, and so does a wait thirty real failures earned.
     pub fn succeeded(self) {
         for (limiter, key) in &self.clear {
             limiter.clear(key);
@@ -270,7 +256,6 @@ impl Throttles {
         })
     }
 
-    /// A right code also clears the account's password counter, which still holds the password step.
     pub fn login_code(&self, user: Uuid, ip: &str, now: Instant) -> Result<Attempt<'_>, Blocked> {
         let account = Account::User(user);
         let key = account.key();
@@ -286,7 +271,6 @@ impl Throttles {
         })
     }
 
-    /// The caller is signed in: only the account's code counter applies.
     pub fn setup_code(&self, user: Uuid, now: Instant) -> Result<Attempt<'_>, Blocked> {
         let account = Account::User(user);
         let key = account.key();
@@ -297,7 +281,6 @@ impl Throttles {
         })
     }
 
-    /// Names no account, and one shared counter would let a stranger lock the operator out: only the IP counts.
     pub fn setup(&self, ip: &str, now: Instant) -> Result<Attempt<'_>, Blocked> {
         try_all(&[(&self.ips, ip)], now).inspect_err(|b| log_refusal(b, None, Some(ip)))?;
         Ok(Attempt {
@@ -306,7 +289,6 @@ impl Throttles {
         })
     }
 
-    /// Names no account yet: only the IP counts. Finishing gives the failure back with [`Self::passkey_signed_in`].
     pub fn passkey_options(&self, ip: &str, now: Instant) -> Result<(), Blocked> {
         try_all(&[(&self.ips, ip)], now).inspect_err(|b| log_refusal(b, None, Some(ip)))
     }

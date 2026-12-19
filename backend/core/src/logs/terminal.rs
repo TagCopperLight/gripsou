@@ -1,6 +1,3 @@
-//! The terminal output: tracing's usual line with every UUID cut to 8 characters. The saved log keeps
-//! them whole.
-
 use std::fmt::{self, Write as _};
 
 use tracing::field::Field;
@@ -10,7 +7,6 @@ use tracing_subscriber::fmt::{FormatFields, MakeWriter};
 
 const SHORT_ID: usize = 8;
 
-/// Tracing's default field format, except that a UUID value prints shortened.
 pub(super) fn fields() -> impl for<'w> FormatFields<'w> + Send + Sync + 'static {
     debug_fn(write_field).delimited(" ")
 }
@@ -29,7 +25,6 @@ fn write_field(w: &mut Writer<'_>, field: &Field, value: &dyn fmt::Debug) -> fmt
     }
 }
 
-/// `1fe32d5a-d04f-490a-8771-529996fbfaee` → `1fe32d5a`; anything else as is.
 fn short_uuid(text: &str) -> &str {
     if uuid::Uuid::try_parse(text).is_ok() {
         &text[..SHORT_ID]
@@ -38,7 +33,6 @@ fn short_uuid(text: &str) -> &str {
     }
 }
 
-/// Colour only when `out` is a terminal, so `docker logs` carries no escape codes.
 pub(super) fn layer<S, W>(out: W, ansi: bool) -> impl tracing_subscriber::Layer<S>
 where
     S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a>,

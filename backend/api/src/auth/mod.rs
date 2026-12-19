@@ -1,5 +1,3 @@
-//! Opaque tokens (sessions, challenges, invite and reset links) are random strings given to the client once; only their SHA-256 hash is stored.
-
 pub mod account;
 pub mod challenge;
 pub mod client;
@@ -36,7 +34,6 @@ pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-/// [`hash_token`], base64url-encoded, for the `invite_token.token` text column.
 pub fn hash_token_str(token: &str) -> String {
     URL_SAFE_NO_PAD.encode(hash_token(token))
 }

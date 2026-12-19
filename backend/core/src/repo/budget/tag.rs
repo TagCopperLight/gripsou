@@ -1,5 +1,3 @@
-//! Tag CRUD. A tag is never summed and never exclusive, so it carries no kind and no hint.
-
 use uuid::Uuid;
 
 use crate::error::CoreError;

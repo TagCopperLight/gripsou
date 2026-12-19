@@ -20,7 +20,6 @@ fn dec(s: &str) -> Decimal {
 #[gripsou_core::testkit::db_test]
 async fn net_worth_series_groups_by_day(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
-    // Pinned to the pivot so the numbers are plain valuation arithmetic.
     let mut equity = equity_holding(
         "acct-1",
         "US0378331005",
@@ -79,7 +78,6 @@ async fn net_worth_series_groups_by_day(pool: PgPool) -> anyhow::Result<()> {
 async fn net_worth_excludes_pre_acquisition_and_values_by_price(
     pool: PgPool,
 ) -> anyhow::Result<()> {
-    // The equity is acquired only on d1: no phantom holding on d0, and d1 is valued from the price series, not snapshot.value.
     let conn_id = seed_connection(&pool).await;
     let mut equity = equity_holding(
         "acct-1",
@@ -126,7 +124,6 @@ async fn net_worth_excludes_pre_acquisition_and_values_by_price(
     )
     .await;
     stamp_on(&pool, ids[0], d1, Decimal::new(3, 0), Decimal::new(600, 0)).await;
-    // 210 differs from snapshot.value (600): price-based is 3*210 = 630.
     insert_price_on(&pool, instrument_id, at(d0), Decimal::new(210, 0)).await;
     insert_price_on(&pool, instrument_id, at(d1), Decimal::new(210, 0)).await;
 
@@ -415,7 +412,6 @@ async fn holding_prices_converts_at_the_rate_of_the_day(pool: PgPool) -> anyhow:
     );
     assert!(prices.iter().all(|p| p.reporting_price == p.account_price));
 
-    // In USD the USD listing needs no rate; day 4 stays unknown since the quote leg has none.
     sqlx::query("update users set currency = 'USD' where id = $1")
         .bind(user_id)
         .execute(&pool)
@@ -478,7 +474,6 @@ async fn holding_prices_carry_the_position_of_the_day(pool: PgPool) -> anyhow::R
         ]
     );
 
-    // In USD at 0.5 EUR per USD, the invested line doubles.
     let usd = seed_cash_instrument(&pool, "USD").await;
     rate_on(&pool, usd, d(1), Decimal::new(5, 1)).await;
     sqlx::query("update users set currency = 'USD' where id = $1")
@@ -570,7 +565,6 @@ async fn accounts_lists_latest_value_and_type(pool: PgPool) -> anyhow::Result<()
 
 #[gripsou_core::testkit::db_test]
 async fn accounts_value_equity_by_price(pool: PgPool) -> anyhow::Result<()> {
-    // The accounts grid values equity from the price series, not snapshot.value, so it sums to net worth.
     let conn_id = seed_connection(&pool).await;
     ingest(
         &pool,
@@ -592,7 +586,6 @@ async fn accounts_value_equity_by_price(pool: PgPool) -> anyhow::Result<()> {
         sqlx::query_scalar("select id from instrument where kind <> 'cash'")
             .fetch_one(&pool)
             .await?;
-    // A price today (210) differs from the snapshot value (600); 3*210 = 630.
     insert_price_on(
         &pool,
         instrument_id,
@@ -797,7 +790,6 @@ async fn net_worth_divides_into_the_reporting_currency(pool: PgPool) -> anyhow::
     )
     .await?;
 
-    // 100 EUR reported in USD at 0.80 EUR per USD = 125 USD.
     let usd: uuid::Uuid = sqlx::query_scalar(
         "insert into instrument (kind, name, currency) values ('cash', 'Dollar', 'USD') returning id",
     )
@@ -838,7 +830,6 @@ async fn holdings_report_converted_value_and_native_price(pool: PgPool) -> anyho
     )
     .await?;
 
-    // Price 200 USD, rate 0.90 EUR per USD.
     let usd: uuid::Uuid = sqlx::query_scalar(
         "insert into instrument (kind, name, currency) values ('cash', 'Dollar', 'USD') returning id",
     )
@@ -875,7 +866,6 @@ async fn holdings_report_converted_value_and_native_price(pool: PgPool) -> anyho
         "1800.00".parse()?,
         "10 * 200 USD * 0.90 = 1800 EUR"
     );
-    // cost_basis is in the account's currency (EUR), so it converts at 1: the USD rate would understate invested by about 14%.
     assert_eq!(h.invested, "1500".parse()?, "1500 is already EUR");
     assert_eq!(h.invested_native, "1500".parse()?);
     assert!(!h.fx_missing);
@@ -886,7 +876,6 @@ async fn holdings_report_converted_value_and_native_price(pool: PgPool) -> anyho
 async fn holdings_flag_and_zero_an_unconvertible_position(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
     let user_id = testkit::owner(&pool, conn_id).await;
-    // The account must be CNY too: snapshot values are in the account's currency, so CNY cash in a EUR account counts as valued in EUR.
     let mut cny_account = checking_account("acct-1");
     cny_account.currency = "CNY".to_string();
     let mut cny_cash = cash_holding("acct-1", Decimal::new(1000, 0));
@@ -911,7 +900,6 @@ async fn holdings_flag_and_zero_an_unconvertible_position(pool: PgPool) -> anyho
     Ok(())
 }
 
-/// All three valuation paths (holdings, accounts, net_worth_series) must give the same sum. One equity has no price row, so only the provider-valuation fallback can value it: this proves `holdings()` shares it.
 #[gripsou_core::testkit::db_test]
 async fn all_valuation_paths_agree(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -966,7 +954,6 @@ async fn all_valuation_paths_agree(pool: PgPool) -> anyhow::Result<()> {
         sqlx::query_scalar("select id from instrument where kind = 'cash' and currency = 'CNY'")
             .fetch_one(&pool)
             .await?;
-    // Select by ISIN: only this equity may get a price, the other must stay unpriced to exercise the fallback.
     let equity_id: uuid::Uuid =
         sqlx::query_scalar("select id from instrument where isin = 'US0378331005'")
             .fetch_one(&pool)
@@ -992,7 +979,6 @@ async fn all_valuation_paths_agree(pool: PgPool) -> anyhow::Result<()> {
     .await?;
     drop(conn);
 
-    // Priced holdings get snapshot value 0 so a path reading snapshot.value instead of the price shows up. The unpriced one gets 400, its only valuation.
     let today = chrono::Utc::now().date_naive();
     let rows: Vec<(uuid::Uuid, String, Decimal)> = sqlx::query_as(
         "select h.id, i.name, h.quantity
@@ -1027,7 +1013,6 @@ async fn all_valuation_paths_agree(pool: PgPool) -> anyhow::Result<()> {
         accounts_total, net_worth_total,
         "accounts vs net_worth_series"
     );
-    // The unpriced 400 is in the account's currency (EUR), so it converts at 1, not at the USD rate (that would give 360).
     assert_eq!(
         net_worth_total,
         "2420.00".parse()?,
@@ -1050,7 +1035,6 @@ async fn all_valuation_paths_agree(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Zeroed and flagged. The flag keys on the failed price, not the instrument's quote currency: labelled EUR (rate exists) but priced in GBP (none).
 #[gripsou_core::testkit::db_test]
 async fn a_price_in_an_unrated_currency_is_zeroed_and_flagged(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1062,7 +1046,6 @@ async fn a_price_in_an_unrated_currency_is_zeroed_and_flagged(pool: PgPool) -> a
         Decimal::new(1500, 0),
         None,
     );
-    // Powens says EUR; Yahoo will resolve a London listing quoted GBP.
     equity.instrument.currency = "EUR".to_string();
     ingest(
         &pool,
@@ -1113,7 +1096,6 @@ async fn a_price_in_an_unrated_currency_is_zeroed_and_flagged(pool: PgPool) -> a
     Ok(())
 }
 
-/// GBP is reachable only through `price.currency`, so the cash-instrument backfill and the eligibility union must not key off `instrument.currency` alone.
 #[gripsou_core::testkit::db_test]
 async fn a_price_row_currency_becomes_price_eligible(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1169,7 +1151,6 @@ async fn a_price_row_currency_becomes_price_eligible(pool: PgPool) -> anyhow::Re
     Ok(())
 }
 
-/// A malformed currency must never become a global cash instrument (the unique index would hold both "USD" and "usd") nor reach a Yahoo URL.
 #[gripsou_core::testkit::db_test]
 async fn a_malformed_currency_never_becomes_a_cash_instrument(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1263,7 +1244,6 @@ async fn net_worth_reads_derived_history(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Returns (user_id, instrument_id). The derived day is `anchor - 1`: the backfill horizon ends one day past the earliest evidence, and days after the last snapshot have no anchor.
 async fn seed_backfilled_equity(
     pool: &PgPool,
     anchor: NaiveDate,
@@ -1289,7 +1269,6 @@ async fn seed_backfilled_equity(
     Ok((user_id, instrument_id))
 }
 
-/// A priceless security carries the anchor snapshot's unit valuation flat backward, or the chart dips to zero on derived days and raises fx_missing.
 #[gripsou_core::testkit::db_test]
 async fn a_priceless_security_keeps_its_valuation_on_derived_days(
     pool: PgPool,
@@ -1321,7 +1300,6 @@ async fn a_priced_security_is_valued_from_the_price_on_derived_days(
 ) -> anyhow::Result<()> {
     let anchor = NaiveDate::from_ymd_opt(2026, 1, 10).unwrap();
     let derived_day = NaiveDate::from_ymd_opt(2026, 1, 9).unwrap();
-    // Provider valuation (1200) differs from the price (10 x 100) so only the primary branch passes.
     let (user_id, instrument_id) =
         seed_backfilled_equity(&pool, anchor, Decimal::new(1200, 0)).await?;
     insert_price_on(
@@ -1345,7 +1323,6 @@ async fn a_priced_security_is_valued_from_the_price_on_derived_days(
     Ok(())
 }
 
-/// Returns (user_id, holding_id).
 async fn seed_sold_equity(
     pool: &PgPool,
     held_day: Option<(NaiveDate, Decimal, Decimal)>,
@@ -1371,7 +1348,6 @@ async fn seed_sold_equity(
     if let Some((day, qty, value)) = held_day {
         stamp_on(pool, holding_id, day, qty, value).await;
     }
-    // Securities move by `lot`, so the backfill's quantity walk needs the sell recorded there.
     testkit::seed_lot(
         pool,
         holding_id,
@@ -1384,7 +1360,6 @@ async fn seed_sold_equity(
     Ok(user_id)
 }
 
-/// Every later snapshot has quantity zero, so the per-unit valuation is found looking backward. Otherwise the chart dips to zero while the position was held.
 #[gripsou_core::testkit::db_test]
 async fn a_fully_sold_priceless_security_keeps_its_held_window_valued(
     pool: PgPool,
@@ -1419,12 +1394,10 @@ async fn a_fully_sold_priceless_security_keeps_its_held_window_valued(
     Ok(())
 }
 
-/// With no non-zero quantity anywhere, the derived value falls back to `holding.cost_basis` read flat: zero would undervalue an owned asset and raise fx_missing.
 #[gripsou_core::testkit::db_test]
 async fn a_priceless_security_with_no_valued_snapshot_falls_back_to_book_value(
     pool: PgPool,
 ) -> anyhow::Result<()> {
-    // With no earlier snapshot the horizon starts a day before the sell: the only derived day still held.
     let derived_day = NaiveDate::from_ymd_opt(2026, 1, 6).unwrap();
     let sell_day = NaiveDate::from_ymd_opt(2026, 1, 7).unwrap();
     let anchor = NaiveDate::from_ymd_opt(2026, 1, 10).unwrap();
@@ -1447,7 +1420,6 @@ async fn a_priceless_security_with_no_valued_snapshot_falls_back_to_book_value(
     Ok(())
 }
 
-/// A derived day between two snapshots reads the derived row, not the older snapshot.
 #[gripsou_core::testkit::db_test]
 async fn net_worth_prefers_the_derived_row_inside_a_gap(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1604,7 +1576,6 @@ async fn a_fully_explained_holding_reports_zero(pool: PgPool) -> anyhow::Result<
     Ok(())
 }
 
-/// Over-explained reports a negative shortfall: a `greatest(…, 0)` floor would hide it and block the fix modal.
 #[gripsou_core::testkit::db_test]
 async fn an_over_explained_holding_reports_a_negative_gap(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1653,7 +1624,6 @@ async fn an_over_explained_holding_reports_a_negative_gap(pool: PgPool) -> anyho
     Ok(())
 }
 
-/// Exercises the `sell` branch of the case expression.
 #[gripsou_core::testkit::db_test]
 async fn a_sell_increases_the_unexplained_quantity(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1678,7 +1648,6 @@ async fn a_sell_increases_the_unexplained_quantity(pool: PgPool) -> anyhow::Resu
         Decimal::new(1200, 0),
     )
     .await;
-    // Bought 80, sold 20: 100 − 80 + 20 = 40 unexplained.
     testkit::seed_lot(
         &pool,
         holding_id,
@@ -1756,7 +1725,6 @@ async fn cash_is_never_unexplained(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The gap subquery is scoped to (account, instrument): another user's buy of the same ETF must not reduce it.
 #[gripsou_core::testkit::db_test]
 async fn another_users_buy_of_the_same_instrument_does_not_explain_this_holding(
     pool: PgPool,
@@ -1828,7 +1796,6 @@ async fn another_users_buy_of_the_same_instrument_does_not_explain_this_holding(
     Ok(())
 }
 
-/// A join keyed on (instrument, day) or (currency, day) must not multiply rows, which would silently double net worth.
 #[gripsou_core::testkit::db_test]
 async fn sharing_an_instrument_or_currency_does_not_double_count(
     pool: PgPool,
@@ -1867,7 +1834,6 @@ async fn sharing_an_instrument_or_currency_does_not_double_count(
     Ok(())
 }
 
-/// Once the user's lots explain the position exactly they beat the provider's `cost_basis`. Read-time only, so the next sync can't clobber it.
 #[gripsou_core::testkit::db_test]
 async fn complete_lots_override_the_providers_cost_basis(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -1875,7 +1841,6 @@ async fn complete_lots_override_the_providers_cost_basis(pool: PgPool) -> anyhow
 
     let mut conn = pool.acquire().await?;
     let account_id = upsert_account(&mut conn, conn_id, &checking_account("acct-1")).await?;
-    // The provider claims a basis of 999; the lots say 20 shares at μ = 25.
     let h = equity_holding(
         "acct-1",
         "IE0008",
@@ -1925,7 +1890,6 @@ async fn complete_lots_override_the_providers_cost_basis(pool: PgPool) -> anyhow
         Decimal::new(500, 0),
         "μ × quantity, not the provider's 999"
     );
-    // Only the reporting-currency column passes through the fx conversion, so check it separately.
     assert_eq!(row.invested, Decimal::new(500, 0));
     Ok(())
 }
@@ -2056,7 +2020,6 @@ async fn chart_invested_matches_the_holdings_table(pool: PgPool) {
     .await;
     stamp_on(&pool, holding_id, today, dec("2"), dec("220")).await;
 
-    // Another user's buy of the same instrument must not reach this user's `lb` array.
     let conn_b = seed_connection(&pool).await;
     let account_b = upsert_account(&mut conn, conn_b, &checking_account("acct-b"))
         .await
@@ -2093,7 +2056,6 @@ async fn chart_invested_matches_the_holdings_table(pool: PgPool) {
     );
 }
 
-/// Cash cancels exactly every day: using today's balance on past days would put the invested line above net worth.
 #[gripsou_core::testkit::db_test]
 async fn cash_invested_follows_the_balance_held_that_day(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
@@ -2189,14 +2151,12 @@ async fn reporting_in_a_currency_with_no_rate_leaves_the_figure_out(
     Ok(())
 }
 
-/// A priceable position in an account with no rate: `invested` must flag the unconvertible basis, or the gain reads several hundred percent.
 #[gripsou_core::testkit::db_test]
 async fn invested_flags_a_basis_it_could_not_convert(pool: PgPool) -> anyhow::Result<()> {
     let conn_id = seed_connection(&pool).await;
     let user_id = testkit::owner(&pool, conn_id).await;
     let mut cny_account = checking_account("acct-cny");
     cny_account.currency = "CNY".to_string();
-    // Priced in the pivot, so VALUE resolves; only the account-currency rate is missing.
     let equity = equity_holding(
         "acct-cny",
         "US0378331005",
