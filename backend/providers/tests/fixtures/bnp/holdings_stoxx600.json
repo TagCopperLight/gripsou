@@ -1,0 +1,396 @@
+{
+ "average_coupon_rate": {
+  "bench_value": null,
+  "ptf_value": null
+ },
+ "average_rating": {
+  "ptf_value": null
+ },
+ "bench_holdings_number": 601,
+ "breakdowns": [
+  {
+   "asset_class_focus": "ALL",
+   "include_derivatives": " ",
+   "include_mutual_funds": " ",
+   "is_lookthrough": false,
+   "labels": {
+    "disclaimer": null,
+    "footer": "FUNDSHEET_HOLDINGS_MAIN_HOLDINGS_TOTAL_BENCH",
+    "header": "FUNDSHEET_HOLDINGS_MAIN_HOLDINGS"
+   },
+   "level_1_breakdowns": [
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0354764,
+     "label": "ASML HOLDING",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 1,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0192522,
+     "label": "ASTRAZENECA PLC",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 5,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0193738,
+     "label": "HSBC HOLDINGS PLC",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 4,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0182549,
+     "label": "NESTLE SA N",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 7,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0194537,
+     "label": "NOVARTIS AG N",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 3,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0231457,
+     "label": "ROCHE PS PAR AG",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 2,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0144795,
+     "label": "SAP",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 8,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.018327,
+     "label": "SHELL",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 6,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0138838,
+     "label": "SIEMENS N AG N",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 9,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": "Actions",
+     "bench_value": 0.0135057,
+     "label": "TOTALENERGIES",
+     "level_2_breakdowns": [],
+     "ptf_value": null,
+     "rank": 10,
+     "total_exposure": 0.0
+    }
+   ],
+   "level_1_type_key": "TOP_10_BENCHMARK_FUND",
+   "level_1_type_label": "TOP 10 Benchmark Fund",
+   "level_2_type_key": null,
+   "level_2_type_label": null,
+   "total_exposure": 0.0
+  },
+  {
+   "asset_class_focus": "ALL",
+   "include_derivatives": "Integrate",
+   "include_mutual_funds": "Separate",
+   "is_lookthrough": false,
+   "labels": {
+    "disclaimer": null,
+    "footer": "FUNDSHEET_HOLDINGS_TOTAL_EXPOSURE",
+    "header": "FUNDSHEET_HOLDINGS_TITLE_BY_COUNTRY_BENCH"
+   },
+   "level_1_breakdowns": [
+    {
+     "asset_class": null,
+     "bench_value": 0.0061599,
+     "label": "Autriche",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0561485,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0155042,
+     "label": "Belgique",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0103688,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0,
+     "label": "Europe",
+     "level_2_breakdowns": [],
+     "ptf_value": 1.7e-06,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.018172,
+     "label": "Finlande",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0380199,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.1360508,
+     "label": "France",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.2829586,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.1282906,
+     "label": "Allemagne",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.204757,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0508213,
+     "label": "Italie",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0721752,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0888415,
+     "label": "Pays-Bas",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.213434,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.3618704,
+     "label": "Autres",
+     "level_2_breakdowns": [],
+     "ptf_value": -0.0083819,
+     "rank": 35,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0027861,
+     "label": "Portugal",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0144873,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.1915033,
+     "label": "Royaume-Uni",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0,
+     "label": "Liquidités",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.1160308,
+     "rank": 40,
+     "total_exposure": 0.0
+    }
+   ],
+   "level_1_type_key": "COUNTRY",
+   "level_1_type_label": "Pays",
+   "level_2_type_key": null,
+   "level_2_type_label": null,
+   "total_exposure": 0.9999998999999999
+  },
+  {
+   "asset_class_focus": "ALL",
+   "include_derivatives": "Integrate",
+   "include_mutual_funds": "Separate",
+   "is_lookthrough": false,
+   "labels": {
+    "disclaimer": null,
+    "footer": "FUNDSHEET_HOLDINGS_TOTAL_EXPOSURE",
+    "header": "FUNDSHEET_HOLDINGS_TITLE_BY_SECTOR_BENCH"
+   },
+   "level_1_breakdowns": [
+    {
+     "asset_class": null,
+     "bench_value": 0.0274705,
+     "label": "Services de communication",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0866459,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0650692,
+     "label": "Consommation discrétionnaire",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0170017,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0869301,
+     "label": "Consommation de base",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0111506,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0574234,
+     "label": "Energie",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0293866,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.252133,
+     "label": "Finance",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.5023371,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.1377504,
+     "label": "Santé",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0365497,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.1811489,
+     "label": "Industrie",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.1254016,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0764995,
+     "label": "Technologie de l'Information",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.016318,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0544765,
+     "label": "Matériaux",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0071671,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0104938,
+     "label": "Autres",
+     "level_2_breakdowns": [],
+     "ptf_value": -0.0083802,
+     "rank": 35,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0506048,
+     "label": "Services publics",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.0603911,
+     "rank": 10,
+     "total_exposure": 0.0
+    },
+    {
+     "asset_class": null,
+     "bench_value": 0.0,
+     "label": "Liquidités",
+     "level_2_breakdowns": [],
+     "ptf_value": 0.1160308,
+     "rank": 40,
+     "total_exposure": 0.0
+    }
+   ],
+   "level_1_type_key": "MSCI_SECTOR",
+   "level_1_type_label": "Secteur MSCI",
+   "level_2_type_key": null,
+   "level_2_type_label": null,
+   "total_exposure": 1.0
+  }
+ ],
+ "compartment_id": "14805",
+ "currency": "EUR",
+ "duration": {
+  "bench_value": null,
+  "ptf_value": null
+ },
+ "holdings_number": 55,
+ "modified_duration": {
+  "bench_value": null,
+  "ptf_value": null
+ },
+ "product_asset_class": "EQ",
+ "product_id": "14257",
+ "update_date": "2026-11-30",
+ "wal": {
+  "ptf_value": null
+ },
+ "wam": {
+  "ptf_value": null
+ },
+ "yield_to_maturity": {
+  "bench_value": null,
+  "ptf_value": null
+ }
+}
