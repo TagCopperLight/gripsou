@@ -1,7 +1,3 @@
-//! Whole-output regression: no number may move anywhere. Days are offsets from today, since everything anchors on `now()`.
-//!
-//! Regenerate deliberately: UPDATE_GOLDEN=1 cargo test -p gripsou-core --test golden
-
 use chrono::{Duration, NaiveDate, Utc};
 use gripsou_core::dto::{CanonicalAccount, CanonicalHolding, InstrumentRef};
 use gripsou_core::repo::account::upsert_account;
@@ -200,7 +196,6 @@ async fn seed_scenario(pool: &PgPool) -> (Uuid, Uuid) {
         .execute(&mut *conn)
         .await
         .unwrap();
-        // Securities move by `lot`, so the backfill's quantity walk needs this record.
         testkit::seed_lot(
             &mut *conn,
             holding_id,
@@ -274,7 +269,6 @@ async fn seed_scenario(pool: &PgPool) -> (Uuid, Uuid) {
     (user_id, connection_id)
 }
 
-/// Holdings are numbered by a stable order, never by uuid.
 async fn backfill_digest(pool: &PgPool) -> String {
     let rows: Vec<(NaiveDate, String, Decimal, Decimal)> = sqlx::query_as(
         "select hb.as_of, i.name || '/' || a.external_id, hb.quantity, hb.value \
@@ -350,7 +344,6 @@ async fn account_series_output_is_stable(pool: PgPool) -> anyhow::Result<()> {
     )
     .await?;
 
-    // account_series orders by regenerated uuids, so re-sort on (as_of, name), a total order here.
     rows.sort_by(|a, b| (a.as_of, &a.name).cmp(&(b.as_of, &b.name)));
 
     let mut out = String::new();
@@ -366,7 +359,6 @@ async fn account_series_output_is_stable(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `max` gives the same answer as the exact data range. Both arms clamp: `holding_day_values` has no row before `history_start` either way.
 #[gripsou_core::testkit::db_test]
 async fn clamping_does_not_change_the_answer(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, connection_id) = seed_scenario(&pool).await;
@@ -418,7 +410,6 @@ async fn today_is_the_final_point_and_is_exact(pool: PgPool) -> anyhow::Result<(
     Ok(())
 }
 
-/// 1000 days of history force a stride above 1: pins that sampling selects real days, and the exact set of returned days.
 #[gripsou_core::testkit::db_test]
 async fn sampling_selects_real_days_at_a_forced_stride(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, connection_id) = seed_scenario(&pool).await;
@@ -484,7 +475,6 @@ async fn sampling_selects_real_days_at_a_forced_stride(pool: PgPool) -> anyhow::
     Ok(())
 }
 
-/// The digest is ordered by account name, since uuid and colour are random. Value ordering is asserted separately.
 #[gripsou_core::testkit::db_test]
 async fn accounts_output_is_stable(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, connection_id) = seed_scenario(&pool).await;

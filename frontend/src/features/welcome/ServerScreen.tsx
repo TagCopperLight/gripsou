@@ -11,7 +11,6 @@ import { AiModelField } from "../settings/server/AiModelField";
 import { useSaveKey } from "../settings/server/useSaveKey";
 import { groupState, KEY_GUIDES, realtimeField, type GroupState, type ServerPart } from "./serverSetup";
 
-/** The providers of `kind` that have keys to set: the others need nothing here. */
 export function ServerScreen({
   kind,
   part,

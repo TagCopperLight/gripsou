@@ -21,7 +21,6 @@ export function realtimeField(provider: Provider) {
   return provider.fields.find((f) => f.key === field);
 }
 
-/** The kinds with a provider that has keys to set, in the server's order. */
 export function serverKinds(providers: Provider[]): ProviderKind[] {
   return groupByKind(providers)
     .filter((g) => g.providers.some((p) => p.fields.length > 0))
@@ -36,7 +35,6 @@ export function groupState(kind: ProviderKind, providers: Provider[]): GroupStat
   return members.every((p) => !p.enabled) ? "off" : "notSetUp";
 }
 
-/** An `<a>` in a step goes to `link`; the field only real-time sync needs sits on its own screen. */
 export type KeyGuide = {
   steps: string[];
   link?: string;
@@ -46,7 +44,6 @@ export type KeyGuide = {
 export const KEY_GUIDES: Record<string, KeyGuide> = {
   [POWENS_KEY]: {
     steps: ["welcome.server.guide.powens.app", "welcome.server.guide.powens.keys", "welcome.server.guide.powens.address"],
-    // Its steps include a call to Powens' API: they stay in one place.
     realtime: {
       field: "webhook_secret",
       body: "welcome.server.guide.powens.realtime",

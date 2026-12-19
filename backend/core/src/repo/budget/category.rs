@@ -1,6 +1,3 @@
-//! Category CRUD. The system row is protected here, not by a delete trigger: `user_id` cascades from
-//! `users`, and a raising trigger would make deleting a user impossible.
-
 use uuid::Uuid;
 
 use crate::budget::vocab::{CategoryKind, SeedKey};
@@ -10,7 +7,6 @@ use crate::error::CoreError;
 pub struct BudgetCategoryRow {
     pub id: Uuid,
     pub name: String,
-    /// Set only on seeded rows, cleared on rename; the frontend translates it.
     pub default_key: Option<String>,
     pub color: String,
     pub icon: Option<String>,
@@ -72,7 +68,6 @@ pub async fn list_categories(
     Ok(rows)
 }
 
-/// Without the transaction count `list_categories` pays for.
 #[derive(Debug, Clone)]
 pub struct CategoryRef {
     pub id: Uuid,
@@ -100,7 +95,6 @@ pub async fn category_refs(
     Ok(rows)
 }
 
-/// The user's catch-all expense category (seeded as "Other"), whatever they renamed it to.
 pub async fn catch_all_expense(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -114,15 +108,12 @@ pub async fn catch_all_expense(
     .await?)
 }
 
-/// Read and written under a lock on the user's row, so two categories created at once never share a number.
 pub async fn create_category(
     pool: &sqlx::PgPool,
     user_id: Uuid,
     new: &NewCategory<'_>,
 ) -> Result<BudgetCategoryRow, CoreError> {
     let mut tx = pool.begin().await?;
-    // `no key update`: enough to serialise category creation per user, and
-    // unlike `for update` it does not block rows that merely reference the user.
     sqlx::query!(
         "select 1 as x from users where id = $1 for no key update",
         user_id
@@ -160,8 +151,6 @@ pub async fn create_category(
     Ok(row)
 }
 
-/// `None` means "not yours, or gone". A system row keeps its `kind` and can
-/// never be archived; a rename clears `default_key`.
 pub async fn update_category(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -218,13 +207,11 @@ pub enum DeleteCategory {
     System,
 }
 
-/// Its transactions survive uncategorised, back with the AI, review and pairing.
 pub async fn delete_category(
     pool: &sqlx::PgPool,
     user_id: Uuid,
     id: Uuid,
 ) -> Result<DeleteCategory, CoreError> {
-    // The delete and the renumbering must be one step, or a concurrent reorder could interleave.
     let mut tx = crate::db::begin_user_writes(pool, user_id).await?;
     let system = sqlx::query_scalar!(
         r#"
@@ -255,7 +242,6 @@ pub async fn delete_category(
     Ok(DeleteCategory::Deleted)
 }
 
-/// Called after a delete so the numbers never grow holes.
 async fn compact_sort_order(conn: &mut sqlx::PgConnection, user_id: Uuid) -> Result<(), CoreError> {
     sqlx::query!(
         r#"
@@ -276,9 +262,6 @@ async fn compact_sort_order(conn: &mut sqlx::PgConnection, user_id: Uuid) -> Res
     Ok(())
 }
 
-/// Numbers each kind `1, 2, 3…` in the order supplied; the caller sends the whole list, kinds interleaved
-/// or not. Writes nothing and returns `false` unless every id is a distinct row of this user's: a partial
-/// write would leave an order nobody asked for.
 pub async fn reorder_categories(
     pool: &sqlx::PgPool,
     user_id: Uuid,

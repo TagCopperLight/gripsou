@@ -2,8 +2,6 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{ItemFn, parse_macro_input};
 
-/// The test future is boxed so every test shares one copy of the harness, where `#[sqlx::test]` compiles
-/// one per test.
 #[proc_macro_attribute]
 pub fn db_test(args: TokenStream, item: TokenStream) -> TokenStream {
     let ItemFn {

@@ -1,10 +1,3 @@
-// Exact arithmetic on the API's decimal strings in BigInt: `Number(...)` brings
-// back float error. `Number` is fine for a ratio or chart coordinate, never a
-// shown amount.
-
-/** A typed number in the API's form (`-12.5`): `"+1"` is `"1"`, `".5"`
- *  is `"0.5"`, `"1."` is `"1"`. Null unless it is digits with an optional
- *  sign and decimal point. */
 export function canonicalDecimal(value: string): string | null {
   const m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(value);
   if (!m) return null;
@@ -27,7 +20,6 @@ function rescale(d: Scaled, scale: number): bigint {
   return d.units * 10n ** BigInt(scale - d.scale);
 }
 
-/** Zero renders unsigned, at the operands' width: `"-0.5" + "0.5"` is `"0.0"`. */
 function render({ units, scale }: Scaled): string {
   const negative = units < 0n;
   const digits = (negative ? -units : units).toString().padStart(scale + 1, "0");
@@ -35,7 +27,6 @@ function render({ units, scale }: Scaled): string {
   return negative ? `-${body}` : body;
 }
 
-/** At the widest fraction length among the inputs. */
 export function sumDecimals(values: string[]): string {
   if (values.length === 0) return "0";
   const parsed = values.map(parse);
@@ -52,14 +43,12 @@ export function subtractDecimals(a: string, b: string): string {
   return sumDecimals([a, negateDecimal(b)]);
 }
 
-/** At the sum of the operands' fraction lengths. */
 export function multiplyDecimals(a: string, b: string): string {
   const x = parse(a);
   const y = parse(b);
   return render({ units: x.units * y.units, scale: x.scale + y.scale });
 }
 
-/** -1, 0 or 1 as `a` is below, equal to or above `b`; `"16.030"` equals `"16.03"`. */
 export function compareDecimals(a: string, b: string): -1 | 0 | 1 {
   const x = parse(a);
   const y = parse(b);
@@ -68,11 +57,6 @@ export function compareDecimals(a: string, b: string): -1 | 0 | 1 {
   return diff < 0n ? -1 : diff > 0n ? 1 : 0;
 }
 
-/** FR keyboards produce `16,03`, but `15,617` (ETF price) and `1,234` (en-US
- *  grouping) look alike, and guessing wrong posts a value 1000x off. So it
- *  follows the locale: under `fr` a comma is the decimal separator; under any
- *  other language it is grouping, and a number with one is left for
- *  `canonicalDecimal` to reject. Mixed or repeated separators are refused. */
 export function normaliseDecimal(raw: string, language: string): string {
   const s = raw.trim();
   if (s.includes(".") && s.includes(",")) return s;

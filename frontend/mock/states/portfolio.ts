@@ -8,8 +8,6 @@ import { addAccount, addRow, emptyHousehold, lotShares, nothingConnected, securi
 import type { MockState } from "./pieces.ts";
 
 function addDcam(store: Store): string {
-  // Public market data as production stores it (Yahoo ticker, prices from the fund's launch on
-  // 4 March 2025, Amundi's index breakdown of December 2026). Purchases are made up.
   const sec = store.ids.next("security");
   const launch = dayIndex(Date.UTC(2025, 2, 4));
   const c = closes(60, 6.301, 0.0005, 0.011);
@@ -211,7 +209,6 @@ export const holdings: MockState[] = [
     pieces: ["Investments", "Holdings"],
     apply(store) {
       const account = addAccount(store, BROKER, 1250, { name: "Assurance vie Linxea Spirit 2", color: ACCOUNT_PALETTE[3], typeKey: "life_insurance" });
-      // A bitcoin note, a bond fund and a euro fund have no country or sector breakdown.
       const funds: [string, string, number, number, Composition | null][] = [
         ["IWDA", "iShares Core MSCI World UCITS ETF USD (Acc)", 98.42, 42, WORLD],
         ["PAEEM", "Amundi PEA MSCI Emerging Markets ESG Leaders UCITS ETF", 24.11, 120, EMERGING],

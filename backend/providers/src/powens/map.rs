@@ -9,8 +9,6 @@ use serde_json::json;
 
 use crate::powens::model::{BankAccount, Connection, Investment, PowensTransaction};
 
-/// `None` marks a liability (loan, card): as an asset type its balance would be added to net worth
-/// with the wrong sign.
 pub fn map_type_key(name: &str) -> Option<&'static str> {
     Some(match name {
         "checking" | "joint" | "deposit" => "checking",
@@ -19,26 +17,19 @@ pub fn map_type_key(name: &str) -> Option<&'static str> {
         "lifeinsurance" => "life_insurance",
         "per" | "perp" | "pee" | "perco" | "madelin" | "article83" | "rsp" => "retirement",
         "loan" | "card" => return None,
-        // `real_estate` lands here deliberately (shown as Brokerage).
-        // Unrecognised types are assumed to be an invest wrapper.
         _ => "brokerage",
     })
 }
 
-/// Powens `balance` lags for these accounts; the `XX-liquidity` line is the cash.
 pub fn is_invest_type(name: &str) -> bool {
     !matches!(map_type_key(name), Some("checking" | "savings") | None)
 }
 
-/// The `XX-liquidity` investment is the un-invested cash sleeve: it goes into the cash holding,
-/// not a line of its own.
 pub fn is_liquidity(inv: &Investment) -> bool {
     inv.code.as_deref() == Some("XX-liquidity")
         || inv.stock_symbol.as_deref() == Some("XX-liquidity")
 }
 
-/// With one connection per token the first connector is correct; several would need matching by
-/// the accounts' `id_connection`.
 fn map_institution(connections: &[Connection]) -> Institution {
     connections
         .iter()
@@ -81,8 +72,6 @@ pub fn map_account(acct: &BankAccount, type_key: &str) -> CanonicalAccount {
             "number": acct.number,
             "id_connection": acct.id_connection,
         }),
-        // `last_update` stops moving while the bank is unreachable; Powens keeps returning that
-        // day's balances.
         balance_as_of: day(acct.last_update.as_deref()),
         health: None,
     }
@@ -95,14 +84,11 @@ fn instrument_currency(inv: &Investment, account_currency: &str) -> String {
         .unwrap_or_else(|| account_currency.to_string())
 }
 
-/// `None` when deleted or without a usable identity (no ISIN, ticker, or code). `kind` is a
-/// generic `equity`: Powens does not tell equities from ETFs/funds.
 pub fn map_investment(inv: &Investment, account_currency: &str) -> Option<CanonicalHolding> {
     if inv.deleted.is_some() {
         return None;
     }
 
-    // The liquidity sleeve is cash; `map_sync` folds it into the cash holding.
     if is_liquidity(inv) {
         return None;
     }
@@ -136,10 +122,6 @@ pub fn map_investment(inv: &Investment, account_currency: &str) -> Option<Canoni
     })
 }
 
-/// Non-invest accounts take cash from `balance`, even zero or an overdraft. Invest accounts take it
-/// from the `XX-liquidity` sleeve (`liquidity`) and ignore `balance`, which lags the live valuations
-/// (a PEA's `balance` sat below its securities' value, giving negative cash). With no sleeve reported,
-/// the cash is the residual `balance - invested`. A zero or negative result is dropped.
 fn cash_holding(
     acct: &BankAccount,
     invested: Decimal,
@@ -185,9 +167,6 @@ fn cash_holding(
     })
 }
 
-/// Transactions are filtered here, not in `map_transactions`: `/users/me/transactions` is user-scoped
-/// and returns rows of skipped accounts (loan, deferred-debit card, deleted), which would hand the
-/// core a dangling `account_external_id`.
 pub fn map_sync(
     accounts: &[BankAccount],
     investments: &[Investment],
@@ -223,7 +202,6 @@ pub fn map_sync(
         let account_currency = acct.currency.as_ref().map(|c| c.id.as_str()).unwrap_or("");
 
         let mut invested = Decimal::ZERO;
-        // `None` until a liquidity line is seen, to tell "no sleeve" from "a sleeve worth 0".
         let mut liquidity: Option<Decimal> = None;
         if let Some(invs) = by_account.get(&acct.id) {
             for inv in invs {
@@ -261,7 +239,6 @@ pub fn map_sync(
     result
 }
 
-/// Powens appends the card's last four digits to card wordings; they defeat search.
 pub fn strip_card_mask(wording: &str) -> &str {
     let Some(idx) = wording.rfind("CB*") else {
         return wording;
@@ -273,8 +250,6 @@ pub fn strip_card_mask(wording: &str) -> &str {
     wording[..idx].trim_end()
 }
 
-/// Direction comes from the sign of `value`; `type` only picks a label. `market_fee` rows were seen
-/// with positive "INTERETS" values and Powens adds new type strings without notice.
 pub fn map_txn_type(powens_type: Option<&str>, value: Decimal) -> &'static str {
     let negative = value < Decimal::ZERO;
     match powens_type.unwrap_or("") {
@@ -300,14 +275,11 @@ pub fn map_txn_type(powens_type: Option<&str>, value: Decimal) -> &'static str {
     }
 }
 
-/// `None` for pending, deleted or incomplete rows. Pending must stay out: the backfill walks back
-/// from the settled-only `balance`, so one pending row would shift every derived day.
 pub fn map_transaction(t: &PowensTransaction) -> Option<CanonicalTransaction> {
     if t.coming || t.deleted.is_some() {
         return None;
     }
     let value = t.value?;
-    // `spent_on` is the spend date, `booked_on` the day the balance moved; each falls back to the other.
     let spent_on = t.rdate.or(t.date)?;
     let booked_on = t.date.or(t.rdate);
     Some(CanonicalTransaction {
@@ -326,8 +298,6 @@ pub fn map_transactions(txns: &[PowensTransaction]) -> Vec<CanonicalTransaction>
     txns.iter().filter_map(map_transaction).collect()
 }
 
-/// Account timestamps stay independent of the parent's: a successful checking update must not make
-/// blocked savings look current.
 fn apply_health(result: &mut SyncResult, accounts: &[BankAccount], connections: &[Connection]) {
     fn health(
         raw: Option<&crate::powens::model::SourceHealth>,
@@ -363,7 +333,6 @@ fn apply_health(result: &mut SyncResult, accounts: &[BankAccount], connections: 
         if let Some(error) = account.error.as_ref().filter(|s| !s.is_empty()) {
             observed.error_message = Some(error.clone());
         }
-        // A connection-wide error also applies when a source reports success.
         if observed.state.is_none()
             && observed.error_message.is_none()
             && let Some(c) = connection
@@ -377,7 +346,6 @@ fn apply_health(result: &mut SyncResult, accounts: &[BankAccount], connections: 
         mapped.health = Some(observed);
         mapped.meta["id_source"] = json!(account.id_source);
     }
-    // Only single-connection tokens can safely supply connection-wide metadata.
     let observed = if connections.len() == 1 {
         let c = &connections[0];
         let raw = if c.health.state.is_some() || c.health.error_message.is_some() {

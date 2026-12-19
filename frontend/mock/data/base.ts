@@ -1,5 +1,3 @@
-// The base dataset: one healthy household, generated from a fixed seed and anchored on today.
-
 import type { Composition, Lot, MfaStatus, Session, SessionUser, User } from "../../src/api/wire.ts";
 import { DEFAULT_PREFS } from "../../src/api/wire.ts";
 import { CATEGORY_SEED } from "./backend.ts";
@@ -84,7 +82,6 @@ export function closes(seed: number, last: number, drift: number, vol: number): 
   return out.map((p) => Math.round(p * 100) / 100);
 }
 
-// Countries by ISO code and sectors by GICS key, as production stores them: the app names them for display.
 export const WORLD: Composition = {
   countries: [
     { country: "US", weight: 0.71 },
@@ -117,7 +114,6 @@ export const SP500: Composition = {
   ],
 };
 
-/** The index of an emerging-markets swap fund, as Amundi gives it (December 2026). */
 export const EMERGING: Composition = {
   countries: [
     { country: "TW", weight: 0.258 },
@@ -152,7 +148,6 @@ function transactions(ids: Ids, cats: CategoryRow[], tags: BaseTags, securities:
   const amt = (lo: number, hi: number) => Math.round((lo + r() * (hi - lo)) * 100) / 100;
 
   function add(t: number, accountId: string, amount: number, description: string, type: string, categoryKey: string | null, extra: Partial<TxnRow> = {}): TxnRow {
-    // Some rows of the last month still wait for a category; "To review" is a state.
     const recent = TODAY - t < 30 * DAY_MS;
     const roll = r();
     let categoryId = categoryKey ? cat(cats, categoryKey) : null;

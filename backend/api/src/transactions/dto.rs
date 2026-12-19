@@ -36,7 +36,6 @@ pub struct Transaction {
     pub needs_review: bool,
     pub checked: bool,
     pub is_transfer: bool,
-    /// Categorised by the pairing pass but its link is gone: the user corrected the other half.
     pub is_orphan_transfer: bool,
     pub tags: Vec<TransactionTag>,
 }
@@ -116,6 +115,5 @@ pub struct CountsDto {
     pub uncategorized: i64,
     pub selectable: i64,
     pub matching_total: String,
-    /// A matching row's account leg could not be valued: `matchingTotal` is understated.
     pub fx_missing: bool,
 }

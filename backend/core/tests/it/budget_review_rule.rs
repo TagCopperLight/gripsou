@@ -23,7 +23,6 @@ async fn seed(pool: &PgPool) -> anyhow::Result<(Uuid, Vec<(&'static str, Uuid)>)
     let groceries = by_key("groceries");
     let savings = by_key("savings");
 
-    // (label, category, confidence, reviewed)
     let rows: [(&str, Option<Uuid>, Option<Decimal>, bool); 5] = [
         ("low", Some(groceries), Some(Decimal::new(50, 2)), false),
         ("high", Some(groceries), Some(Decimal::new(95, 2)), false),

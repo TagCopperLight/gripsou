@@ -24,9 +24,7 @@ export type BudgetFilters = {
   tagIds: string[];
   uncategorized: boolean;
   needsReview: boolean;
-  /** Unlike every other flag here, `false` narrows the list rather than widening it. */
   transfers: boolean;
-  /** Labelled at render time, so it follows a language switch; cleared together with the dates it stands for. */
   period?: Period;
 };
 
@@ -49,7 +47,6 @@ export function withTimeFrame(
   timeFrame: TimeFrame,
   today: Date = new Date(),
 ): BudgetFilters {
-  // Leaving `period` set would keep the old period's label while `activeFilters` hides the real time-frame chip.
   if (timeFrame === "custom") return { ...f, timeFrame, period: undefined };
   if (timeFrame === "all") return { ...f, timeFrame, from: "", to: "", period: undefined };
   return { ...f, timeFrame, ...presetRange(timeFrame, today), period: undefined };

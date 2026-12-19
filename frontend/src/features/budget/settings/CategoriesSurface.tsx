@@ -18,7 +18,6 @@ import { DeleteCategoryModal } from "./DeleteCategoryModal";
 import { CategoryIcon } from "../CategoryIcon";
 import { List, ListBadge, ListHeadingBone, ListRow, ListRowBone, ListTile } from "./SettingsList";
 
-/** Faded rather than removed so nothing shifts under the pointer; `focus-within` keeps them keyboard reachable. */
 const ARROWS =
   "flex gap-0.5 opacity-0 transition-opacity duration-140 group-hover:opacity-100 focus-within:opacity-100";
 

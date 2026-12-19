@@ -28,7 +28,6 @@ const settingsNavItems: SettingsNavItem[] = [
   { to: "/settings/server",      labelKey: "settings.server.title",      icon: Server },
 ];
 
-/** Which pages are admin-only is the route's `adminOnly`, the flag the router guards them with. */
 export function useSettingsNav(): (SettingsNavItem & { adminOnly: boolean })[] {
   const { routesByPath } = useRouter();
   const isAdmin = useAuth().user?.role === "admin";

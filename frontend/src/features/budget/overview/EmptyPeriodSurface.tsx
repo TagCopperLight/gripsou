@@ -3,7 +3,6 @@ import { CalendarX } from "lucide-react";
 
 import { Surface } from "../../../ui/Surface";
 
-/** Replaces the Sankey, breakdown and trend when the period has nothing in it. */
 export function EmptyPeriodSurface() {
   const { t } = useTranslation();
   return (

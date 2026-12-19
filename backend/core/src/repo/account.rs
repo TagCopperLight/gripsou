@@ -1,8 +1,3 @@
-//! Accounts: the sync's upsert, the user's edits, and the account-type keys.
-//!
-//! An upsert conflict updates only provider-derived fields, so a re-sync never clobbers a rename, recolor
-//! or chosen account type.
-
 use std::sync::OnceLock;
 
 use uuid::Uuid;
@@ -10,7 +5,6 @@ use uuid::Uuid;
 use crate::dto::{CanonicalAccount, SyncHealth};
 use crate::error::CoreError;
 
-/// Shared with the frontend (`shared/account-palette.json`).
 fn account_palette() -> &'static [String] {
     static PALETTE: OnceLock<Vec<String>> = OnceLock::new();
     PALETTE.get_or_init(|| {
@@ -59,8 +53,6 @@ pub struct UpdatedAccount {
     pub type_key: String,
 }
 
-/// Scoped by `user_id` via connection. Returns `None` when no account matches the pair or `type_key` is
-/// unknown.
 pub async fn update_account(
     pool: &sqlx::PgPool,
     user_id: Uuid,

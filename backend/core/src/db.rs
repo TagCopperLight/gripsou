@@ -4,7 +4,6 @@ use uuid::Uuid;
 
 pub type Db = PgPool;
 
-/// Connects to `database_url`, with `password` replacing any password the URL holds.
 pub async fn connect(database_url: &str, password: Option<&str>) -> Result<Db, sqlx::Error> {
     let mut options: PgConnectOptions = database_url.parse()?;
     if let Some(password) = password {
@@ -16,11 +15,6 @@ pub async fn connect(database_url: &str, password: Option<&str>) -> Result<Db, s
         .await
 }
 
-/// A database transaction holding one user's write lock. Only [`lock_user_writes`] makes one.
-///
-/// The lock serialises everything that writes a user's `transaction` rows or derived history (syncs,
-/// budget edits, lot edits). Those paths lock rows in different orders, so without one lock taken
-/// first, an edit overlapping a sync can deadlock.
 pub struct UserWriteTx<'c> {
     tx: sqlx::Transaction<'c, sqlx::Postgres>,
     user_id: Uuid,
@@ -50,11 +44,11 @@ impl std::ops::DerefMut for UserWriteTx<'_> {
     }
 }
 
-/// Must come before any row lock in `tx`.
-pub async fn lock_user_writes(
-    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+pub async fn begin_user_writes(
+    pool: &PgPool,
     user_id: Uuid,
-) -> Result<UserWriteTx<'_>, CoreError> {
+) -> Result<UserWriteTx<'static>, CoreError> {
+    let mut tx = pool.begin().await?;
     sqlx::query!(
         "select pg_advisory_xact_lock(hashtext($1))",
         user_id.to_string()
@@ -62,11 +56,4 @@ pub async fn lock_user_writes(
     .execute(&mut *tx)
     .await?;
     Ok(UserWriteTx { tx, user_id })
-}
-
-pub async fn begin_user_writes(
-    pool: &PgPool,
-    user_id: Uuid,
-) -> Result<UserWriteTx<'static>, CoreError> {
-    lock_user_writes(pool.begin().await?, user_id).await
 }

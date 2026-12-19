@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import type { TypeBucket } from "../../api/wire";
 
-/** The TYPE control, shared with the active-filter chips. The array order is the 2x2 reading order. */
 export const TYPE_BUCKETS: { key: TypeBucket; icon: LucideIcon; tint: string }[] = [
   { key: "all", icon: List, tint: "text-fg-faint" },
   { key: "in", icon: ArrowDownLeft, tint: "text-green" },
@@ -16,7 +15,6 @@ export const TYPE_BUCKETS: { key: TypeBucket; icon: LucideIcon; tint: string }[]
   { key: "out", icon: ArrowUpRight, tint: "text-red" },
 ];
 
-/** The OTHERS control, shared with the active-filter chips: plain booleans on `filters`, each its own on/off. */
 export const OTHER_FLAGS = [
   {
     key: "uncategorized",
@@ -25,7 +23,6 @@ export const OTHER_FLAGS = [
     tint: "text-amber",
     strokeWidth: 2,
   },
-  // Lucide's stroke 2 makes the four closed stars of `Sparkles` read bold at 14px; a thinner stroke restores the weight.
   {
     key: "needsReview",
     labelKey: "budget.needsReview",
@@ -33,7 +30,6 @@ export const OTHER_FLAGS = [
     tint: "text-amber",
     strokeWidth: 1.5,
   },
-  // Neutral, not amber: it flags nothing.
   {
     key: "transfers",
     labelKey: "budget.transfers",
@@ -51,7 +47,6 @@ export const typeBucket = (key: TypeBucket) =>
 
 export const BudgetIcon: LucideIcon = ReceiptEuro;
 
-/** Statically imported: lucide's dynamic index would pull the whole icon set into the bundle. */
 export const BUDGET_ICONS: Record<string, LucideIcon> = {
   activity: Activity,
   "arrow-left-right": ArrowLeftRight,

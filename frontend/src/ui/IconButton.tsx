@@ -1,6 +1,5 @@
 import type { ComponentPropsWithoutRef } from "react";
 
-/** Disabled, it lets the pointer through to the row under it, so a clickable row still answers. */
 export function IconButton({
   danger = false,
   className = "",

@@ -51,7 +51,6 @@ export function ConnectionAccountsCard({ group, shares, tagCh, masked, onHover, 
         <MaskedMoney masked={masked} value={group.total} className="ml-auto text-fg font-semibold text-sm whitespace-nowrap" />
       </div>
 
-      {/* Pulled out by the rows' own padding so the hover fill spans the line. */}
       <ul className="-mx-2">
         {group.accounts.map((a) => {
           const share = shares.get(a.id) ?? null;
@@ -74,7 +73,6 @@ export function ConnectionAccountsCard({ group, shares, tagCh, masked, onHover, 
                     {accountTypeLabel(t, a.typeKey)}
                   </span>
                 </span>
-                {/* Text cells share a baseline: centring texts of different fonts leaves them a pixel apart. */}
                 <span className="flex items-baseline gap-3 self-baseline">
                   {share !== null && (
                     <>

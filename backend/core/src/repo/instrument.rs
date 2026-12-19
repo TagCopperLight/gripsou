@@ -13,8 +13,6 @@ pub struct InstrumentRow {
     pub meta: serde_json::Value,
 }
 
-/// A provider's findings live in `meta` under its key: `{key}_symbol`, or
-/// `{key}_resolution = "unresolved"` when it found none.
 impl InstrumentRow {
     pub fn provider_symbol(&self, provider_key: &str) -> Option<&str> {
         self.meta
@@ -29,8 +27,6 @@ impl InstrumentRow {
             == Some("unresolved")
     }
 
-    /// The order a chain kind's providers are tried in for this instrument: registry order, less
-    /// those that found nothing for it.
     pub fn chain<'a, P: ?Sized + 'a>(
         &self,
         providers: impl IntoIterator<Item = &'a P>,
@@ -42,8 +38,6 @@ impl InstrumentRow {
             .collect()
     }
 
-    /// `chain` with the provider that already has the instrument's symbol first, so a price provider
-    /// added ahead of it never splices another listing into its series.
     pub fn chain_keeping_owner<'a, P: ?Sized + 'a>(
         &self,
         providers: impl IntoIterator<Item = &'a P>,
@@ -71,8 +65,6 @@ impl InstrumentRow {
     }
 }
 
-/// Known limitation: the same security reported with an ISIN in one sync and symbol-only
-/// in another gets two rows.
 pub async fn resolve_instrument(
     conn: &mut sqlx::PgConnection,
     ins: &InstrumentRef,
@@ -95,8 +87,6 @@ pub async fn resolve_instrument(
     }
 
     if let Some(isin) = &ins.isin {
-        // `symbol` stays null here: tickers repeat across exchanges and would collide on the
-        // `(kind, symbol)` partial unique index.
         let id = sqlx::query_scalar!(
             r#"
             insert into instrument (kind, symbol, isin, name, currency)
@@ -166,8 +156,6 @@ pub async fn ensure_cash(
     Ok(row)
 }
 
-/// Writes to `meta` only. `symbol` and `kind` are the natural key the next sync re-resolves
-/// by: rewriting them would insert a duplicate instrument and holding and zero the original.
 pub async fn set_symbol(
     conn: &mut sqlx::PgConnection,
     instrument_id: Uuid,

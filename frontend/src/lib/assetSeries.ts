@@ -1,13 +1,10 @@
 import type { PricePoint } from "../api/wire";
 
-// Return over the displayed window, rebased to start at 0%.
-// ponytail: simple-Dietz denominator (start value + net contributions since), not time-weighted: a big late deposit flatters it slightly. Swap for TWR if that matters.
 export function windowReturn(
   values: [number, number | null][],
   invested: [number, number | null][],
 ): [number, number | null][] {
   const investedAt = new Map(invested);
-  // A day without a value (no rate) stays a gap; the window starts at the first day with one.
   const start = values.find(([, v]) => v !== null);
   const v0 = start?.[1] ?? 0;
   const inv0 = (start && investedAt.get(start[0])) ?? 0;
@@ -22,7 +19,6 @@ export function windowReturn(
 
 type Point = [number, number];
 
-/** Header is the current price, or the converted series' last point. */
 export function priceChart(prices: PricePoint[], currentPrice: string, reporting: boolean) {
   const points: Point[] = reporting
     ? prices.filter((p) => p.reportingPrice !== null).map((p) => [p.t, Number(p.reportingPrice)])
@@ -37,7 +33,6 @@ export function priceChart(prices: PricePoint[], currentPrice: string, reporting
   };
 }
 
-/** Days before the first lot or without a rate are dropped. The gain is the value's change minus what was bought or sold meanwhile: a purchase is money put in, not a gain. */
 export function positionChart(prices: PricePoint[], reporting: boolean) {
   const value: Point[] = [];
   const invested: Point[] = [];

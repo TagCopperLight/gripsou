@@ -71,7 +71,6 @@ async fn foreign_cash_is_price_eligible_but_pivot_cash_is_not(pool: PgPool) -> a
 async fn foreign_security_reaches_its_currencys_cash_instrument(
     pool: PgPool,
 ) -> anyhow::Result<()> {
-    // A foreign security never makes its own-currency cash instrument exist. The query must still surface it, or `fx_asof` stays NULL.
     let conn_id = seed_connection(&pool).await;
     let mut usd_equity = equity_holding(
         "acct-1",
@@ -92,7 +91,6 @@ async fn foreign_security_reaches_its_currencys_cash_instrument(
     )
     .await?;
 
-    // The fetch creates the missing USD cash instrument before the eligibility query; no providers needed.
     let providers: Vec<Box<dyn PriceProvider>> = vec![];
     fetch_prices_for_connection(&pool, conn_id, &providers).await?;
 
@@ -109,7 +107,6 @@ async fn foreign_security_reaches_its_currencys_cash_instrument(
     Ok(())
 }
 
-/// The reporting currency is only a divisor, so it never becomes rate-eligible on its own.
 #[gripsou_core::testkit::db_test]
 async fn the_reporting_currency_is_price_eligible_even_when_nothing_is_held_in_it(
     pool: PgPool,

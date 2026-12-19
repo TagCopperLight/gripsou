@@ -1,5 +1,3 @@
-// Every id in the fake dataset comes from here. Each kind has its own prefix, so no two ids are equal.
-
 const PREFIX = {
   user: "001",
   session: "002",

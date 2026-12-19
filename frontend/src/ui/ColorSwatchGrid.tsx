@@ -20,13 +20,11 @@ export function ColorSwatchGrid<C extends string | null>({
 }: ColorSwatchGridProps<C>) {
   const picker = usePopover();
   const open = picker.key !== null;
-  // Selected only when the current colour is not a preset.
   const custom = value !== null && !BUDGET_PALETTE.includes(value);
   const swatch = "aspect-square w-full rounded-lg flex items-center justify-center cursor-pointer transition-transform duration-140";
   const count = BUDGET_PALETTE.length + 1 + (clearLabel === undefined ? 0 : 1);
 
   return (
-    // One row, or two on a phone, where one row leaves each swatch too small to tap.
     <div
       className="grid gap-2 grid-cols-[repeat(var(--cols),minmax(0,1fr))] max-md:grid-cols-[repeat(var(--cols-phone),minmax(0,1fr))]"
       style={{ "--cols": count, "--cols-phone": Math.ceil(count / 2) } as CSSProperties}
@@ -57,7 +55,6 @@ export function ColorSwatchGrid<C extends string | null>({
         <Pencil className={`size-3.5 ${custom ? "text-black/80" : "text-fg-faint"}`} />
       </button>
       {clearLabel !== undefined && (
-        // Last, so colours sit in the same place with or without it.
         <button
           type="button"
           disabled={disabled}

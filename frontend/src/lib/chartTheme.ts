@@ -43,7 +43,6 @@ export function timeTicks(
 const AXIS_LABEL = { color: FG_FAINT, fontFamily: FONT_MONO, fontSize: 11 };
 const BARE_AXIS = { axisLine: { show: false }, axisTick: { show: false } };
 
-// Pinning the endpoints flush inside the plot keeps edge date labels from overhanging or clipping on narrow widths.
 export function timeAxis(format: (value: number) => string, ticks?: number[]): XAXisComponentOption {
   return {
     type: "time",
@@ -98,7 +97,6 @@ export function chartTooltip(
   };
 }
 
-/** Labels come from user-editable data (category and tag names): unescaped HTML would execute. */
 export function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
@@ -108,7 +106,6 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Pass "transparent" as the colour for a swatch-less row. A row on its own takes `marginTop` 0. */
 export function tooltipRow(
   color: string,
   label: string,

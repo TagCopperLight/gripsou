@@ -5,7 +5,6 @@ import type { Holding } from "../../../api/wire";
 import { accountTypeLabel } from "../../../lib/accounts";
 import { ColorSquare } from "../../../ui/ColorSquare";
 
-/** Shared by `AssetModal` and `RecordLotsModal`: one opens the other, so any difference reads as a glitch. */
 export function HoldingModalHeader({
   holding,
   afterName,
@@ -17,7 +16,6 @@ export function HoldingModalHeader({
 }) {
   const { t } = useTranslation();
   return (
-    // On a phone the actions join a grid: the close button beside the name, a wide control on its own row (`order-last`).
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 p-4 md:p-6 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-3">
       <div className="flex min-w-0 items-center gap-4">
         <HoldingBadge

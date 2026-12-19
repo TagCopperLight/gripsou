@@ -1,5 +1,3 @@
-//! Short-lived, single-use proofs between two requests; each kind has its own state type, stored as JSON.
-
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
@@ -48,7 +46,6 @@ impl Kind for PasskeyLogin {
 }
 
 pub struct Challenge<K> {
-    /// `None` for a passwordless sign-in, which names no account yet.
     pub user_id: Option<Uuid>,
     pub state: K,
 }
@@ -70,7 +67,6 @@ pub async fn issue<K: Kind>(
     Ok(token)
 }
 
-/// Leaves the challenge unspent.
 pub async fn find<K: Kind>(
     pool: &sqlx::PgPool,
     token: &str,
@@ -81,7 +77,6 @@ pub async fn find<K: Kind>(
         .transpose()
 }
 
-/// Of two concurrent callers only one gets it. Works in a caller's transaction too.
 pub async fn consume<K: Kind>(
     db: impl sqlx::PgExecutor<'_>,
     token: &str,
@@ -99,7 +94,6 @@ fn typed<K: Kind>(c: login_challenge::Challenge) -> Result<Challenge<K>, ApiErro
     })
 }
 
-/// Single use: a token belonging to someone else is burnt and refused.
 pub async fn spend_reauth(
     db: impl sqlx::PgExecutor<'_>,
     user_id: Uuid,
@@ -111,7 +105,6 @@ pub async fn spend_reauth(
     }
 }
 
-/// `None` before the welcome flow is finished: it offers a second factor without a password, so there is nothing to check or spend.
 pub async fn factor_reauth<'a>(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -130,7 +123,6 @@ pub async fn factor_reauth<'a>(
     }
 }
 
-/// Does not spend: a ceremony that finishes later does.
 pub async fn check_reauth(pool: &sqlx::PgPool, user_id: Uuid, token: &str) -> Result<(), ApiError> {
     match find::<Reauth>(pool, token).await? {
         Some(c) if c.user_id == Some(user_id) => Ok(()),

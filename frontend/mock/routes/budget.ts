@@ -68,7 +68,6 @@ export function budgetRoutes(r: Router<Store>): void {
     if (!ids && !b.filter) return fail(400, "ids or filter required");
     const f = ids ? null : v.parseTransactionFilter(b.filter!);
     if (typeof f === "string") return fail(400, f);
-    // "Select all shown" covers the cash rows only.
     const rows = ids
       ? store.txns.filter((x) => ids.includes(x.id))
       : v.matching(store, f!).filter((x) => x.source === "cash");
@@ -105,7 +104,6 @@ export function budgetRoutes(r: Router<Store>): void {
     const cat = store.categories.find((c) => c.id === params.id);
     if (!cat) return fail(404, "no such category");
     if (taken(store.categories.filter((c) => c !== cat), b.name)) return fail(409, "duplicate name");
-    // A rename clears the default key (as update_category).
     const defaultKey = b.name === cat.name ? cat.defaultKey : null;
     Object.assign(cat, { ...b, defaultKey, archived: b.archived ?? cat.archived });
     return v.categories(store).find((c) => c.id === cat.id)!;
@@ -117,7 +115,6 @@ export function budgetRoutes(r: Router<Store>): void {
     });
     return reply(204);
   });
-  // Its rows go back to uncategorised.
   r.route("DELETE /budget/categories/:id", ({ store, params }) => {
     store.categories = store.categories.filter((c) => c.id !== params.id);
     for (const x of store.txns) if (x.categoryId === params.id) Object.assign(x, { categoryId: null, categorySource: null, categoryConfidence: null });

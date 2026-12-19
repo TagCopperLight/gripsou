@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../../ui/Button";
 import { formatQuantity } from "../../../lib/money";
 
-/** Shown in both modes: the warning is about the holding, not the open tab. */
 export function IncompleteHistoryStrip({
   unexplainedQty,
   onOpen,
@@ -29,7 +28,6 @@ export function IncompleteHistoryStrip({
           )}
         </span>
       </div>
-      {/* Filled so the button lifts off the strip's amber background and reads as a control. */}
       <Button variant="amber" onClick={onOpen} className="shrink-0">
         {t("dashboard.holdings.gap.open")}
       </Button>

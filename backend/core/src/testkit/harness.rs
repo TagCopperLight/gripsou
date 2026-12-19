@@ -25,8 +25,6 @@ impl<T, E> Outcome for Result<T, E> {
     }
 }
 
-/// The database is dropped when the test passes and kept for a look when it fails, until the
-/// test runs again.
 #[doc(hidden)]
 pub fn run_db_test<R: Outcome>(
     path: &'static str,
@@ -48,8 +46,6 @@ pub fn run_db_test<R: Outcome>(
                 )))
                 .await
                 .expect("drop the test's earlier database");
-            // FILE_COPY copies template1's files instead of writing every page to the WAL: about
-            // twice as fast.
             admin
                 .execute(AssertSqlSafe(format!(
                     "create database {name} strategy file_copy"
@@ -60,7 +56,6 @@ pub fn run_db_test<R: Outcome>(
             let options = PgConnectOptions::from_str(&url)
                 .expect("parse DATABASE_URL")
                 .database(&name);
-            // A connection of its own, so the test starts with no session state from the migrations.
             let mut conn = PgConnection::connect_with(&options)
                 .await
                 .expect("connect to the test database");

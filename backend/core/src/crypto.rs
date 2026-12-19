@@ -15,7 +15,6 @@ pub enum CryptoError {
     InvalidBase64,
 }
 
-/// Parsed once at startup. Its `Debug` never shows the bytes.
 #[derive(Clone)]
 pub struct EncryptionKey([u8; 32]);
 
@@ -26,7 +25,6 @@ impl std::fmt::Debug for EncryptionKey {
 }
 
 impl EncryptionKey {
-    /// The error never repeats the value.
     pub fn parse(raw: Option<&str>) -> Result<EncryptionKey, String> {
         match raw {
             None | Some("") => Err(
@@ -43,7 +41,6 @@ impl EncryptionKey {
         Aes256Gcm::new(&self.0.into())
     }
 
-    /// Returns `base64(nonce || ciphertext)`.
     pub fn encrypt(&self, plaintext: &[u8]) -> Result<String, CryptoError> {
         let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
         let ciphertext = self
@@ -79,49 +76,4 @@ fn from_hex(key_hex: &str) -> Option<[u8; 32]> {
         bytes[i] = u8::from_str_radix(s, 16).ok()?;
     }
     Some(bytes)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const GOOD: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-
-    fn key(c: &str) -> EncryptionKey {
-        EncryptionKey::parse(Some(&c.repeat(64))).unwrap()
-    }
-
-    #[test]
-    fn roundtrip_recovers_plaintext() {
-        let ct = key("a").encrypt(b"gripsou credentials").unwrap();
-        assert_eq!(key("a").decrypt(&ct).unwrap(), b"gripsou credentials");
-    }
-
-    #[test]
-    fn two_encryptions_differ_nonce() {
-        let ct1 = key("a").encrypt(b"same").unwrap();
-        let ct2 = key("a").encrypt(b"same").unwrap();
-        assert_ne!(ct1, ct2);
-    }
-
-    #[test]
-    fn wrong_key_fails() {
-        let ct = key("a").encrypt(b"secret").unwrap();
-        assert!(key("b").decrypt(&ct).is_err());
-    }
-
-    #[test]
-    fn bad_base64_fails() {
-        assert!(key("a").decrypt("not!valid!base64!!!").is_err());
-    }
-
-    #[test]
-    fn a_malformed_key_is_refused_without_its_value() {
-        let zz = "zz".repeat(32);
-        for raw in ["short", "not-a-hex-key-value", &zz, &format!("{GOOD}00")] {
-            let err = EncryptionKey::parse(Some(raw)).err().unwrap();
-            assert!(err.contains("not a valid key"), "{err}");
-            assert!(!err.contains(raw));
-        }
-    }
 }

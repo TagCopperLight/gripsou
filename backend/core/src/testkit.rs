@@ -1,6 +1,3 @@
-//! Shared by the tests of every crate, behind the `test-util` feature. Seeding uses the runtime
-//! `query()` API (no offline cache needed).
-
 use chrono::{DateTime, NaiveDate, Utc};
 
 use rust_decimal::Decimal;
@@ -78,7 +75,6 @@ pub async fn seed_connection(pool: &PgPool) -> Uuid {
     conn_id
 }
 
-/// The user is in UTC, so a test's "today" does not depend on the hour it runs at.
 pub async fn seed_user_and_connection(pool: &PgPool) -> (Uuid, Uuid) {
     let user_id = seed_user(pool).await;
     sqlx::query("update users set time_zone = 'UTC' where id = $1")
@@ -245,7 +241,6 @@ pub async fn holding_ids(pool: &PgPool) -> Vec<Uuid> {
     .unwrap()
 }
 
-/// `account_id` is the account's own id, not its external id: upsert the account first.
 pub async fn seed_equity_holding(
     pool: &PgPool,
     account_id: Uuid,
@@ -334,8 +329,6 @@ pub async fn backfill(pool: &PgPool, connection_id: Uuid) -> Result<u64, CoreErr
     Ok(written)
 }
 
-/// Three USD-quoted shares (bought for 450, valued at 600 by the provider) in an EUR checking
-/// account.
 pub async fn seed_one_equity(pool: &PgPool) -> Uuid {
     let conn_id = seed_connection(pool).await;
     let sync = crate::dto::SyncResult {
@@ -374,7 +367,6 @@ pub async fn rate_on(pool: &PgPool, instrument_id: Uuid, d: NaiveDate, rate: Dec
     .unwrap();
 }
 
-/// Panics when the row or the category is not the user's.
 pub async fn set_category(pool: &PgPool, user_id: Uuid, txn_id: Uuid, category_id: Option<Uuid>) {
     patch(
         pool,
@@ -388,7 +380,6 @@ pub async fn set_category(pool: &PgPool, user_id: Uuid, txn_id: Uuid, category_i
     .await;
 }
 
-/// Panics when the row or a tag is not the user's.
 pub async fn set_tags(pool: &PgPool, user_id: Uuid, txn_id: Uuid, tag_ids: &[Uuid]) {
     patch(
         pool,
@@ -409,7 +400,6 @@ async fn patch(pool: &PgPool, user_id: Uuid, txn_id: Uuid, patch: &TransactionPa
     assert_eq!(outcome, WriteOutcome::Done(()));
 }
 
-/// Fails every request when `rate` is `None` (Yahoo down).
 pub struct FixedRateProvider {
     pub rate: Option<Decimal>,
 }

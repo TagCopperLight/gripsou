@@ -10,7 +10,6 @@ type LotFields = { type: LotSide; date: string; quantity: string; unitPrice: str
 export type LotRow = LotFields & {
   key: string;
   id?: string;
-  /** A provider's lot: shown and counted, never edited, deleted or sent. */
   locked?: boolean;
   pristine?: LotFields;
   fromSuggestion?: FoundLot;
@@ -28,7 +27,6 @@ export function rowFromSuggestion(f: FoundLot, key: string): LotRow {
 export const byDate = <T extends { date: string }>(rows: T[]): T[] =>
   [...rows].sort((a, b) => a.date.localeCompare(b.date));
 
-/** The server sends "16.030" while the user retypes "16.03": equal, or it would save as a no-op delete + re-add. Unreadable counts as changed (the row is invalid anyway). Empty is zero. */
 function sameAmount(a: string, b: string, language: string): boolean {
   const read = (s: string) => canonicalDecimal(normaliseDecimal(s.trim() === "" ? "0" : s, language));
   const x = read(a);
@@ -60,7 +58,6 @@ export function badFee(raw: string, language: string): boolean {
   return raw.trim() !== "" && validateLot("1", "1", normaliseDecimal(raw, language)) !== null;
 }
 
-/** Null while invalid, so a half-typed number never makes the bar jump. Empty fee is zero. */
 export function lotEntry(r: LotRow, language: string): LotEntry | null {
   if (r.date === "") return null;
   const quantity = canonicalDecimal(normaliseDecimal(r.quantity, language));
@@ -71,7 +68,6 @@ export function lotEntry(r: LotRow, language: string): LotEntry | null {
   return { type: r.type, date: r.date, quantity, unitPrice, ...(fee !== undefined ? { fee } : {}) };
 }
 
-/** A changed saved row is a delete + re-add in one atomic batch, but one entry in `pending`. */
 export function lotChanges(rows: LotRow[], queuedDeletes: string[], language: string) {
   const editable = rows.filter((r) => !r.locked);
   const newRows = editable.filter((r) => r.id === undefined);

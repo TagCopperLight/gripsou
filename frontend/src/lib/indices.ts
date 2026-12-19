@@ -1,6 +1,3 @@
-// ETF names almost always carry their index; the providers name it for few funds, in raw form ("MSCI DAILY NET TR W").
-
-// Matched against the upper-cased name, punctuation (but &) as spaces. More specific first: ACWI before World.
 const INDICES: [string, RegExp][] = [
   ["MSCI ACWI", /\bMSCI (ACWI|ALL COUNTRY WORLD)\b/],
   ["MSCI World", /\bMSCI WORLD\b/],
@@ -15,7 +12,6 @@ const INDICES: [string, RegExp][] = [
   ["CAC 40", /\bCAC ?40\b/],
 ];
 
-// A word after the index that makes it narrower (MSCI World Small Cap): not the broad index.
 const NARROWER =
   /^ (SMALL|MID|EX|MOMENTUM|QUALITY|VALUE|GROWTH|MIN|MINIMUM|EQUAL|SRI|ESG|CLIMATE|ISLAMIC|DIVIDEND|HIGH)\b/;
 

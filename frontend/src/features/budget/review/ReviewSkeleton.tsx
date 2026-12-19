@@ -6,12 +6,9 @@ import { Bone, Skeleton, TextBone } from "../../../ui/Skeleton";
 import { AMOUNT_COL, AVATAR_COL, CHIP_COL, GUESS_GROUP, CONFIDENCE_COL, REVIEW_ROW, TEXT_COL } from "./reviewColumns";
 import { boneWidths } from "../../../ui/boneWidths";
 
-/** `queued` is the server's queue size when known: an empty queue draws the empty state's card instead.
- *  Only its first-draw value counts: a later size would redraw the skeleton in another shape and read as a second load. */
 export function ReviewSkeleton({ queued: queuedNow }: { queued?: number }) {
   const { t } = useTranslation();
   const [queued] = useState(queuedNow);
-  // A `Button`'s height: a text-sm line in py-2.25.
   const button = "h-9.5 w-20 shrink-0 rounded-xl max-md:h-7 max-md:w-16 max-md:rounded-lg";
   if (queued === 0) {
     return (
@@ -22,7 +19,6 @@ export function ReviewSkeleton({ queued: queuedNow }: { queued?: number }) {
             <TextBone text="text-sm" className="w-24" />
             <TextBone text="text-xs" className="w-56" />
           </div>
-          {/* The outline button: a text-xs line in py-1.5, and its mt-1. */}
           <Bone className="mt-1 h-7 w-32 rounded-lg" />
         </Skeleton>
       </Surface>
@@ -52,7 +48,6 @@ export function ReviewSkeleton({ queued: queuedNow }: { queued?: number }) {
               </span>
               <span className={GUESS_GROUP}>
                 <span className={CHIP_COL}>
-                  {/* A category chip: a text-xs line in py-1. */}
                   <Bone className="h-6 w-28 rounded-xl max-md:h-4 max-md:w-20" />
                 </span>
                 <span className={`${CONFIDENCE_COL} flex justify-end`}>

@@ -6,7 +6,6 @@ import { usePasskeyRegisterOptions, useRegisterPasskey } from "../../../api/auth
 
 export type PasskeyOutcome =
   | { kind: "added"; name: string }
-  /** Password check used up, or the browser window stayed open past the challenge's 5 minutes. */
   | { kind: "expired" }
   | { kind: "alreadyAdded" }
   | { kind: "notAdded" }
@@ -35,7 +34,6 @@ export function usePasskeyCreation() {
     } catch (err) {
       if (cancelled.current) return { kind: "cancelled" };
       if (err instanceof ApiError && (err.status === 403 || err.status === 410)) return { kind: "expired" };
-      // The browser refuses a device that already holds one of the user's passkeys (InvalidStateError); the server answers 409 for the same.
       const already =
         (err instanceof Error && err.name === "InvalidStateError") ||
         (err instanceof ApiError && err.status === 409);

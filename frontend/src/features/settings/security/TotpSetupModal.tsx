@@ -63,7 +63,6 @@ export function TotpSetupModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
-      // One dialog per step, so focus lands on each step's first control.
       key={step}
       title={step === "codes" ? t("twoFactor.codesTitle") : t("twoFactor.setupTitle")}
       onClose={onClose}

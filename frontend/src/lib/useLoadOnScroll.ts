@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
-/** Nearest scrollable ancestor: the IntersectionObserver root `rootMargin` needs.
- *  Walked, not hard-coded to `<main>`. null means the viewport. */
 function scrollParent(node: Element): Element | null {
   for (let el = node.parentElement; el; el = el.parentElement) {
     const overflowY = getComputedStyle(el).overflowY;
@@ -10,9 +8,6 @@ function scrollParent(node: Element): Element | null {
   return null;
 }
 
-/** Ref for an empty element after the last row; the next page loads within two
- *  screens of it. One observer per sentinel, never per render: a fresh observer
- *  reports at once and would load pages on re-render. */
 export function useLoadOnScroll(hasNextPage: boolean, fetchingNextPage: boolean, onLoadMore: () => void) {
   const latest = useRef({ hasNextPage, fetchingNextPage, onLoadMore });
   useLayoutEffect(() => {
@@ -35,7 +30,6 @@ export function useLoadOnScroll(hasNextPage: boolean, fetchingNextPage: boolean,
       observed.current = null;
     };
   }, []);
-// An observer only reports changes: observing again forces a fresh reading after a page lands.
   useEffect(() => {
     const o = observed.current;
     if (!o || !hasNextPage || fetchingNextPage) return;

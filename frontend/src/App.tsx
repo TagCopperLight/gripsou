@@ -9,7 +9,6 @@ import { ShellSkeleton } from "./shell/RootLayout";
 function InnerApp() {
   const auth = useAuth();
 
-  // Route guards only re-run on render, so invalidate when auth flips to make the current match redirect.
   useEffect(() => {
     void router.invalidate();
   }, [auth.isBootstrapping, auth.isAuthenticated, auth.user?.welcomeDone]);
@@ -17,14 +16,12 @@ function InnerApp() {
   return <RouterProvider router={router} context={{ auth }} />;
 }
 
-/** The page at `pathname` needs nothing of the user, so it can draw and load while a saved session is checked. */
 function drawnBeforeSession(pathname: string): boolean {
   return router.matchRoutes(pathname).some((m) => m.staticData.beforeSession);
 }
 
 export function App() {
   const auth = useAuth();
-  // A stored token the server refuses is cleared by the bootstrap itself.
   useEffect(() => {
     if (auth.isBootstrapping) return;
     setUnauthorizedHandler(() => {

@@ -6,19 +6,13 @@ export type TransactionFilterQuery = {
   bucket?: TypeBucket;
   from?: string;
   to?: string;
-  /** Several ids: any of them. */
   categoryIds?: string[];
-  /** Several ids: all of them. */
   tagIds?: string[];
   uncategorized?: boolean;
   needsReview?: boolean;
-  /** Hidden unless set: the only filter whose absence means less than everything. */
   includeTransfers?: boolean;
 };
 
-/** Shared by the list, counts and bulk write so "select all shown" writes exactly the shown rows.
- *  Booleans stay real booleans (the JSON bulk body rejects "true"). Empty values are omitted so the
- *  request and its cache key don't split. */
 export function transactionFilterFields(q: TransactionFilterQuery): TransactionParams {
   const f: TransactionParams = {};
   if (q.search) f.search = q.search;

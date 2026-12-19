@@ -1,6 +1,5 @@
-//! One binary for all of core's integration tests. `logs_install` stays separate: it installs the process-wide subscriber.
-
 mod backfill;
+mod budget_ai_decide;
 mod budget_ai_run;
 mod budget_ai_usage;
 mod budget_overview;
@@ -11,6 +10,7 @@ mod budget_summary;
 mod budget_transactions;
 mod budget_transactions_filters;
 mod composition_sync;
+mod crypto;
 mod fx;
 mod golden;
 mod ingest;
@@ -31,12 +31,20 @@ mod repo_connection;
 mod repo_holding;
 mod repo_instrument;
 mod repo_instrument_resolution;
+mod repo_invite_token;
+mod repo_login_challenge;
 mod repo_lot;
+mod repo_mfa;
+mod repo_passkey;
+mod repo_prefs;
 mod repo_price;
+mod repo_series;
+mod repo_session;
 mod repo_snapshot;
 mod repo_transaction;
 mod repo_users;
 mod returns;
+mod returns_figures;
 mod timezone;
 mod valuation;
 mod value_sets;

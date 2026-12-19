@@ -1,17 +1,3 @@
-/** A CSS grid, not a table layout: callers define the column tracks once and the
- *  header and rows sit on them through `grid-cols-subgrid`, so filtering never
- *  reshuffles columns. Columns are spaced by cell padding, never `column-gap`:
- *  cells paint the hover fill, so a real gap would slice it into stripes. */
-
-/** Applied from the `<tr>`. The background lives on the cells because only a cell
- *  can round a corner. Cells stretch to the row height, so `flex items-center`
- *  centres the content.
- *
- *  Vertical: a 1px transparent top border, the rectangle, a 2px transparent
- *  bottom border. `bg-clip-padding` keeps the hover fill off the borders, and
- *  `::after` draws the separator in the resulting 3px band (1px gap, 1px rule,
- *  1px gap). Horizontally the rule is flush with the text: end cells pull it in
- *  by their edge padding while the hover rectangle stays full-bleed. */
 export const ROW_CELLS = [
   "col-span-full grid grid-cols-subgrid",
   "[&>td]:flex [&>td]:items-center [&>td]:min-w-0",
@@ -27,11 +13,8 @@ export const ROW_HOVER = "hover:[&>td]:bg-hover";
 
 type Size = { min: string; max?: string };
 
-/** At least `min`, growing to `max` (a length, `Nfr`, `max-content`, `auto`). `phone` sizes it
- *  below the `md` breakpoint instead; `null` drops it there, and its cells carry `PHONE_HIDDEN`. */
 export type Track = Size & { phone?: Size | null };
 
-/** Important: the row's `[&>td]:flex` is more specific than a cell's own class. */
 export const PHONE_HIDDEN = "max-md:hidden!";
 
 type Columns = { template: string; minWidth: string };

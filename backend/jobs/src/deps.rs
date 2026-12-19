@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-#[cfg(any(test, feature = "test-util"))]
+#[cfg(feature = "test-util")]
 use std::collections::HashMap;
 
 use gripsou_core::crypto::EncryptionKey;
@@ -10,7 +10,6 @@ use gripsou_core::provider::AccountProvider;
 use gripsou_core::provider_config::{ProviderConfig, Switches};
 use gripsou_providers::registry::{Context, Providers};
 
-/// A provider that never answers must not hold the connection's lock. Longer than the slowest observed sync.
 const SYNC_TIME_LIMIT: Duration = Duration::from_secs(30 * 60);
 
 pub struct Deps {
@@ -21,7 +20,6 @@ pub struct Deps {
 }
 
 impl Deps {
-    /// Fails when the settings can't be read: every figure depends on the pivot.
     pub async fn load(db: &Db, key: EncryptionKey, public_url: String) -> Result<Deps, String> {
         use gripsou_core::logs::error_chain;
         let pivot = gripsou_core::repo::settings::base_currency(db)
@@ -57,7 +55,6 @@ impl Deps {
         }
     }
 
-    /// A sync keeps the adapters it started with.
     pub fn providers(&self) -> Arc<Providers> {
         self.providers
             .read()
@@ -73,7 +70,6 @@ impl Deps {
         &self.context.pivot
     }
 
-    /// The one place saved provider settings take effect.
     pub fn apply(&self, config: ProviderConfig, switches: Switches) {
         let built = Arc::new(Providers::build(config, switches, &self.context));
         *self.providers.write().unwrap_or_else(|e| e.into_inner()) = built;
@@ -87,8 +83,7 @@ impl Deps {
         self.apply(self.providers().config().clone(), switches);
     }
 
-    /// Rebuilds from the saved settings, then lets a test swap in its own adapters.
-    #[cfg(any(test, feature = "test-util"))]
+    #[cfg(feature = "test-util")]
     pub fn set_test_providers(&self, f: impl FnOnce(Providers) -> Providers) {
         let mut slot = self.providers.write().unwrap_or_else(|e| e.into_inner());
         let current = Providers::build(
@@ -99,7 +94,7 @@ impl Deps {
         *slot = Arc::new(f(current));
     }
 
-    #[cfg(any(test, feature = "test-util"))]
+    #[cfg(feature = "test-util")]
     pub fn set_accounts(&self, accounts: HashMap<String, Arc<dyn AccountProvider>>) {
         self.set_test_providers(|p| p.with_accounts(accounts));
     }

@@ -25,17 +25,14 @@ export function BudgetOverview() {
   const { period: picked } = useBudget();
   const latest = useLatestDataMonth();
 
-  // Defaults to the latest month with transactions.
   const lastMonth: string | null = latest.isSuccess ? latest.data : currentMonth();
   const period: Period | undefined =
     picked ?? (latest.isPending ? undefined : { mode: "month", month: lastMonth ?? currentMonth() });
 
-  // One page through every step of the load: swapping pages would redraw the skeleton and flicker.
   const summary = useBudgetSummary(period);
   return <OverviewPage period={period} lastMonth={lastMonth} summary={summary} />;
 }
 
-/** Drawn before the period and summary are known: the frame renders, bones stand in. */
 function OverviewPage({ period, lastMonth, summary }: {
   period: Period | undefined;
   lastMonth: string | null;
@@ -60,9 +57,6 @@ function OverviewPage({ period, lastMonth, summary }: {
     [setPeriod],
   );
 
-  /** Deep links show exactly the rows behind the clicked figure, so this resets the slice, time, needs-review and
-   *  internal-transfer fields: `patchFilters` merges, so an earlier Uncategorised click and a category click would AND
-   *  into an empty list. Search, account and tag filters stay. */
   const openTransactions = (slice?: Slice) => {
     if (period === undefined) return;
     const { from, to } = periodBounds(period);
@@ -72,7 +66,6 @@ function OverviewPage({ period, lastMonth, summary }: {
       bucket: "all" as const,
       needsReview: false,
       transfers: false,
-      // `custom`: the select shows the real dates, not "All time".
       timeFrame: "custom" as const,
       from,
       to,
@@ -81,7 +74,6 @@ function OverviewPage({ period, lastMonth, summary }: {
     if (slice?.kind === "category") {
       patchFilters({ ...base, categoryIds: [slice.category.id] });
     } else if (slice?.kind === "uncategorised") {
-      // `bucket: "out"` is needed too: the flag alone would also match uncategorised income.
       patchFilters({ ...base, uncategorized: true, bucket: "out" });
     } else {
       patchFilters(base);
@@ -106,7 +98,6 @@ function OverviewPage({ period, lastMonth, summary }: {
         <CardError onRetry={() => void summary.refetch()} className="h-40" />
       ) : (
         <>
-          {/* Dimmed while stepping to another month; the trend dims on its own query. */}
           <div className="flex flex-col gap-5">
             <FiguresSurface summary={data} masked={privacy.masked} stale={stale} />
             {data === undefined ? (
@@ -144,7 +135,6 @@ function OverviewPage({ period, lastMonth, summary }: {
   );
 }
 
-/** Its own query so a failing trend degrades one surface, not the page. An empty period has no trend, so its request goes unused. */
 function TrendSection({
   anchor, onSelectMonth, masked,
 }: {

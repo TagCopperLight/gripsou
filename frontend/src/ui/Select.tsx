@@ -11,7 +11,6 @@ type SelectProps = {
   onChange: (value: string) => void;
   options: SelectOption[];
   className?: string;
-  /** For a Select on a lighter nested panel. A prop, not a caller class: equal-specificity `bg-*` utilities resolve by stylesheet order. */
   tone?: "default" | "sunken";
   id?: string;
   disabled?: boolean;

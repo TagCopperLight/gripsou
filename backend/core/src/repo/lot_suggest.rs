@@ -1,13 +1,3 @@
-//! Matches a snapshot quantity change to the one buy/sell transaction that explains it, offered
-//! as a pre-filled lot row. Nothing here writes.
-//!
-//! The match never reads the transaction's wording (broker-specific). Direction comes from the
-//! quantity change: Trade Republic mirrors each trade on its portfolio account with the opposite
-//! sign and type.
-//!
-//! The fee is not guessed: readers use `quantity × price ± fee`, so putting the whole amount in
-//! the price changes no figure.
-
 use std::collections::HashMap;
 
 use chrono::NaiveDate;
@@ -30,8 +20,6 @@ pub struct Jump {
     pub holding_id: Uuid,
     pub day: NaiveDate,
     pub dq: Decimal,
-    /// False when a lot or the holding's lots already explain it: no suggestion, but it still
-    /// claims its candidates.
     pub open: bool,
     pub candidates: Vec<Candidate>,
 }
@@ -46,8 +34,6 @@ pub struct Suggestion {
     pub fee: Decimal,
 }
 
-/// Closed jumps give no suggestion but still count as claimants, so their transaction is never
-/// handed to another holding.
 pub fn pick(jumps: &[Jump]) -> Vec<Suggestion> {
     let mut claims: HashMap<Uuid, usize> = HashMap::new();
     for j in jumps {
@@ -85,11 +71,6 @@ pub fn pick(jumps: &[Jump]) -> Vec<Suggestion> {
         .collect()
 }
 
-/// A jump is a snapshot whose quantity differs from the holding's previous one, or a first
-/// snapshot when the account had an earlier one (a rise from 0). Candidates are the account's
-/// buys and sells in [min(prev_day + 1, day − 3), day + 3] whose absolute amount is within 5 %
-/// of the shares' market value that day. A jump is closed (`open = false`) when a same-side lot
-/// lies in the window or the holding's lots explain its quantity.
 async fn account_jumps(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -195,8 +176,6 @@ async fn account_jumps(
     Ok(jumps)
 }
 
-/// Uniqueness is decided across the whole account (two holdings may compete for one
-/// transaction), then filtered to the holding asked for.
 pub async fn suggest_lots(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -208,124 +187,4 @@ pub async fn suggest_lots(
         .into_iter()
         .filter(|s| s.holding_id == holding_id)
         .collect())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn dec(s: &str) -> Decimal {
-        s.parse().unwrap()
-    }
-    fn day(d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 10, d).unwrap()
-    }
-    fn cand(id: u128, d: u32, amount: &str) -> Candidate {
-        Candidate {
-            txn_id: Uuid::from_u128(id),
-            day: day(d),
-            amount: dec(amount),
-        }
-    }
-    fn jump(holding: u128, dq: &str, candidates: Vec<Candidate>) -> Jump {
-        Jump {
-            holding_id: Uuid::from_u128(holding),
-            day: day(8),
-            dq: dec(dq),
-            open: true,
-            candidates,
-        }
-    }
-    fn closed(mut j: Jump) -> Jump {
-        j.open = false;
-        j
-    }
-
-    #[test]
-    fn one_jump_one_candidate_is_suggested() {
-        let got = pick(&[jump(1, "23", vec![cand(10, 8, "-146.17")])]);
-        assert_eq!(
-            got,
-            vec![Suggestion {
-                holding_id: Uuid::from_u128(1),
-                side: LotSide::Buy,
-                date: day(8),
-                quantity: dec("23"),
-                unit_price: dec("6.35521739"),
-                fee: Decimal::ZERO,
-            }]
-        );
-    }
-
-    #[test]
-    fn the_sign_of_the_amount_is_ignored() {
-        // A mirrored row: positive amount for a purchase.
-        let got = pick(&[jump(1, "2", vec![cand(10, 8, "100")])]);
-        assert_eq!(got[0].side, LotSide::Buy);
-        assert_eq!(got[0].unit_price, dec("50"));
-    }
-
-    #[test]
-    fn a_sale_has_a_positive_quantity_and_price() {
-        let got = pick(&[jump(1, "-10", vec![cand(10, 8, "63.60")])]);
-        assert_eq!(got[0].side, LotSide::Sell);
-        assert_eq!(got[0].quantity, dec("10"));
-        assert_eq!(got[0].unit_price, dec("6.36"));
-    }
-
-    #[test]
-    fn two_candidates_suggest_nothing() {
-        let got = pick(&[jump(
-            1,
-            "23",
-            vec![cand(10, 8, "-146.17"), cand(11, 9, "-146.00")],
-        )]);
-        assert!(got.is_empty());
-    }
-
-    #[test]
-    fn no_candidate_suggests_nothing() {
-        assert!(pick(&[jump(1, "23", vec![])]).is_empty());
-    }
-
-    #[test]
-    fn a_transaction_claimed_by_two_jumps_suggests_neither() {
-        let got = pick(&[
-            jump(1, "10", vec![cand(10, 8, "-100")]),
-            jump(2, "5", vec![cand(10, 8, "-100")]),
-        ]);
-        assert!(got.is_empty());
-    }
-
-    #[test]
-    fn two_jumps_with_their_own_transaction_are_both_suggested() {
-        let got = pick(&[
-            jump(1, "10", vec![cand(10, 8, "-100")]),
-            jump(2, "5", vec![cand(11, 8, "-50")]),
-        ]);
-        assert_eq!(got.len(), 2);
-    }
-
-    #[test]
-    fn a_closed_jump_still_claims_its_transaction() {
-        let got = pick(&[
-            closed(jump(1, "10", vec![cand(10, 8, "-100")])),
-            jump(2, "5", vec![cand(10, 8, "-100")]),
-        ]);
-        assert!(got.is_empty());
-    }
-
-    #[test]
-    fn a_closed_jump_alone_suggests_nothing() {
-        let got = pick(&[closed(jump(1, "10", vec![cand(10, 8, "-100")]))]);
-        assert!(got.is_empty());
-    }
-
-    #[test]
-    fn the_quantity_is_written_without_trailing_zeros() {
-        // Snapshots store quantities as numeric(…, 6): 23.000000.
-        let got = pick(&[jump(1, "23.000000", vec![cand(10, 8, "-146.1700000000")])]);
-        assert_eq!(got[0].quantity.to_string(), "23");
-        assert_eq!(got[0].unit_price.to_string(), "6.35521739");
-    }
 }

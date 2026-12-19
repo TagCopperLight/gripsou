@@ -1,8 +1,3 @@
-//! Boursorama embeds the composition breakdowns as JSON for its pie charts, e.g.
-//! `"brs":{...,"valueField":"value","id":"regional"}, ... "amChartData":[{"name":..,"value":..}]`
-//! where `value` is already a percentage and `id` is `"regional"` (country) or `"sector"`.
-//! Recheck those `id` anchors and the search redirect shape if Boursorama changes its pages.
-
 use gripsou_core::dto::Sector;
 use serde::Deserialize;
 
@@ -27,11 +22,7 @@ struct AmPoint {
     value: f64,
 }
 
-/// Labels with weights as ratios in 0..1. `Ok(empty)` when the page has no such chart (not a tracker, or no
-/// breakdown). `Err` when the anchor is there but its data can't be read: the layout changed, and
-/// that must not be mistaken for "no composition".
 pub(crate) fn parse_amchart_data(html: &str, id: &str) -> Result<Vec<(String, f64)>, String> {
-    // Anchor on the full `valueField`+`id` pair: a stray `"id":"sector"` elsewhere must not match.
     let anchor = format!("\"valueField\":\"value\",\"id\":\"{id}\"");
     let Some(start) = html.find(&anchor) else {
         return Ok(Vec::new());
@@ -69,7 +60,6 @@ pub(crate) fn parse_amchart_data(html: &str, id: &str) -> Result<Vec<(String, f6
         .collect())
 }
 
-/// Boursorama shows Morningstar's sectors, in French, under more than one spelling.
 pub(crate) const VOCABULARY: Vocabulary = Vocabulary {
     provider: "boursorama",
     country,
@@ -104,90 +94,4 @@ fn sector(label: &str) -> Option<Label<Sector>> {
         _ => return None,
     };
     Some(Label::Known(sector))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const SAMPLE: &str = r#"
-      {"amChartConfig":{"brs":{"categoryField":"name","valueField":"value","id":"regional"}},"amChartData":[{"name":"Etats-Unis","value":97.55},{"name":"Pays-Bas","value":0.84}]}
-      {"amChartConfig":{"brs":{"categoryField":"name","valueField":"value","id":"portfolio"}},"amChartData":[{"name":"Actions","value":100}]}
-      {"amChartConfig":{"brs":{"categoryField":"name","valueField":"value","id":"sector"}},"amChartData":[{"name":"Technologie","value":58.53},{"name":"Biens de consommation défensive","value":4.2}]}
-    "#;
-
-    #[test]
-    fn bare_ticker_strips_exchange_suffix() {
-        assert_eq!(bare_ticker("PUST.PA"), "PUST");
-        assert_eq!(bare_ticker("CW8"), "CW8");
-    }
-
-    #[test]
-    fn symbol_from_location_takes_last_segment() {
-        assert_eq!(
-            symbol_from_location("/cours/1rTPUST/").as_deref(),
-            Some("1rTPUST")
-        );
-        assert_eq!(
-            symbol_from_location("/bourse/trackers/cours/1rTCW8").as_deref(),
-            Some("1rTCW8")
-        );
-        assert_eq!(symbol_from_location("/"), None);
-        assert_eq!(symbol_from_location(""), None);
-    }
-
-    #[test]
-    fn parse_amchart_data_reads_regional_with_ratio_weights() {
-        let a = parse_amchart_data(SAMPLE, "regional").unwrap();
-        assert_eq!(a.len(), 2);
-        assert_eq!(a[0].0, "Etats-Unis");
-        assert!((a[0].1 - 0.9755).abs() < 1e-9);
-        assert!((a[1].1 - 0.0084).abs() < 1e-9);
-    }
-
-    #[test]
-    fn parse_amchart_data_reads_sector_and_decodes_unicode() {
-        let a = parse_amchart_data(SAMPLE, "sector").unwrap();
-        assert_eq!(a.len(), 2);
-        assert_eq!(a[0].0, "Technologie");
-        assert!((a[0].1 - 0.5853).abs() < 1e-9);
-        assert_eq!(a[1].0, "Biens de consommation défensive");
-    }
-
-    #[test]
-    fn a_sector_label_sent_twice_is_left_to_other_and_two_spellings_add_up() {
-        // PUST's chart, November 2026: its second "cycliques" line is consumer staples.
-        let html = r#""valueField":"value","id":"sector"},"amChartData":[{"name":"Technologie","value":54.15},{"name":"Biens de consommation cycliques","value":12.12},{"name":"Biens de consommation cycliques","value":7.4},{"name":"Industriels","value":3.0},{"name":"Produits industriels","value":5.56}]"#;
-        let c =
-            VOCABULARY.composition("X", Vec::new(), parse_amchart_data(html, "sector").unwrap());
-        let sectors: Vec<Sector> = c.sectors.iter().map(|s| s.sector).collect();
-        assert_eq!(
-            sectors,
-            [Sector::InformationTechnology, Sector::Industrials]
-        );
-        assert!((c.sectors[1].weight - 0.0856).abs() < 1e-9);
-    }
-
-    #[test]
-    fn both_spellings_of_taiwan_are_taiwan() {
-        for label in ["Taiwan", "Taïwan"] {
-            assert!(matches!(country(label), Some(Label::Known("TW"))));
-        }
-    }
-
-    #[test]
-    fn parse_amchart_data_empty_for_missing_id() {
-        assert!(parse_amchart_data(SAMPLE, "nope").unwrap().is_empty());
-        assert!(
-            parse_amchart_data("<html>no charts</html>", "regional")
-                .unwrap()
-                .is_empty()
-        );
-    }
-
-    #[test]
-    fn parse_amchart_data_errors_when_the_chart_is_present_but_unreadable() {
-        let html = r#""valueField":"value","id":"regional"},"amChartData":[{"name":"US""#;
-        assert!(parse_amchart_data(html, "regional").is_err());
-    }
 }

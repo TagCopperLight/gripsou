@@ -126,7 +126,6 @@ async fn a_tie_pairs_nothing(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Identical transfers tie, but either pairing gives the same result, so they pair one-to-one.
 #[gripsou_core::testkit::db_test]
 async fn identical_duplicates_pair_one_to_one(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, a, b) = two_accounts(&pool, "EUR").await?;
@@ -159,7 +158,6 @@ async fn identical_duplicates_pair_one_to_one(pool: PgPool) -> anyhow::Result<()
     Ok(())
 }
 
-/// A lone -10 transfer is not the counterpart of two identical +10 top-ups.
 #[gripsou_core::testkit::db_test]
 async fn a_single_row_does_not_claim_one_of_two_duplicates(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, a, b) = two_accounts(&pool, "EUR").await?;
@@ -212,7 +210,6 @@ async fn card_payments_and_deposits_never_pair(pool: PgPool) -> anyhow::Result<(
     Ok(())
 }
 
-/// All four rows share two accounts, so any pairing gives the same result.
 #[gripsou_core::testkit::db_test]
 async fn two_out_on_different_days_pair_with_two_identical_in(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, a, b) = two_accounts(&pool, "EUR").await?;
@@ -293,7 +290,6 @@ async fn a_counterpart_five_days_away_pairs(pool: PgPool) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Known limit: amounts are not comparable across currencies.
 #[gripsou_core::testkit::db_test]
 async fn cross_currency_never_pairs(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, a, b) = two_accounts(&pool, "USD").await?;
@@ -573,7 +569,6 @@ async fn an_orphaned_half_can_pair_again(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Round 1 pairs only W-Y (Y's nearest is W). With them gone, X and Z pair in round 2.
 #[gripsou_core::testkit::db_test]
 async fn a_pair_blocked_in_round_one_forms_in_round_two(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;
@@ -639,7 +634,6 @@ async fn a_pair_blocked_in_round_one_forms_in_round_two(pool: PgPool) -> anyhow:
     Ok(())
 }
 
-/// X's nearest is Y but Y's is W, so X-Y is not mutual. Fails if the mutual check in `pair_one_round` goes.
 #[gripsou_core::testkit::db_test]
 async fn nearest_must_be_mutual_or_neither_pairs(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, conn_id) = seed_user_and_connection(&pool).await;
@@ -729,8 +723,6 @@ async fn pairs_the_nearest_in_time_not_the_farthest(pool: PgPool) -> anyhow::Res
     Ok(())
 }
 
-/// Seeds a savings, deposit, current account chain of `amount` at `day`.
-/// Returns (livret out, depot in, depot out, courant in).
 async fn chain_at(
     pool: &PgPool,
     [livret, depot, courant]: [Uuid; 3],
@@ -765,7 +757,6 @@ async fn partner(pool: &PgPool, id: Uuid) -> anyhow::Result<Option<Uuid>> {
     )
 }
 
-/// All rows of a same-day chain tie, but the depot can't pay itself, so only one explanation fits.
 #[gripsou_core::testkit::db_test]
 async fn a_chain_through_a_middle_account_pairs(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, accts) = chain_accounts(&pool).await?;
@@ -785,7 +776,6 @@ async fn a_chain_through_a_middle_account_pairs(pool: PgPool) -> anyhow::Result<
     Ok(())
 }
 
-/// An extra same-amount inflow means some row is not an own-account move, and nothing says which.
 #[gripsou_core::testkit::db_test]
 async fn a_chain_with_a_stray_row_pairs_nothing(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, accts) = chain_accounts(&pool).await?;
@@ -815,7 +805,6 @@ async fn two_identical_chains_the_same_day_pair(pool: PgPool) -> anyhow::Result<
     Ok(())
 }
 
-/// Chains two days apart share one 3-day window, so each day is resolved on its own.
 #[gripsou_core::testkit::db_test]
 async fn chains_on_nearby_days_pair_within_their_own_day(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, accts) = chain_accounts(&pool).await?;
@@ -1005,7 +994,6 @@ async fn a_foreign_transaction_dissolves_nothing(pool: PgPool) -> anyhow::Result
     Ok(())
 }
 
-/// Both halves in one bulk write: neither may be left half-linked.
 #[gripsou_core::testkit::db_test]
 async fn a_bulk_write_covering_both_halves_unlinks_cleanly(pool: PgPool) -> anyhow::Result<()> {
     let (user_id, out, inn) = seeded_pair(&pool).await?;
@@ -1028,7 +1016,6 @@ async fn applying_to_a_description_unlinks_the_pairs_it_touches(
     let (user_id, out, inn) = seeded_pair(&pool).await?;
     let groceries = a_category(&pool, user_id).await?;
 
-    // Same description on both halves, so the sweep takes the counterpart too.
     let outcome = apply_to_description(
         &pool,
         user_id,

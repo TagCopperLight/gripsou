@@ -21,9 +21,7 @@ pub struct TransactionParams {
     pub bucket: Option<String>,
     pub from: Option<NaiveDate>,
     pub to: Option<NaiveDate>,
-    /// Comma-separated uuids; several categories mean either.
     pub category_ids: Option<String>,
-    /// Comma-separated uuids; several tags mean all.
     pub tag_ids: Option<String>,
     pub uncategorized: Option<bool>,
     pub needs_review: Option<bool>,
@@ -36,7 +34,6 @@ pub const LIMIT_DEFAULT: i64 = 200;
 pub const LIMIT_MAX: i64 = 500;
 
 impl TransactionParams {
-    /// A filter the server can't fully honour is a 400, never silently widened: an unparseable id or an unknown `bucket` is refused.
     pub async fn filters(
         self,
         pool: &PgPool,
@@ -53,7 +50,6 @@ impl TransactionParams {
             tag_ids: parse_ids(self.tag_ids.as_deref())?,
             uncategorized: self.uncategorized.unwrap_or(false),
             needs_review: self.needs_review.unwrap_or(false),
-            // Hidden unless asked for, unlike every other filter.
             include_transfers: self.include_transfers.unwrap_or(false),
             review_threshold,
             limit: self.limit.unwrap_or(LIMIT_DEFAULT).clamp(1, LIMIT_MAX),
@@ -65,7 +61,6 @@ impl TransactionParams {
 fn parse_ids(raw: Option<&str>) -> Result<Vec<Uuid>, ApiError> {
     match raw {
         None => Ok(vec![]),
-        // A blank filter is how a frontend clears one: it must not 400.
         Some(s) if s.trim().is_empty() => Ok(vec![]),
         Some(s) => s
             .split(',')
@@ -130,91 +125,4 @@ pub(crate) fn routes() -> Routes {
     Routes::default()
         .get("/transactions", transactions)
         .get("/transactions/counts", transaction_count_summary)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use axum::http::StatusCode;
-
-    #[test]
-    fn empty_ids_param_is_not_an_error() {
-        assert_eq!(parse_ids(Some("")).unwrap(), Vec::<Uuid>::new());
-        assert_eq!(parse_ids(Some("   ")).unwrap(), Vec::<Uuid>::new());
-        assert_eq!(parse_ids(None).unwrap(), Vec::<Uuid>::new());
-    }
-
-    #[test]
-    fn malformed_id_is_still_a_400() {
-        let err = parse_ids(Some("not-a-uuid")).unwrap_err();
-        assert_eq!(err.status(), StatusCode::BAD_REQUEST);
-
-        let valid = Uuid::new_v4();
-        let err = parse_ids(Some(&format!("{valid},also-not-a-uuid"))).unwrap_err();
-        assert_eq!(err.status(), StatusCode::BAD_REQUEST);
-    }
-
-    #[test]
-    fn a_real_id_list_still_parses() {
-        let a = Uuid::new_v4();
-        let b = Uuid::new_v4();
-        assert_eq!(parse_ids(Some(&format!("{a},{b}"))).unwrap(), vec![a, b]);
-    }
-
-    #[test]
-    fn empty_bucket_param_is_not_an_error() {
-        assert_eq!(parse_bucket(Some("")).unwrap(), TypeBucket::default());
-        assert_eq!(parse_bucket(None).unwrap(), TypeBucket::default());
-    }
-
-    #[test]
-    fn unrecognised_bucket_is_still_a_400() {
-        let err = parse_bucket(Some("bogus")).unwrap_err();
-        assert_eq!(err.status(), StatusCode::BAD_REQUEST);
-    }
-
-    use crate::testkit::*;
-    use sqlx::PgPool;
-
-    fn no_txn_filters() -> TransactionParams {
-        serde_json::from_value(serde_json::json!({})).unwrap()
-    }
-
-    #[gripsou_core::testkit::db_test]
-    async fn transactions_lists_only_own(pool: PgPool) {
-        let alice = seed_owned(&pool, "alice@t.local", "alice-txn").await;
-        seed_owned(&pool, "bob@t.local", "bob-txn").await;
-
-        let list = transactions(
-            State(pool.clone()),
-            State(deps()),
-            auth(alice.user),
-            Query(no_txn_filters()),
-        )
-        .await
-        .expect("list ok")
-        .0;
-        let descriptions: Vec<Option<String>> = list.into_iter().map(|t| t.description).collect();
-        assert_eq!(descriptions, vec![Some("alice-txn".to_string())]);
-    }
-
-    #[gripsou_core::testkit::db_test]
-    async fn transactions_account_filter_cannot_reach_another_user(pool: PgPool) {
-        let alice = seed_owned(&pool, "alice@t.local", "alice-txn").await;
-        let bob = seed_owned(&pool, "bob@t.local", "bob-txn").await;
-
-        let list = transactions(
-            State(pool.clone()),
-            State(deps()),
-            auth(bob.user),
-            Query(TransactionParams {
-                account_id: Some(alice.account),
-                ..no_txn_filters()
-            }),
-        )
-        .await
-        .expect("list ok")
-        .0;
-        assert!(list.is_empty());
-    }
 }

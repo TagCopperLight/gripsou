@@ -7,7 +7,6 @@ import {
 
 const OTHER_COLOR = FALLBACK_COLOR;
 
-/** Singletons key by kind, a category by id so a rename or recolour keeps its animation. */
 export function sliceKey(s: Slice): string {
   if (s.kind === "category") return `cat:${s.category.id}`;
   return s.kind;
@@ -23,8 +22,6 @@ export function sliceLabel(t: TFunction, s: Slice): string {
   return s.kind === "uncategorised" ? t("budget.uncategorized") : t("budget.overview.other");
 }
 
-/** `uncategorised` maps to `null`, the chip's no-category state. `other` has no
- *  category, so a minimal neutral one is made for display only. */
 export function sliceChip(t: TFunction, s: Slice): CategoryLike | null {
   if (s.kind === "category") return s.category;
   if (s.kind === "uncategorised") return null;
@@ -43,7 +40,6 @@ export function toggleBreakdownSort(prev: BreakdownSort, key: BreakdownSortKey):
   return prev.key === key ? { key, asc: !prev.asc } : { key, asc: key === "category" };
 }
 
-/** `other` is a rollup and stays last whatever the order. */
 export function sortBreakdown(t: TFunction, rows: BreakdownRow[], sort: BreakdownSort): BreakdownRow[] {
   const dir = sort.asc ? 1 : -1;
   const real = rows.filter((r) => r.slice.kind !== "other");

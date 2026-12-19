@@ -5,7 +5,6 @@ use tracing_subscriber::EnvFilter;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
-    // The terminal follows RUST_LOG (default info); the saved log takes gripsou's info+ lines whatever RUST_LOG says.
     let log_writer = gripsou_core::logs::install(
         EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
     );
@@ -52,7 +51,6 @@ async fn main() -> anyhow::Result<()> {
         passkeys,
         setup,
     );
-    // Hash the dummy password now so the first login isn't slower.
     std::sync::LazyLock::force(&gripsou_api::auth::password::DUMMY_HASH);
 
     let addr = env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
@@ -74,7 +72,6 @@ enum Command {
     ResetTwoFactor(Option<String>),
 }
 
-/// The key is never printed.
 fn serve_config() -> anyhow::Result<(EncryptionKey, gripsou_api::Passkeys)> {
     let key = EncryptionKey::parse(gripsou_api::config::secret("ENCRYPTION_KEY")?.as_deref())
         .map_err(anyhow::Error::msg)?;

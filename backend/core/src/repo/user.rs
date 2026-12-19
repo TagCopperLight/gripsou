@@ -41,7 +41,6 @@ pub async fn password_hash(
     Ok(row)
 }
 
-/// First-run setup stays open until anyone has an account.
 pub async fn any_exists(pool: &sqlx::PgPool) -> Result<bool, CoreError> {
     let exists = sqlx::query_scalar!(r#"select exists (select 1 from users) as "exists!""#)
         .fetch_one(pool)
@@ -49,7 +48,6 @@ pub async fn any_exists(pool: &sqlx::PgPool) -> Result<bool, CoreError> {
     Ok(exists)
 }
 
-/// `None` when any user exists already, one made by hand in SQL included.
 pub async fn create_first_admin(
     pool: &sqlx::PgPool,
     email: &str,
@@ -133,7 +131,6 @@ pub struct UserRow {
     pub avatar: Option<String>,
 }
 
-/// Oldest first (the seeded admin sorts first).
 pub async fn list(pool: &sqlx::PgPool) -> Result<Vec<UserRow>, CoreError> {
     let rows = sqlx::query_as!(
         UserRow,
@@ -148,7 +145,6 @@ pub async fn list(pool: &sqlx::PgPool) -> Result<Vec<UserRow>, CoreError> {
     Ok(rows)
 }
 
-/// Both refuse to leave the server without an admin.
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdminGuarded {
     Done,
@@ -156,8 +152,6 @@ pub enum AdminGuarded {
     LastAdmin,
 }
 
-/// Locks every admin row until the transaction ends, so two admins removed at once wait for
-/// each other and the second sees the first gone.
 async fn lock_admins(conn: &mut sqlx::PgConnection) -> Result<Vec<Uuid>, CoreError> {
     Ok(sqlx::query_scalar!(
         "select id from users where role = $1 order by id for update",
@@ -205,8 +199,6 @@ pub async fn delete_user(pool: &sqlx::PgPool, user_id: Uuid) -> Result<AdminGuar
     Ok(AdminGuarded::Done)
 }
 
-/// A duplicate email surfaces as the unique-violation `sqlx::Error`, which the handler maps to
-/// 409.
 pub async fn update_profile(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -224,7 +216,6 @@ pub async fn update_profile(
     profile_by_id(pool, user_id).await
 }
 
-/// Keeps the first date when called again.
 pub async fn finish_welcome(pool: &sqlx::PgPool, user_id: Uuid) -> Result<bool, CoreError> {
     let res = sqlx::query!(
         r#"update users set welcomed_at = coalesce(welcomed_at, now()) where id = $1"#,
@@ -248,75 +239,4 @@ pub async fn update_password(
     .execute(pool)
     .await?;
     Ok(res.rows_affected() == 1)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sqlx::PgPool;
-
-    #[crate::testkit::db_test]
-    async fn lookup_update_roundtrip(pool: PgPool) -> anyhow::Result<()> {
-        let id = crate::testkit::seed_user_as(&pool, "a@t.local", Role::Admin, "hash-1").await;
-
-        let creds = credentials_by_email(&pool, "a@t.local").await?.unwrap();
-        assert_eq!(creds.id, id);
-        assert_eq!(creds.password_hash, "hash-1");
-
-        assert!(
-            credentials_by_email(&pool, "missing@t.local")
-                .await?
-                .is_none()
-        );
-
-        assert!(update_password(&pool, id, "hash-2").await?);
-        assert_eq!(password_hash(&pool, id).await?.unwrap(), "hash-2");
-        assert!(!update_password(&pool, Uuid::new_v4(), "x").await?);
-        Ok(())
-    }
-
-    #[crate::testkit::db_test]
-    async fn profile_returns_default_prefs_for_empty_jsonb(pool: PgPool) -> anyhow::Result<()> {
-        let id = crate::testkit::seed_user_as(&pool, "p@t.local", Role::User, "hash").await;
-
-        let profile = profile_by_id(&pool, id).await?.unwrap();
-        assert_eq!(profile.prefs.display.ui_language, "en");
-        assert_eq!(profile.prefs.currency, "EUR");
-        assert_eq!(profile.prefs.time_zone, "Europe/Paris");
-        assert_eq!(
-            profile.prefs.budget_ai_threshold,
-            prefs::DEFAULT_BUDGET_AI_THRESHOLD
-        );
-        assert_eq!(profile.prefs.display.number_decimal_sep, ",");
-        Ok(())
-    }
-
-    #[crate::testkit::db_test]
-    async fn update_profile_roundtrip_and_conflict(pool: PgPool) -> anyhow::Result<()> {
-        let id = crate::testkit::seed_user_as(&pool, "a@t.local", Role::Admin, "hash").await;
-        crate::testkit::seed_user_email(&pool, "taken@t.local").await;
-
-        let updated = update_profile(&pool, id, "Annie", "annie@t.local")
-            .await?
-            .unwrap();
-        assert_eq!(updated.name, "Annie");
-        assert_eq!(updated.email, "annie@t.local");
-        let reread = profile_by_id(&pool, id).await?.unwrap();
-        assert_eq!(reread.email, "annie@t.local");
-
-        assert!(
-            update_profile(&pool, Uuid::new_v4(), "X", "x@t.local")
-                .await?
-                .is_none()
-        );
-
-        let err = update_profile(&pool, id, "Annie", "taken@t.local")
-            .await
-            .unwrap_err();
-        let CoreError::Db(sqlx::Error::Database(db)) = err else {
-            panic!("expected a database error, got {err:?}");
-        };
-        assert!(db.is_unique_violation());
-        Ok(())
-    }
 }

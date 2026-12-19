@@ -43,8 +43,6 @@ export function SankeySurface({ sankey, onSeeTransactions, masked = false, stale
             <ChevronRight className="size-4" />
           </button>
         </div>
-        {/* Below 560px the chart scrolls sideways, except on a phone: there sources and destinations both label
-            inwards, so the diagram fits the screen and is read at once rather than half hidden. */}
         <div className={`mt-2 overflow-x-auto ${staleClass(stale)}`}>
           <div className="md:min-w-[560px]">
             {sankey === undefined ? <ChartBone style={{ height: HEIGHT }} /> : <SankeyChart sankey={sankey} masked={masked} />}
@@ -58,7 +56,6 @@ export function SankeySurface({ sankey, onSeeTransactions, masked = false, stale
 function SankeyChart({ sankey, masked }: { sankey: Sankey; masked: boolean }) {
   const { t } = useTranslation();
 
-  // Memoised: the option holds closures, so a fresh object each render would reset the chart.
   const option = useMemo<EChartsOption>(() => {
     const graph = sankeyGraph(sankey, {
       slice: (s) => sliceLabel(t, s),
@@ -75,7 +72,6 @@ function SankeyChart({ sankey, masked }: { sankey: Sankey; masked: boolean }) {
           name: string;
           data: { source?: string; target?: string };
         };
-        // A link is described by its non-hub end, which it carries whole.
         const name =
           params.dataType === "edge"
             ? params.data.target === HUB
@@ -84,7 +80,6 @@ function SankeyChart({ sankey, masked }: { sankey: Sankey; masked: boolean }) {
             : params.name;
         const node = byName.get(name);
         if (!node) return "";
-        // The node's own decimal string, never the float ECharts summed.
         return tooltipRow(
           node.name === HUB ? "transparent" : node.color,
           node.name === HUB ? t("common.total") : node.label,
@@ -103,15 +98,12 @@ function SankeyChart({ sankey, masked }: { sankey: Sankey; masked: boolean }) {
           nodeGap: 10,
           nodeWidth: 12,
           emphasis: { focus: "adjacency" },
-          // Payload order is magnitude order, `other` last on its side: the diagram reads top-down by size.
           layoutIterations: 0,
           data: graph.nodes.map((n) => ({
             name: n.name,
             itemStyle: { color: n.color, borderWidth: 0 },
             label: {
-              // Destination labels go on the inner side: on the outer side the chart's edge would clip them.
               position: n.name.startsWith("out:") ? "left" : "right",
-              // The hub has no label: its total is in its tooltip.
               show: n.name !== HUB,
               color: n.color,
               fontFamily: FONT_MONO,
@@ -123,7 +115,6 @@ function SankeyChart({ sankey, masked }: { sankey: Sankey; masked: boolean }) {
             source: l.source,
             target: l.target,
             value: l.value,
-            // Solid category colour: a gradient would fade into the hub's grey.
             lineStyle: {
               color: byName.get(l.target === HUB ? l.source : l.target)?.color,
               opacity: 0.25,

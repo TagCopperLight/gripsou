@@ -1,4 +1,3 @@
-// Shared with the backend, which gives an imported account a random colour from it.
 import ACCOUNT_PALETTE from "../../../shared/account-palette.json";
 
 export { ACCOUNT_PALETTE };
@@ -7,7 +6,6 @@ const [blue, teal, purple, gold, pink, olive, orange, steel, lavender, mint] = A
 
 export { mint as MINT, orange as ORANGE };
 
-/** The account palette's hues plus others to fill one row, in colour-wheel order. */
 export const BUDGET_PALETTE: readonly string[] = [
   "#e0605f",
   orange,

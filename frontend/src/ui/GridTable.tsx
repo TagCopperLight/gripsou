@@ -5,16 +5,13 @@ import { HEAD_ROW, gridColumns, type Track } from "./gridTable";
 import { staleRowsClass } from "./stale";
 
 type GridTableProps = {
-  /** Below the sum of their minimums the table scrolls sideways. On a phone, each track's `phone` size applies. */
   tracks: Track[];
   head: ReactNode;
   children: ReactNode;
   busy?: boolean;
-  /** Rows are out of date while their replacement loads (`staleClass`): they dim, the header doesn't. */
   stale?: boolean;
 };
 
-/** `display: contents` drops the groups' implicit ARIA roles, so every element here names its own. */
 export function GridTable({ tracks, head, children, busy = false, stale = false }: GridTableProps) {
   const { desktop, phone } = gridColumns(tracks);
   const style = {
@@ -57,7 +54,6 @@ export function SortHeader({ label, active, asc, right = false, onClick, testId 
       type="button"
       data-testid={testId}
       onClick={onClick}
-      // The browser's button style resets `text-transform`, so it is not inherited from the row.
       className={`inline-flex h-4 cursor-pointer items-center gap-1 align-middle uppercase transition-colors duration-140 ${
         right ? "flex-row-reverse" : ""
       } ${active ? "text-fg" : "text-fg-dim enabled:hover:text-fg"}`}

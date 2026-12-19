@@ -1,46 +1,31 @@
-// Intl.NumberFormat (en-US) gives digit grouping and rounding structure, then the
-// user's separators and symbol from prefs are swapped in: free-form combinations
-// a single locale can't express.
-
 import type { UserPrefs } from "../api/wire";
 import { getPrefs } from "./prefs";
 import { currencySymbol } from "./currency";
 
 type SignOption = {
-  /** Prefix with + (positive) / - (negative). Zero stays unsigned. */
   signed?: boolean;
 };
 
 type PrefsOption = {
-  /** The prefs to format with. Defaults to the signed-in user's. */
   prefs?: UserPrefs;
 };
 
 type SepOptions = PrefsOption & {
-  /** Thousands group separator. Defaults to prefs. */
   groupSep?: string;
-  /** Decimal separator. Defaults to prefs. */
   decimalSep?: string;
 };
 
 export type MoneyFormatOptions = SignOption &
   SepOptions & {
-    /** ISO code to format in, when it isn't the user's reporting currency
-     * (e.g. a native unit price). Defaults to prefs.currency. */
     currency?: string;
-    /** Raw symbol override, bypassing the code→symbol map. */
     currencySymbol?: string;
-    /** Defaults to prefs.currencyPosition. */
     currencyPosition?: "before" | "after";
-    /** Fixed fraction digits. Defaults to prefs.numberDecimals. */
     fractionDigits?: number;
-    /** Shortened (`24K`, `1.2M`), with at most one fraction digit: for axis labels on a narrow screen. */
     compact?: boolean;
   };
 
 export type PercentFormatOptions = SignOption &
   SepOptions & {
-    /** Max fraction digits. Defaults to prefs.percentDecimals. */
     fractionDigits?: number;
   };
 
@@ -54,7 +39,6 @@ type RenderOptions = {
   compact?: boolean;
 };
 
-// Intl formatters are expensive across a ledger. Only number structure is in the key: separators and currency come from prefs on every call.
 const numberFormats = new Map<string, Intl.NumberFormat>();
 
 function numberFormat(o: RenderOptions): Intl.NumberFormat {
@@ -77,7 +61,6 @@ function numberFormat(o: RenderOptions): Intl.NumberFormat {
   return formatter;
 }
 
-// The sign is returned apart so callers can place a currency symbol between sign and body.
 function renderParts(
   value: string | number,
   o: RenderOptions,
@@ -138,7 +121,6 @@ export function formatQuantity(
     groupSep: options.groupSep ?? p.numberGroupSep,
     decimalSep: options.decimalSep ?? p.numberDecimalSep,
     minFrac: 0,
-    // 8 covers fractional shares and satoshis, and hides float noise of a locally summed quantity.
     maxFrac: options.fractionDigits ?? 8,
     signed: false,
   });
@@ -150,7 +132,6 @@ export function formatPercent(
   options: PercentFormatOptions = {},
 ): string {
   const p = options.prefs ?? getPrefs();
-  // Intl percent multiplies by 100 and appends the sign.
   const { sign, body } = renderParts(value, {
     style: "percent",
     groupSep: options.groupSep ?? p.numberGroupSep,

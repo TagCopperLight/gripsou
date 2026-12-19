@@ -87,7 +87,6 @@ fn tokens(v: &Value) -> Option<i64> {
     v.as_u64().and_then(|n| i64::try_from(n).ok())
 }
 
-/// Read from the number's own text, never through a float.
 fn decimal_of(v: &Value) -> Option<Decimal> {
     match v {
         Value::Number(n) => {
@@ -100,9 +99,6 @@ fn decimal_of(v: &Value) -> Option<Decimal> {
     }
 }
 
-/// `none` or an option that is not a category id is an abstention; a body with no choice at all is
-/// no answer (`None`), so the item is sent again later. Usage is unknown unless both counts are
-/// reported.
 pub fn parse_answer(item: &CategorizeItem, body: &Value) -> (Option<Guess>, Usage) {
     let a = &body["answers"][QUESTION];
     let guess = a["choice"].as_str().map(|choice| Guess {

@@ -97,7 +97,6 @@ async fn unit_value_asof_of_cash_is_the_fx_rate(pool: PgPool) -> anyhow::Result<
 async fn unit_value_asof_converts_using_the_price_rows_own_currency(
     pool: PgPool,
 ) -> anyhow::Result<()> {
-    // Instrument says EUR but Yahoo quotes USD: the price row's currency wins.
     let usd = testkit::seed_cash_instrument(&pool, "USD").await;
     let equity: Uuid = sqlx::query_scalar(
         "insert into instrument (kind, symbol, name, currency) \
@@ -195,7 +194,6 @@ async fn reporting_fx_asof_reads_the_users_currency_and_is_null_without_a_rate(
         .await?;
     assert_eq!(d, Some("0.90".parse()?));
 
-    // No rate: no divisor, never the pivot's 1.
     sqlx::query("update users set currency = 'CNY' where id = $1")
         .bind(user_id)
         .execute(&pool)

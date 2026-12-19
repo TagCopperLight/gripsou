@@ -1,5 +1,3 @@
-//! Persistence for the AI run: the work set, the evidence, the guarded writes and the run log.
-
 use std::collections::HashMap;
 
 use chrono::{DateTime, NaiveDate, Utc};
@@ -13,9 +11,6 @@ use crate::error::CoreError;
 const SAME_DESCRIPTION: i64 = 20;
 const NEIGHBOURS: i64 = 5;
 
-/// Closes runs still marked `running` as `error`: for one user once their
-/// run's task has ended, or for everyone at boot. Either way no live task
-/// owns them.
 pub async fn close_abandoned_runs(
     pool: &sqlx::PgPool,
     user_id: Option<Uuid>,
@@ -55,7 +50,6 @@ pub async fn active_categories(
     .await?)
 }
 
-/// `category_id: None` is an abstention: it lands in review as "no guess" and is never sent again.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Decision {
     pub txn_id: Uuid,
@@ -72,7 +66,6 @@ pub struct WorkRow {
     pub day: NaiveDate,
 }
 
-/// Minus the ones this run already sent (`skip`).
 pub async fn work_chunk(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -112,9 +105,6 @@ pub async fn remaining(pool: &sqlx::PgPool, user_id: Uuid) -> Result<i64, CoreEr
     .await?)
 }
 
-/// Up to 20 confirmed rows with the same normalised description (newest first), then up to 5 with the most
-/// similar descriptions. Confirmed means the user chose it (`budget_user_chose`). Items not owned by
-/// `user_id` get no evidence.
 pub async fn examples_for(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -213,10 +203,6 @@ pub async fn recent_corrections(
         .collect())
 }
 
-/// Guarded: never overwrites a row someone categorised meanwhile or touches another user's rows; a category
-/// deleted meanwhile becomes an abstention instead of failing the chunk on the foreign key. Returns rows
-/// written. Pairing runs again in the same transaction, since a row the AI filed as neutral becomes a
-/// pairing candidate and would otherwise wait for the next sync.
 pub async fn write_decisions(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -225,8 +211,6 @@ pub async fn write_decisions(
     let txn_ids: Vec<Uuid> = decisions.iter().map(|d| d.txn_id).collect();
     let categories: Vec<Option<Uuid>> = decisions.iter().map(|d| d.category_id).collect();
     let confidences: Vec<Option<Decimal>> = decisions.iter().map(|d| d.confidence).collect();
-    // Many rows in one unordered update: queue behind a sync of another of the
-    // user's connections rather than deadlock with its pairing pass.
     let mut tx = crate::db::begin_user_writes(pool, user_id).await?;
     let written = sqlx::query!(
         r#"
@@ -334,13 +318,11 @@ pub async fn last_run(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Option<LastR
 pub struct ModelUsage {
     pub model: String,
     pub runs: i64,
-    /// Runs with a call whose provider reported no token counts: included but under-counted.
     pub runs_without_usage: i64,
     pub tokens_in: i64,
     pub tokens_out: i64,
 }
 
-/// A run still going counts with the tokens spent so far.
 pub async fn usage_by_model(pool: &sqlx::PgPool) -> Result<Vec<ModelUsage>, CoreError> {
     Ok(sqlx::query_as!(
         ModelUsage,

@@ -18,14 +18,12 @@ const current = (m: BudgetAiModelUsage, side: Side) => (side === "in" ? m.priceI
 
 const TOTAL = "mt-4 flex items-baseline justify-between border-t border-surface-2 pt-4";
 
-/** The admin types each model's price per million tokens; the server multiplies it through the recorded token counts. */
 export function AiCostSurface() {
   const { t, i18n } = useTranslation();
   const query = useBudgetAiUsage();
   const usage = query.data;
   const phone = usePhone();
   const save = useSetBudgetAiPrices();
-  // Uncommitted edits, keyed "<model>\u0000<side>"; absent = show the server value.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   useErrorToast(save.isError && t("settings.server.budgetAiPriceSaveError"));
   const th = "pb-2 font-medium text-fg-faint";
@@ -89,7 +87,6 @@ export function AiCostSurface() {
   }
 
   const tokens = new Intl.NumberFormat(i18n.language, { notation: "compact", maximumFractionDigits: 1 });
-  // Under one cent shows 4 decimals, so a nonzero cost never reads $0.00.
   const money = (v: string) => {
     const n = Math.abs(Number(v));
     return formatMoney(v, { currency: usage.currency, fractionDigits: n > 0 && n < 0.01 ? 4 : 2 });
@@ -112,7 +109,6 @@ export function AiCostSurface() {
       dropDraft(key);
       return;
     }
-    // The endpoint replaces the whole map: resend every model's prices with this side changed. A model with neither price is left out; with one side set, the other sends "0".
     const prices: BudgetAiPrices = {};
     for (const row of usage.models) {
       const pin = row.model === m.model && side === "in" ? value : row.priceIn;
@@ -171,7 +167,6 @@ export function AiCostSurface() {
       ) : (
         <>
           {phone ? (
-            // Seven columns don't fit a phone: each model is a block, its prices as labelled full-width fields.
             <div className="flex flex-col divide-y divide-surface-2 text-sm text-fg">
               {usage.models.map((m) => (
                 <div key={m.model} className="flex flex-col gap-3 py-3 first:pt-0">

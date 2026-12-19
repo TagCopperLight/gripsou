@@ -42,7 +42,6 @@ pub struct SyncAccount {
 #[serde(rename_all = "camelCase")]
 pub struct SyncConnection {
     pub can_manage: bool,
-    /// False when the admin turned its provider off: it keeps its data but doesn't sync.
     pub provider_on: bool,
     pub health: Option<SyncHealthDto>,
     pub id: String,
@@ -94,7 +93,6 @@ impl ProviderGroup {
                 logo: providers
                     .logos()
                     .institution(&c.provider_key, c.institution_key.as_deref()),
-                // The provider label is a fallback until the first sync fills in the bank's name.
                 display_name: c.institution_name.unwrap_or(c.display_name),
                 status: c.status,
                 last_sync_at: c.last_sync_at.map(|d| d.timestamp_millis()),

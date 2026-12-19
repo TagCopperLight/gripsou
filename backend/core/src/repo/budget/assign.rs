@@ -1,13 +1,3 @@
-//! What a user does to one transaction, or to many at once.
-//!
-//! Every write here is `category_source = 'user'`: it outranks every pipeline stage and joins the AI's example
-//! pool. Clearing a category nulls the source too. A category write that makes a row count unlinks both
-//! halves of every pair it touches, unless the new category is neutral (CLAUDE.md, Budget).
-//!
-//! [`patch_transaction`], [`bulk_apply`] and [`apply_to_description`] each run as one database transaction
-//! under the user's write lock: lock the target rows ([`lock_owned`]), check the category and tags ([`gate`]),
-//! ask for confirmation before dissolving a pair, then write. A refused request writes nothing.
-
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -18,8 +8,6 @@ use crate::error::CoreError;
 #[derive(Debug, PartialEq, Eq)]
 pub enum WriteOutcome<T> {
     Done(T),
-    /// Nothing was written: this many target rows are half of a pair the write would unlink, and the caller
-    /// has not confirmed.
     PendingPairBreaks(i64),
     Refused(Refusal),
 }
@@ -31,7 +19,6 @@ pub enum Refusal {
     UnknownTag,
 }
 
-/// Only [`lock_owned`] makes one, so every writer writes rows whose ownership was checked once.
 struct Locked {
     rows: Vec<(Uuid, bool)>,
 }
@@ -46,7 +33,6 @@ impl Locked {
     }
 }
 
-/// A sync that pairs one of them waits until the write commits, so the pair check still holds.
 async fn lock_owned(tx: &mut UserWriteTx<'_>, ids: &[Uuid]) -> Result<Locked, CoreError> {
     let rows = sqlx::query!(
         r#"
@@ -69,8 +55,6 @@ async fn lock_owned(tx: &mut UserWriteTx<'_>, ids: &[Uuid]) -> Result<Locked, Co
 
 struct CategoryWrite {
     category_id: Option<Uuid>,
-    /// A neutral category counts toward nothing, as a pair does, so filing one half under it changes no total and
-    /// the pair stands. Clearing does not keep pairs.
     keeps_pairs: bool,
 }
 
@@ -82,7 +66,6 @@ impl CategoryWrite {
         }
     }
 
-    /// Locks the category row so a concurrent delete cannot slip in before the write.
     async fn check(
         tx: &mut UserWriteTx<'_>,
         category_id: Option<Uuid>,
@@ -108,8 +91,6 @@ impl CategoryWrite {
         }))
     }
 
-    /// Unlinks every pair they take part in, both halves, unless the category keeps pairs. Returns the ids
-    /// written.
     async fn write(&self, tx: &mut UserWriteTx<'_>, rows: &Locked) -> Result<Vec<Uuid>, CoreError> {
         let ids = rows.ids();
         sqlx::query!(
@@ -171,7 +152,6 @@ enum Gate<T> {
     Stop(WriteOutcome<T>),
 }
 
-/// Tags and ✓ break no pairs, so a call with no category is never held for confirmation.
 async fn gate<T>(
     tx: &mut UserWriteTx<'_>,
     rows: &Locked,
@@ -212,8 +192,6 @@ impl<T> WriteOutcome<T> {
     }
 }
 
-/// As if the user cleared each row: they go back to the AI, review and pairing, and their pairs are
-/// unlinked. Run before the category is deleted.
 pub(crate) async fn clear_category(
     tx: &mut UserWriteTx<'_>,
     category_id: Uuid,
@@ -297,7 +275,6 @@ async fn write_checked(
     Ok(())
 }
 
-/// `None` leaves a field alone; `category_id: Some(None)` clears it.
 #[derive(Default)]
 pub struct TransactionPatch<'a> {
     pub category_id: Option<Option<Uuid>>,
@@ -305,7 +282,6 @@ pub struct TransactionPatch<'a> {
     pub checked: Option<bool>,
 }
 
-/// Category, tags and ✓ together or not at all.
 pub async fn patch_transaction(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -346,8 +322,6 @@ pub async fn patch_transaction(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SameDescription {
     All,
-    /// Only rows still in the review queue at this threshold, never the anchor: from the queue, a correction
-    /// must not overwrite what the user already settled.
     NeedsReview(Decimal),
 }
 
@@ -370,9 +344,6 @@ pub async fn count_same_description(
     Ok(ids.iter().filter(|&&id| id != txn_id).count() as i64)
 }
 
-/// Guards on the normalised value, not the raw one: `description_norm` collapses runs of 2+ digits, so a raw
-/// `"12345"` normalises to `''`. Such a row has no merchant identity and never clusters: the inner subquery
-/// yields NULL and nothing matches.
 async fn same_description_ids<'e>(
     executor: impl sqlx::PgExecutor<'e>,
     user_id: Uuid,
@@ -403,8 +374,6 @@ async fn same_description_ids<'e>(
     Ok(ids)
 }
 
-/// Returns the ids written (the row itself included under [`SameDescription::All`]); the review queue needs
-/// to know which of its lines this resolved.
 pub async fn apply_to_description(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -428,7 +397,6 @@ pub async fn apply_to_description(
     Ok(WriteOutcome::Done(written))
 }
 
-/// `category_id: None` leaves the category alone, `Some(None)` clears it.
 #[derive(Default)]
 pub struct BulkChanges<'a> {
     pub category_id: Option<Option<Uuid>>,
@@ -436,8 +404,6 @@ pub struct BulkChanges<'a> {
     pub checked: Option<bool>,
 }
 
-/// Returns how many of the user's rows it covered. "Select all shown" resolves server-side and can hold rows
-/// the client never loaded, so the pairs a category write breaks are counted here, on the locked rows.
 pub async fn bulk_apply(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -470,7 +436,6 @@ pub async fn bulk_apply(
         write_checked(&mut tx, &rows, checked).await?;
     }
     tx.commit().await?;
-    // Every arm covers the same locked rows, so that is the count, not a sum of arms.
     let wrote_anything = category.is_some() || add_tag_ids.is_some() || changes.checked.is_some();
     Ok(WriteOutcome::Done(if wrote_anything {
         rows.rows.len() as u64

@@ -1,0 +1,557 @@
+import { act, type ReactElement } from "react";
+import type { QueryClient } from "@tanstack/react-query";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18n from "../../../../src/i18n";
+import { RecordLotsModal } from "../../../../src/features/dashboard/holdings/RecordLotsModal";
+import type { BasisPreview, Holding, Lot, LotEntry, LotSuggestion } from "../../../../src/api/wire";
+import { renderWithApp, jsonResponse, stubFetch, requestsTo } from "../../../kit";
+
+let txns: Lot[] = [];
+let suggestions: LotSuggestion[] = [];
+let suggestionsFailed = false;
+let saveFails = false;
+let lotsGate: Promise<void> | null = null;
+
+const PREVIEW_RESULTS: BasisPreview[] = [
+  { meanPrice: "25", invested: "375", realised: "0", unrealised: "12", reporting: null },
+  { meanPrice: "30", invested: "400", realised: "5", unrealised: "20", reporting: null },
+  { meanPrice: "35", invested: "450", realised: "7", unrealised: "25", reporting: null },
+];
+const ZERO: BasisPreview = { meanPrice: "0", invested: "0", realised: "0", unrealised: "0", reporting: null };
+
+let previewCallCount: number;
+let holdPreviewResolution: boolean;
+let heldResolvers: Array<() => void>;
+let fetchMock: ReturnType<typeof stubFetch>;
+
+function stubServer() {
+  fetchMock = stubFetch(async (url, init) => {
+    if (url.endsWith("/lots/preview")) {
+      const { rows } = JSON.parse(String(init?.body)) as { rows: LotEntry[] };
+      const result = rows.length === 0 ? ZERO : PREVIEW_RESULTS[Math.min(previewCallCount, PREVIEW_RESULTS.length - 1)];
+      if (rows.length > 0) previewCallCount += 1;
+      if (!holdPreviewResolution) return jsonResponse(result);
+      return new Promise<Response>((done) => heldResolvers.push(() => done(jsonResponse(result))));
+    }
+    if (url.endsWith("/lots/suggestions")) {
+      return suggestionsFailed ? new Response("x", { status: 500 }) : jsonResponse(suggestions);
+    }
+    if (url.endsWith("/lots") && init?.method === "PUT") {
+      return new Response(saveFails ? "x" : null, { status: saveFails ? 500 : 204 });
+    }
+    if (lotsGate) await lotsGate;
+    return jsonResponse(txns);
+  });
+}
+
+const previews = () => requestsTo(fetchMock, "/lots/preview").map((r) => (r.body as { rows: LotEntry[] }).rows);
+const saves = () => requestsTo(fetchMock, "/holdings/h1/lots").filter((r) => r.method === "PUT").map((r) => r.body);
+
+const settle = () => act(() => new Promise((done) => setTimeout(done, 20)));
+
+async function releaseHeldPreview() {
+  const resolve = heldResolvers.shift();
+  if (resolve) resolve();
+  await settle();
+}
+
+async function renderModal(ui: ReactElement) {
+  const view = renderWithApp(ui);
+  await waitFor(() => expect(view.client.isFetching()).toBe(0));
+  await settle();
+  return view;
+}
+
+const accountedLine = () =>
+  screen.getByText((_, el) => el?.tagName === "SPAN" && /shares accounted for$/.test(el.textContent ?? "")).textContent;
+
+async function refetch(client: QueryClient) {
+  await act(() => client.refetchQueries());
+  await settle();
+}
+
+const holding = {
+  id: "h1",
+  ticker: "PAEEM",
+  name: "BNP Easy S&P 500",
+  logo: null,
+  accountName: "PEA",
+  accountColor: "#34d399",
+  accountType: "pea",
+  qty: "20",
+  price: "40",
+  accountCurrency: "EUR",
+  unexplainedQty: "20",
+} as Holding;
+
+const lot = (id: string, side: "buy" | "sell", qty: string, price: string, fee = "0"): Lot => ({
+  id,
+  t: Date.parse("2024-05-02T00:00:00Z"),
+  side,
+  qty,
+  price,
+  fee,
+  manual: true,
+});
+
+describe("RecordLotsModal", () => {
+  beforeEach(() => {
+    txns = [];
+    suggestions = [];
+    suggestionsFailed = false;
+    saveFails = false;
+    lotsGate = null;
+    previewCallCount = 0;
+    holdPreviewResolution = false;
+    heldResolvers = [];
+    stubServer();
+  });
+  afterEach(async () => {
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+  });
+
+  it("lists a provider's lot locked, counts it, and never sends it", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10", "20"), { ...lot("b", "buy", "5", "20"), manual: false }];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    expect(screen.getAllByTestId("lot-row")).toHaveLength(2);
+    expect(screen.getByLabelText(/sent by your bank/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /delete entry/i })).toHaveLength(1);
+    expect(accountedLine()).toBe("15 / 20 shares accounted for");
+    expect(previews().at(-1)).toEqual([{ type: "buy", date: "2024-05-02", quantity: "10", unitPrice: "20", fee: "0" }]);
+
+    await user.click(screen.getByRole("button", { name: /delete entry/i }));
+    await user.click(screen.getByRole("button", { name: /save 1 entry/i }));
+    expect(saves()).toContainEqual({ adds: [], deletes: ["a"] });
+  });
+
+  it("saves a row switched from purchase to sale as a changed row", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: "Sale" }));
+    await user.click(screen.getByRole("button", { name: /save 1 entry/i }));
+    expect(saves()).toContainEqual({
+      adds: [{ type: "sell", date: "2024-05-02", quantity: "10", unitPrice: "20", fee: "0" }],
+      deletes: ["a"],
+    });
+  });
+
+  it("puts a row back in date order once its date is set, not while typing", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /add entry/i }));
+    const date = screen.getAllByTestId("lot-date")[1];
+    fireEvent.change(date, { target: { value: "15/01/2023" } });
+    expect(screen.getAllByTestId("lot-date").map((d) => (d as HTMLInputElement).value)).toEqual(["02/05/2024", "15/01/2023"]);
+    fireEvent.blur(date);
+    expect(screen.getAllByTestId("lot-date").map((d) => (d as HTMLInputElement).value)).toEqual(["15/01/2023", "02/05/2024"]);
+  });
+
+  it("shows no figure while nothing is recorded, not the server's zeros", async () => {
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("—");
+    expect(screen.getByTestId("figure-realised")).toHaveTextContent("—");
+  });
+
+  it("shows no figure until the first preview answers", async () => {
+    holdPreviewResolution = true;
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    expect(screen.queryByTestId("figure-invested")).not.toBeInTheDocument();
+    await releaseHeldPreview();
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("375");
+  });
+
+  it("shows the populated preview immediately when lots have loaded", async () => {
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("375");
+    expect(previews()).toHaveLength(1);
+    expect(previews()).toContainEqual([
+      { type: "buy", date: "2024-05-02", quantity: "10", unitPrice: "20", fee: "0" },
+    ]);
+  });
+
+  it("ignores an older preview that finishes after a newer edit", async () => {
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId("figure-invested")).toHaveTextContent("375"));
+    holdPreviewResolution = true;
+    fireEvent.change(screen.getByTestId("lot-quantity"), { target: { value: "11" } });
+    await waitFor(() => expect(heldResolvers).toHaveLength(1));
+    fireEvent.change(screen.getByTestId("lot-quantity"), { target: { value: "12" } });
+    await waitFor(() => expect(heldResolvers).toHaveLength(2));
+    heldResolvers[1]();
+    await settle();
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("450");
+    heldResolvers[0]();
+    await settle();
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("450");
+  });
+
+  it("keeps prior figures when an outdated preview finishes during the next debounce", async () => {
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId("figure-invested")).toHaveTextContent("375"));
+    holdPreviewResolution = true;
+    fireEvent.change(screen.getByTestId("lot-quantity"), { target: { value: "11" } });
+    await waitFor(() => expect(heldResolvers).toHaveLength(1));
+    fireEvent.change(screen.getByTestId("lot-quantity"), { target: { value: "12" } });
+    await releaseHeldPreview();
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("375");
+    await waitFor(() => expect(heldResolvers).toHaveLength(1));
+    await releaseHeldPreview();
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("450");
+  });
+
+  it("debounces rapid edits after the initial populated preview", async () => {
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(screen.getByTestId("lot-quantity"), { target: { value: "11" } });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      fireEvent.change(screen.getByTestId("lot-quantity"), { target: { value: "12" } });
+      await act(() => vi.advanceTimersByTimeAsync(299));
+      expect(previews()).toHaveLength(1);
+      expect(screen.getByTestId("figure-invested")).toHaveTextContent("375");
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(previews()).toHaveLength(2);
+      expect(previews().at(-1)).toEqual([
+        { type: "buy", date: "2024-05-02", quantity: "12", unitPrice: "20", fee: "0" },
+      ]);
+      expect(screen.getByTestId("figure-invested")).toHaveTextContent("400");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("shows the resulting figures the preview endpoint returns", async () => {
+    txns = [lot("a", "buy", "10", "20"), lot("b", "buy", "10", "30"), lot("c", "sell", "5", "35")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await waitFor(() =>
+      expect(previews()).toContainEqual([
+        { type: "buy", date: "2024-05-02", quantity: "10", unitPrice: "20", fee: "0" },
+        { type: "buy", date: "2024-05-02", quantity: "10", unitPrice: "30", fee: "0" },
+        { type: "sell", date: "2024-05-02", quantity: "5", unitPrice: "35", fee: "0" },
+      ]),
+    );
+    expect(screen.getByTestId("figure-meanPrice")).toHaveTextContent("25");
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("375");
+    expect(screen.getByTestId("figure-realised")).toHaveTextContent("0");
+    expect(screen.getByTestId("figure-unrealised")).toHaveTextContent("12");
+  });
+
+  it("keeps the previous figures on screen while a new preview is in flight", async () => {
+    txns = [lot("a", "buy", "10", "20")];
+    const user = userEvent.setup();
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId("figure-meanPrice")).toHaveTextContent("25"));
+
+    holdPreviewResolution = true;
+    await user.click(screen.getByRole("button", { name: /add entry/i }));
+    await user.type(screen.getAllByTestId("lot-quantity")[1], "1");
+    await user.type(screen.getAllByTestId("lot-unitPrice")[1], "10");
+
+    await waitFor(() => expect(previewCallCount).toBe(2));
+    expect(screen.getByTestId("figure-meanPrice")).toHaveTextContent("25");
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("375");
+
+    holdPreviewResolution = false;
+    await releaseHeldPreview();
+    await waitFor(() => expect(screen.getByTestId("figure-meanPrice")).toHaveTextContent("30"));
+    expect(screen.getByTestId("figure-invested")).toHaveTextContent("400");
+  });
+
+  it("disables Save when there is nothing to save", async () => {
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+  });
+
+  it("disables Save while a row is malformed, and the bar ignores that row", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /add entry/i }));
+    await user.type(screen.getAllByTestId("lot-quantity")[1], "0");
+    await user.type(screen.getAllByTestId("lot-unitPrice")[1], "10");
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+    expect(accountedLine()).toBe("10 / 20 shares accounted for");
+    await waitFor(() =>
+      expect(previews()).toContainEqual([
+        { type: "buy", date: "2024-05-02", quantity: "10", unitPrice: "20", fee: "0" },
+      ]),
+    );
+  });
+
+  it("keeps Save disabled and the bar unmoved when a row's date is empty", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /add entry/i }));
+    const dateInput = screen.getAllByTestId("lot-date")[1];
+    await user.clear(dateInput);
+    await user.type(screen.getAllByTestId("lot-quantity")[1], "5");
+    await user.type(screen.getAllByTestId("lot-unitPrice")[1], "10");
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+    expect(accountedLine()).toBe("10 / 20 shares accounted for");
+  });
+
+  it("keeps Save enabled when more is recorded than held", async () => {
+    const user = userEvent.setup();
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /add entry/i }));
+    await user.type(screen.getAllByTestId("lot-quantity")[0], "50");
+    await user.type(screen.getAllByTestId("lot-unitPrice")[0], "10");
+    expect(accountedLine()).toBe("50 / 20 shares accounted for");
+    expect(screen.getByRole("button", { name: /save/i })).toBeEnabled();
+  });
+
+  it("sends adds and deletes in one batch", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={onClose} />);
+
+    await user.click(screen.getByRole("button", { name: /delete entry/i }));
+    await user.click(screen.getByRole("button", { name: /add entry/i }));
+    await user.click(screen.getAllByRole("radio", { name: "Sale" }).at(-1)!);
+    const rows = screen.getAllByTestId("lot-row");
+    const dateInput = screen.getAllByTestId("lot-date")[rows.length - 1];
+    await user.clear(dateInput);
+    await user.type(dateInput, "02/06/2024");
+    await user.type(screen.getAllByTestId("lot-quantity")[rows.length - 1], "5");
+    await user.type(screen.getAllByTestId("lot-unitPrice")[rows.length - 1], "18");
+
+    await user.click(screen.getByRole("button", { name: /save 2 entries/i }));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()).toContainEqual({
+      adds: [{ type: "sell", date: "2024-06-02", quantity: "5", unitPrice: "18" }],
+      deletes: ["a"],
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("sends the fee with a saved lot", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    txns = [];
+    await renderModal(<RecordLotsModal holding={holding} onClose={onClose} />);
+
+    await user.click(screen.getByRole("button", { name: /add entry/i }));
+    await user.type(screen.getAllByTestId("lot-quantity")[0], "2");
+    await user.type(screen.getAllByTestId("lot-unitPrice")[0], "98.37");
+    await user.type(screen.getAllByTestId("lot-fee")[0], "1.05");
+
+    await user.click(screen.getByRole("button", { name: /save 1 entry/i }));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    const saved = saves()[0] as { adds: unknown[] };
+    expect(saved.adds[0]).toMatchObject({ quantity: "2", unitPrice: "98.37", fee: "1.05" });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("reads a French decimal comma", async () => {
+    await act(async () => {
+      await i18n.changeLanguage("fr");
+    });
+    const user = userEvent.setup();
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /ajouter une opération/i }));
+    const frDateInput = screen.getAllByTestId("lot-date")[0];
+    await user.clear(frDateInput);
+    await user.type(frDateInput, "02/06/2024");
+    await user.type(screen.getAllByTestId("lot-quantity")[0], "20");
+    await user.type(screen.getAllByTestId("lot-unitPrice")[0], "15,617");
+    await user.click(screen.getByRole("button", { name: /enregistrer/i }));
+    await waitFor(() =>
+      expect(saves()).toContainEqual({
+        adds: [{ type: "buy", date: "2024-06-02", quantity: "20", unitPrice: "15.617" }],
+        deletes: [],
+      }),
+    );
+  });
+
+  it("sends a changed saved row as a delete + re-add in one batch, and counts it as one entry", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={onClose} />);
+
+    const qtyInput = screen.getAllByTestId("lot-quantity")[0];
+    await user.clear(qtyInput);
+    await user.type(qtyInput, "12");
+
+    expect(screen.getByRole("button", { name: /save 1 entry/i })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /save 1 entry/i }));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()).toContainEqual({
+      adds: [{ type: "buy", date: "2024-05-02", quantity: "12", unitPrice: "20", fee: "0" }],
+      deletes: ["a"],
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("leaves Save disabled and sends nothing when a saved row is edited then reverted", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+
+    const qtyInput = screen.getAllByTestId("lot-quantity")[0];
+    await user.clear(qtyInput);
+    await user.type(qtyInput, "12");
+    expect(screen.getByRole("button", { name: /save 1 entry/i })).toBeEnabled();
+
+    await user.clear(qtyInput);
+    await user.type(qtyInput, "10");
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(saves()).toHaveLength(0);
+  });
+
+  it("does not treat a retyped equivalent decimal as a change", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10.00", "16.030")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    const price = screen.getAllByTestId("lot-unitPrice")[0];
+    await user.clear(price);
+    await user.type(price, "16.03");
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+    expect(saves()).toHaveLength(0);
+  });
+
+  it("does not treat a retyped equivalent French decimal as a change", async () => {
+    await act(async () => {
+      await i18n.changeLanguage("fr");
+    });
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10.00", "16.030")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+    const price = screen.getAllByTestId("lot-unitPrice")[0];
+    await user.clear(price);
+    await user.type(price, "16,03");
+    expect(screen.getByRole("button", { name: /enregistrer/i })).toBeDisabled();
+    expect(saves()).toHaveLength(0);
+  });
+
+  it("keeps Save disabled when an edit to a saved row makes it invalid", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10", "20")];
+    await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+
+    const qtyInput = screen.getAllByTestId("lot-quantity")[0];
+    await user.clear(qtyInput);
+    await user.type(qtyInput, "0");
+    expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+  });
+
+  it("preserves an in-progress edit across a refetch that returns a new data reference", async () => {
+    const user = userEvent.setup();
+    txns = [lot("a", "buy", "10", "20")];
+    const { client } = await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+
+    const qtyInput = screen.getAllByTestId("lot-quantity")[0];
+    await user.clear(qtyInput);
+    await user.type(qtyInput, "17");
+
+    txns = [lot("a", "buy", "10", "20")];
+    await refetch(client);
+
+    expect(screen.getAllByTestId("lot-quantity")[0]).toHaveValue("17");
+  });
+
+  it("keeps Add entry off until the lots load, but Cancel on", async () => {
+    txns = [lot("a", "buy", "10", "20")];
+    let release = () => {};
+    lotsGate = new Promise((done) => { release = done; });
+    renderWithApp(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: /^add entry$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^cancel$/i })).toBeEnabled();
+    release();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^add entry$/i })).toBeEnabled());
+    expect(screen.getAllByTestId("lot-row")).toHaveLength(1);
+  });
+
+  it("keeps the modal open and reports the error when the save fails", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    saveFails = true;
+    await renderModal(<RecordLotsModal holding={holding} onClose={onClose} />);
+    await user.click(screen.getByRole("button", { name: /add entry/i }));
+    const failDateInput = screen.getAllByTestId("lot-date")[0];
+    await user.clear(failDateInput);
+    await user.type(failDateInput, "02/06/2024");
+    await user.type(screen.getAllByTestId("lot-quantity")[0], "5");
+    await user.type(screen.getAllByTestId("lot-unitPrice")[0], "10");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(screen.getByText("Couldn't save the buy/sell history")).toBeInTheDocument());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe("suggestions", () => {
+    const suggestion: LotSuggestion = {
+      type: "buy",
+      date: "2026-10-08",
+      quantity: "23",
+      unitPrice: "6.35521739",
+      fee: "0",
+    };
+
+    it("keeps suggestions out of the table and off the Save button until added", async () => {
+      txns = [lot("a", "buy", "10", "20")];
+      suggestions = [suggestion];
+      await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+      expect(screen.getByRole("region", { name: "1 purchase found in your transactions" })).toBeInTheDocument();
+      expect(screen.getAllByTestId("lot-row")).toHaveLength(1);
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    });
+
+    it("adds a suggestion as an editable row in date order, and saves it unchanged", async () => {
+      txns = [lot("a", "buy", "10", "20")];
+      suggestions = [{ ...suggestion, date: "2024-01-03" }];
+      const user = userEvent.setup();
+      await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+      await user.click(screen.getByRole("button", { name: "Add" }));
+      expect(screen.queryByRole("region", { name: /found in your transactions/ })).not.toBeInTheDocument();
+      expect(screen.getAllByTestId("lot-date").map((d) => (d as HTMLInputElement).value)).toEqual(["03/01/2024", "02/05/2024"]);
+      await user.click(screen.getByRole("button", { name: "Save 1 entry" }));
+      expect(saves()).toContainEqual({
+        adds: [{ type: "buy", date: "2024-01-03", quantity: "23", unitPrice: "6.35521739", fee: "0" }],
+        deletes: [],
+      });
+    });
+
+    it("adds them all at once, and puts a binned one back in the panel", async () => {
+      suggestions = [suggestion, { ...suggestion, date: "2026-10-09" }];
+      const user = userEvent.setup();
+      await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+      await user.click(screen.getByRole("button", { name: "Add all" }));
+      expect(screen.getAllByTestId("lot-row")).toHaveLength(2);
+      await user.click(screen.getAllByRole("button", { name: /delete entry/i })[0]);
+      expect(screen.getByRole("region", { name: "1 purchase found in your transactions" })).toBeInTheDocument();
+      expect(screen.getAllByTestId("lot-row")).toHaveLength(1);
+    });
+
+    it("hides the panel on Dismiss without adding anything", async () => {
+      suggestions = [suggestion];
+      const user = userEvent.setup();
+      await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+      await user.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByRole("region", { name: /found in your transactions/ })).not.toBeInTheDocument();
+      expect(screen.queryAllByTestId("lot-row")).toHaveLength(0);
+    });
+
+    it("still shows the saved lots when suggestions fail to load", async () => {
+      txns = [lot("a", "buy", "10", "20")];
+      suggestionsFailed = true;
+      await renderModal(<RecordLotsModal holding={holding} onClose={vi.fn()} />);
+      expect(screen.getAllByTestId("lot-row")).toHaveLength(1);
+    });
+  });
+});

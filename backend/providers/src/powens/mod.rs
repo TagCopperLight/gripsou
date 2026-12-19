@@ -32,13 +32,10 @@ pub struct PowensProvider {
     pub(crate) domain: String,
     pub(crate) origin: String,
     pub(crate) http: reqwest::Client,
-    /// Optional HMAC secret for verifying incoming webhooks.
     pub(crate) webhook_secret: Option<String>,
 }
 
 const PAGE_LIMIT: usize = 1000;
-/// Bound so a provider bug cannot spin forever: 100 pages of 1000 rows is far past any real ledger,
-/// so reaching it means the cursor stopped advancing.
 const MAX_PAGES: usize = 100;
 
 pub(crate) trait ListPage: serde::de::DeserializeOwned {
@@ -76,7 +73,6 @@ struct Credentials {
 
 impl Credentials {
     fn parse(stored: &serde_json::Value) -> Result<Self, ProviderError> {
-        // The value is a secret: never quoted in the error.
         serde_json::from_value(stored.clone())
             .map_err(|_| ProviderError::Other("missing Powens auth token in credentials".into()))
     }
@@ -125,7 +121,6 @@ pub const PROVIDER: Entry = Entry {
         key: "powens",
         display_name: "Powens",
         description: "European bank & brokerage aggregation. Connects checking, savings, PEA and brokerage accounts.",
-        // The redirect address is not asked for: it is always `Context::callback_url`.
         fields: &[
             ConfigField {
                 key: "client_id",
@@ -145,7 +140,6 @@ pub const PROVIDER: Entry = Entry {
                 secret: true,
                 required: true,
             },
-            // Only real-time sync needs it.
             ConfigField {
                 key: "webhook_secret",
                 label: "Webhook secret",
@@ -182,7 +176,7 @@ impl PowensProvider {
         format!("{}/2.0/{}", self.origin, path.trim_start_matches('/'))
     }
 
-    #[cfg(any(test, feature = "test-util"))]
+    #[cfg(feature = "test-util")]
     pub fn for_test(base_url: &str) -> Self {
         Self {
             client_id: "test-client".into(),
@@ -195,19 +189,13 @@ impl PowensProvider {
         }
     }
 
-    #[cfg(any(test, feature = "test-util"))]
+    #[cfg(feature = "test-util")]
     pub fn for_test_with_secret(base_url: &str, secret: &str) -> Self {
         let mut p = Self::for_test(base_url);
         p.webhook_secret = Some(secret.to_string());
         p
     }
 
-    /// Follows the `_links.next` cursor (transactions) when the page carries one, else offset paging
-    /// when a full page arrives without one (`/accounts` and `/investments` document only
-    /// `limit`/`offset`).
-    /// A fetch that cannot be walked to the end is an error, never a short list: ingest reads "holding
-    /// absent from this sync" as "position sold" and stamps a zero snapshot, so a truncated page would
-    /// destroy that position's history.
     async fn fetch_all<P: ListPage>(
         &self,
         auth_token: &str,
@@ -237,8 +225,6 @@ impl PowensProvider {
         )))
     }
 
-    /// Never fatal to a sync: on failure it goes on with none, so the institution keeps its last value
-    /// and the health reads as unknown.
     async fn connections_for_sync(&self, auth_token: &str) -> Vec<model::Connection> {
         let req = self
             .http
@@ -333,9 +319,6 @@ impl AccountProvider for PowensProvider {
             .await?;
         let connections = self.connections_for_sync(&auth_token).await;
 
-        // Full history every sync: the `last_update` filter returns only edited rows, so it cannot
-        // backfill. Full fetch + `external_id` dedup is idempotent. The largest history seen is 2,111
-        // rows.
         let transactions = self
             .fetch_all::<model::TransactionsResponse>(&auth_token, "/users/me/transactions")
             .await?;
@@ -365,7 +348,6 @@ impl AccountProvider for PowensProvider {
             "GET /users/me/connections",
         )
         .await?;
-        // Without a stored external id, resolve only when the token holds exactly one connection.
         let stored_id = provider_meta[EXTERNAL_CONNECTION_ID].as_str();
         let connection = match stored_id {
             Some(id) => connections
@@ -397,7 +379,6 @@ impl AccountProvider for PowensProvider {
             ("code", code.code.as_str()),
             ("connection_id", &connection.id.to_string()),
         ]);
-        // Not the add-connection callback: it can delete a failed pending row.
         Ok(ConnectInit {
             redirect_url: Some(url.to_string()),
         })
@@ -430,7 +411,6 @@ impl AccountProvider for PowensProvider {
             .bearer_auth(&auth_token)
             .query(&[("psu_requested", "false")]);
         let resp = transport(req, what).await?;
-        // 409: the connection is up to date (no webhook comes) or a refresh is running (its webhook comes when done).
         if resp.status() == reqwest::StatusCode::CONFLICT {
             return Ok(Refresh::AlreadyFresh);
         }
@@ -466,7 +446,6 @@ impl AccountProvider for PowensProvider {
         mac.update(format!("POST.{path}.{date}.{body_str}").as_bytes());
         let expected = STANDARD.encode(mac.finalize().into_bytes());
 
-        // Timing leakage is negligible here (HMAC over an unknown secret).
         let given_bytes = STANDARD.decode(given).unwrap_or_default();
         let expected_bytes = STANDARD.decode(&expected).unwrap_or_default();
         if given_bytes.is_empty() || given_bytes != expected_bytes {
@@ -480,318 +459,5 @@ impl AccountProvider for PowensProvider {
             .map(|c| gripsou_core::provider::WebhookSignal {
                 provider_connection_id: c.id.to_string(),
             }))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn from_config_needs_the_three_fields_and_builds_the_redirect() {
-        let ctx = |url: &str| Context {
-            public_url: url.into(),
-            pivot: "EUR".into(),
-        };
-        let mut c = ProviderConfig::default();
-        c.set("powens", "client_id", Some("id".into()));
-        c.set("powens", "domain", Some("x.biapi.pro".into()));
-        assert!(PowensProvider::from_config(&c, &ctx("https://g.example")).is_none());
-        c.set("powens", "client_secret", Some("s".into()));
-        let p = PowensProvider::from_config(&c, &ctx("https://g.example/")).unwrap();
-        assert_eq!(p.redirect_uri, "https://g.example/connections/callback");
-        assert_eq!(p.redirect_uri, ctx("https://g.example/").callback_url());
-        assert_eq!(p.origin, "https://x.biapi.pro");
-        let meta = serde_json::json!({ "external_connection_id": "7" });
-        assert_eq!(p.refresh_mode(&meta), RefreshMode::Direct);
-        c.set("powens", "webhook_secret", Some("w".into()));
-        let p = PowensProvider::from_config(&c, &ctx("https://g.example")).unwrap();
-        assert_eq!(p.refresh_mode(&meta), RefreshMode::Webhook);
-        assert_eq!(
-            p.refresh_mode(&serde_json::json!({ "external_connection_id": "" })),
-            RefreshMode::Direct
-        );
-    }
-
-    use super::*;
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    use hmac::{Hmac, Mac};
-    use sha2::Sha256;
-    use wiremock::matchers::{method, path, query_param};
-    use wiremock::{Mock, MockServer, ResponseTemplate};
-
-    fn params(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect()
-    }
-
-    fn sign(secret: &str, path: &str, date: &str, body: &str) -> String {
-        let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-        mac.update(format!("POST.{path}.{date}.{body}").as_bytes());
-        STANDARD.encode(mac.finalize().into_bytes())
-    }
-
-    #[tokio::test]
-    async fn connect_builds_webview_url_with_correct_params() {
-        let p = PowensProvider::for_test("http://ignored-in-connect");
-        let init = p.connect().await.unwrap();
-        let url = init.redirect_url.expect("redirect_url is set");
-
-        assert!(
-            url.starts_with("https://webview.powens.com/en/connect"),
-            "url={url}"
-        );
-        assert!(url.contains("domain=test.biapi.pro"), "url={url}");
-        assert!(url.contains("client_id=test-client"), "url={url}");
-        assert!(url.contains("redirect_uri="), "url={url}");
-        assert!(
-            !url.contains("auth_token"),
-            "url must not have auth_token: {url}"
-        );
-    }
-
-    #[tokio::test]
-    async fn complete_connect_exchanges_code_for_token() {
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/2.0/auth/token/access"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                "access_token": "perm-abc",
-                "token_type": "Bearer"
-            })))
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "id": 42 })))
-            .mount(&server)
-            .await;
-
-        let p = PowensProvider::for_test(&server.uri());
-        let out = p
-            .complete_connect(&params(&[
-                ("code", "exchange-code-123"),
-                ("connection_id", "99"),
-            ]))
-            .await
-            .unwrap();
-        assert_eq!(out.credentials["auth_token"], "perm-abc");
-        assert_eq!(out.provider_meta["external_connection_id"], "99");
-        assert_eq!(out.provider_meta["powens_user_id"], "42");
-    }
-
-    #[tokio::test]
-    async fn complete_connect_errors_without_code() {
-        let server = MockServer::start().await;
-        let p = PowensProvider::for_test(&server.uri());
-        assert!(
-            p.complete_connect(&params(&[("no_code_here", "x")]))
-                .await
-                .is_err()
-        );
-    }
-
-    #[tokio::test]
-    async fn complete_connect_propagates_token_exchange_error() {
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/2.0/auth/token/access"))
-            .respond_with(ResponseTemplate::new(400))
-            .mount(&server)
-            .await;
-
-        let p = PowensProvider::for_test(&server.uri());
-        assert!(
-            p.complete_connect(&params(&[("code", "bad")]))
-                .await
-                .is_err()
-        );
-    }
-
-    #[tokio::test]
-    async fn complete_connect_without_connection_id() {
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/2.0/auth/token/access"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                "access_token": "perm-abc",
-                "token_type": "Bearer"
-            })))
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "id": 42 })))
-            .mount(&server)
-            .await;
-
-        let p = PowensProvider::for_test(&server.uri());
-        let out = p
-            .complete_connect(&params(&[("code", "exchange-code-123")]))
-            .await
-            .unwrap();
-        assert!(
-            out.provider_meta.get("external_connection_id").is_none(),
-            "external_connection_id should not be present"
-        );
-        assert_eq!(out.provider_meta["powens_user_id"], "42");
-        assert_eq!(out.credentials["auth_token"], "perm-abc");
-    }
-
-    #[tokio::test]
-    async fn sync_fetches_and_maps_accounts_and_investments() {
-        let server = MockServer::start().await;
-
-        let accounts: serde_json::Value =
-            serde_json::from_str(include_str!("../../tests/fixtures/powens/accounts.json"))
-                .unwrap();
-        let investments: serde_json::Value =
-            serde_json::from_str(include_str!("../../tests/fixtures/powens/investments.json"))
-                .unwrap();
-
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me/accounts"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(&accounts))
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me/investments"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(&investments))
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me/transactions"))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "transactions": [] })),
-            )
-            .mount(&server)
-            .await;
-
-        let p = PowensProvider::for_test(&server.uri());
-        let creds = serde_json::json!({ "auth_token": "live-token" });
-        let result = p.sync(&creds).await.unwrap();
-
-        assert!(!result.accounts.is_empty(), "expected accounts");
-        assert!(!result.holdings.is_empty(), "expected holdings");
-    }
-
-    #[tokio::test]
-    async fn sync_errors_on_missing_auth_token() {
-        let server = MockServer::start().await;
-        let p = PowensProvider::for_test(&server.uri());
-        assert!(p.sync(&serde_json::json!({})).await.is_err());
-    }
-
-    #[tokio::test]
-    async fn sync_errors_on_failed_accounts_request() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me/accounts"))
-            .respond_with(ResponseTemplate::new(401))
-            .mount(&server)
-            .await;
-
-        let p = PowensProvider::for_test(&server.uri());
-        let creds = serde_json::json!({ "auth_token": "bad-token" });
-        assert!(p.sync(&creds).await.is_err());
-    }
-
-    #[test]
-    fn verify_webhook_accepts_valid_signature_and_returns_connection_id() {
-        let p = PowensProvider::for_test_with_secret("http://x", "shh");
-        let path = "/api/webhooks/powens";
-        let date = "2022-06-27T11:08:52.577831Z";
-        let body = r#"{"connection":{"id":99}}"#;
-        let mut h = HashMap::new();
-        h.insert("bi-signature-date".into(), date.into());
-        h.insert("bi-signature".into(), sign("shh", path, date, body));
-        let sig = p
-            .verify_webhook(path, &h, body.as_bytes())
-            .unwrap()
-            .unwrap();
-        assert_eq!(sig.provider_connection_id, "99");
-    }
-
-    #[test]
-    fn verify_webhook_rejects_bad_signature() {
-        let p = PowensProvider::for_test_with_secret("http://x", "shh");
-        let mut h = HashMap::new();
-        h.insert("bi-signature-date".into(), "d".into());
-        h.insert("bi-signature".into(), "not-the-right-sig".into());
-        assert!(p.verify_webhook("/api/webhooks/powens", &h, b"{}").is_err());
-    }
-
-    #[test]
-    fn verify_webhook_ignores_body_without_connection() {
-        let p = PowensProvider::for_test_with_secret("http://x", "shh");
-        let path = "/api/webhooks/powens";
-        let date = "d";
-        let body = r#"{"user":{"id":1}}"#;
-        let mut h = HashMap::new();
-        h.insert("bi-signature-date".into(), date.into());
-        h.insert("bi-signature".into(), sign("shh", path, date, body));
-        assert!(
-            p.verify_webhook(path, &h, body.as_bytes())
-                .unwrap()
-                .is_none()
-        );
-    }
-
-    #[tokio::test]
-    async fn sync_populates_institution_from_connections() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me/accounts"))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "accounts": [] })),
-            )
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me/investments"))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "investments": [] })),
-            )
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me/connections"))
-            .and(query_param("expand", "connector,sources"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                "connections": [ { "id": 99, "connector": { "uuid": "abc-uuid-bnp", "name": "BNP Paribas" } } ]
-            })))
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/2.0/users/me/transactions"))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "transactions": [] })),
-            )
-            .mount(&server)
-            .await;
-
-        let p = PowensProvider::for_test(&server.uri());
-        let creds = serde_json::json!({ "auth_token": "live" });
-        let out = p.sync(&creds).await.unwrap();
-        assert_eq!(out.institution.key, "abc-uuid-bnp");
-        assert_eq!(out.institution.name, "BNP Paribas");
-    }
-
-    #[tokio::test]
-    async fn request_refresh_puts_with_psu_requested_false() {
-        let server = MockServer::start().await;
-        Mock::given(method("PUT"))
-            .and(path("/2.0/users/me/connections/99"))
-            .and(query_param("psu_requested", "false"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({})))
-            .mount(&server)
-            .await;
-        let p = PowensProvider::for_test(&server.uri());
-        let creds = serde_json::json!({ "auth_token": "live" });
-        let meta = serde_json::json!({ "external_connection_id": "99" });
-        assert_eq!(
-            p.request_refresh(&creds, &meta).await.unwrap(),
-            Refresh::Requested
-        );
     }
 }

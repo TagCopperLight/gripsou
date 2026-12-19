@@ -16,14 +16,12 @@ type AccountsSummaryCardProps = {
   className?: string;
 };
 
-/** `x` is the pointer's position across the bar, from 0 (left) to 1 (right). */
 type Hover = { account: Account; x: number };
 
 export function AccountsSummaryCard({ accounts, privacy, onHover, className = "" }: AccountsSummaryCardProps) {
   const { t } = useTranslation();
   const [hover, setHover] = useState<Hover | null>(null);
   const total = accounts.reduce((sum, a) => sum + Number(a.value), 0);
-  // 1 % or less is too thin to see: left out of the bar.
   const shares = sharesById(accounts);
   const shown = accounts.filter((a) => isDrawn(shares.get(a.id) ?? null));
 

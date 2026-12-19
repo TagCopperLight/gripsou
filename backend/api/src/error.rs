@@ -5,7 +5,6 @@ use axum::response::{IntoResponse, Response};
 use gripsou_core::error::CoreError;
 use serde::Serialize;
 
-/// Like `axum::Json`, but a body that isn't the expected JSON is a 400 [`ApiError`].
 #[derive(Debug, FromRequest)]
 #[from_request(via(axum::Json), rejection(ApiError))]
 pub struct Json<T>(pub T);
@@ -38,7 +37,6 @@ impl From<JsonRejection> for ApiError {
 #[derive(Debug, PartialEq, Eq)]
 pub enum ApiError {
     BadRequest(String),
-    /// The only 401 besides a refused login or setup code: the client signs out on it.
     Unauthorized,
     InvalidCredentials,
     WrongSetupCode,
@@ -48,17 +46,13 @@ pub enum ApiError {
     Conflict(&'static str),
     ChallengeExpired,
     Unprocessable(&'static str),
-    TooMany {
-        retry_after: u64,
-    },
+    TooMany { retry_after: u64 },
     BadGateway(String),
     Rejected(StatusCode, String),
-    /// Already logged by [`ApiError::internal`].
     Internal,
 }
 
 impl ApiError {
-    /// The client gets a fixed message: sqlx errors quote the failing statement and parameters, which would show an untrusted caller the schema and input.
     pub fn internal(e: impl std::fmt::Display) -> Self {
         tracing::error!(error = %e, "internal error");
         ApiError::Internal

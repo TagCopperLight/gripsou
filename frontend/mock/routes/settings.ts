@@ -6,7 +6,6 @@ import type { Store } from "../store.ts";
 export function settingsRoutes(r: Router<Store>): void {
   r.route("GET /health", () => ({ status: "ok", version: "0.0.0-mock" }));
   r.route("GET /users", ({ store }) => store.users);
-  // Made-up tokens that lead to the review's invite and reset pages.
   r.route("POST /invites", () => reply(201, { token: "mock-invite-token" }));
   r.route("POST /users/:id/reset-link", () => reply(201, { token: "mock-reset-token" }));
   r.route("PATCH /users/:id", ({ store, params, body: { role } }) => {
@@ -25,7 +24,6 @@ export function settingsRoutes(r: Router<Store>): void {
   r.route("GET /providers/enabled", ({ store }) =>
     banks(store).map(({ key, displayName, description }) => ({ key, displayName, description })),
   );
-  // Switching on an AI categoriser switches the others off.
   r.route("PATCH /providers/:key", ({ store, params, body: { enabled } }) => {
     const p = store.providers.find((x) => x.key === params.key);
     if (!p) return fail(404, "provider not found");
@@ -36,7 +34,6 @@ export function settingsRoutes(r: Router<Store>): void {
     }
     return store.providers;
   });
-  // One field at a time; null removes it.
   r.route("PATCH /providers/:key/fields", ({ store, params, body: { field, value = null } }) => {
     const p = store.providers.find((x) => x.key === params.key);
     if (!p) return fail(404, "provider not found");

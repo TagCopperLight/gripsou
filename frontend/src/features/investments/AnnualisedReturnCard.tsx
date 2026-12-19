@@ -22,7 +22,6 @@ export function AnnualisedReturnCard({ data, className = "" }: AnnualisedReturnC
   const privacy = usePrivacy();
   const total = data?.total;
   const partial = total !== undefined && leavesOut(total);
-  // Every holding left out: the figures cover nothing, rather than read 0.
   const empty = partial && Number(total.invested) === 0 && Number(total.value) === 0;
 
   return (

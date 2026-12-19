@@ -11,11 +11,8 @@ import { FxAsterisk } from "../../../ui/FxNote";
 import { usePopover } from "../../../ui/usePopover";
 
 type SelectionBarProps = {
-  /** The server's `selectable` count: the cash rows shown, never a buy or sale. */
   matching: number;
-  /** In the reporting currency. "All shown" is the server's `matchingTotal`; an id selection is summed from loaded rows. */
   total: string;
-  /** Some selected row has no exchange rate, so `total` leaves it out. */
   fxMissing?: boolean;
   showChecked: boolean;
   masked?: boolean;
@@ -51,12 +48,10 @@ export function SelectionBar({
   const { t } = useTranslation();
   const { selection, anySelected, clearSelection } = useBudget();
   const [pendingTags, setPendingTags] = useState<string[]>([]);
-  // Closing the tag chooser abandons what was ticked: a bulk tag write can touch the whole ledger, so only Save writes.
   const chooser = usePopover<"categories" | "tags">(() => setPendingTags([]));
 
   if (!anySelected) return null;
 
-  // "All shown" has no id list: the server's `matching` count is the number.
   const count = selection.mode === "allShown" ? matching : selection.ids.size;
 
   const saveTags = () => {
@@ -65,7 +60,6 @@ export function SelectionBar({
   };
 
   return (
-    // Sticky, not fixed: fixed centres on the viewport, which is off-centre under the sidebar.
     <div className="pointer-events-none sticky bottom-5 z-30 -mt-4 flex h-0 items-end justify-center">
       <div
         data-testid="selection-bar"
@@ -126,7 +120,6 @@ export function SelectionBar({
           <CategoryChooser
             mode="pick"
             selectedIds={[]}
-            // Deliberately no bulk clear: on "all shown" it could wipe the whole ledger in one click.
             allowNone={false}
             onPick={(id) => onAssignCategory(id)}
             onClose={chooser.close}

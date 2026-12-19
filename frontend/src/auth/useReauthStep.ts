@@ -5,7 +5,6 @@ import { showError } from "../lib/errorToasts";
 import { useReauth } from "../api/auth";
 import { passwordError } from "./throttle";
 
-/** `check()` returns null after showing why it failed. The error line is the modal's to reuse. */
 export function useReauthStep() {
   const { t } = useTranslation();
   const reauth = useReauth();
@@ -17,7 +16,6 @@ export function useReauthStep() {
     try {
       return (await reauth.mutateAsync(password)).reauth;
     } catch (err) {
-      // Throttled or a wrong password is the user's to fix.
       const typed = passwordError(t, err);
       if (typed) setError(typed);
       else showError(t("auth.reauthFailed"));

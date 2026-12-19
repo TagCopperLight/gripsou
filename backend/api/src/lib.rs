@@ -11,8 +11,6 @@ mod prefs;
 pub mod routes;
 mod security_headers;
 pub mod setup;
-#[cfg(test)]
-mod testkit;
 mod transactions;
 mod wire;
 pub mod wire_ts;
@@ -39,7 +37,6 @@ use gripsou_core::crypto::EncryptionKey;
 pub struct AppState {
     pub db: sqlx::PgPool,
     pub throttles: Arc<Throttles>,
-    /// Also encrypts the provider credentials (the same key the jobs hold).
     pub key: EncryptionKey,
     pub jobs: Arc<gripsou_jobs::Deps>,
     pub passkeys: Passkeys,
@@ -83,12 +80,9 @@ pub fn router(
     let api = member_routes()
         .into_router()
         .merge(admin::router(state.clone()))
-        // An unknown API path is an API error, not the SPA's index.html.
         .fallback(|| async { ApiError::NotFound("no such API route") })
         .with_state(state);
 
-    // Every line a handler logs carries request_id, method, the route pattern (not the raw path) and, once resolved, user_id.
-    // 5xx are logged by `ApiError::internal()` with their cause, so the response line itself is debug.
     let trace_layer = TraceLayer::new_for_http()
         .make_span_with(|req: &axum::http::Request<axum::body::Body>| {
             let route = req
@@ -118,7 +112,6 @@ pub fn router(
             },
         );
 
-    // Vite names assets after a hash of their content, so browsers may keep one forever. Only successes, or a missing file would stay missing for a year.
     let assets = SetResponseHeader::overriding(
         ServeDir::new(static_dir.join("assets")),
         CACHE_CONTROL,
@@ -132,8 +125,6 @@ pub fn router(
         .nest_service("/assets", assets)
         .fallback_service(ServeDir::new(static_dir).not_found_service(ServeFile::new(index_html)));
 
-    // Nothing in front of the app is assumed to compress: both the SPA bundle and JSON API
-    // payloads shrink substantially under gzip/brotli.
     Router::new()
         .nest("/api", api.layer(trace_layer))
         .merge(static_files)

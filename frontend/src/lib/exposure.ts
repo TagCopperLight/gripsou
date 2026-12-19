@@ -1,7 +1,3 @@
-// Looking through funds: each holding's value is spread over its fund's country
-// and sector weights. Cash never enters; a holding with no composition is left
-// out of sector and region breakdowns but still counts "by index".
-
 import type { Composition, Sector } from "../api/wire";
 import { trackedIndex } from "./indices";
 
@@ -12,44 +8,34 @@ export type ExposureHolding = {
   composition: Composition | null;
 };
 
-/** The unlisted remainder of a fund, and countries in no known region. */
 export const OTHER = "other";
 
 export const STOCKS = "stocks";
 
 export type Region = "northAmerica" | "europe" | "asiaPacific" | typeof OTHER;
 
-/** Largest entries kept, the rest folded into OTHER so slivers don't crowd the donut. */
 const TOP_SECTORS = 6;
 const TOP_COUNTRIES_PER_REGION = 5;
 
 export type Slice<K extends string = string> = {
-  /** A country code, a sector, an index, or OTHER / STOCKS. */
   key: K;
   share: number;
 };
 
 export type RegionSlice = Slice & {
   key: Region;
-  /** Each country's share of the breakdown's total (not of its region). */
   countries: Slice[];
 };
 
 export type Exposure = {
   sectors: Slice<Sector | typeof OTHER>[];
   regions: RegionSlice[];
-  /** Shares held directly are one STOCKS slice, funds of no known index OTHER. */
   indices: Slice[];
-  /** Value of every holding. */
   total: number;
-  /** Value of the holdings that sectors and regions are made of. */
   covered: number;
-  /** Names of the holdings sectors and regions leave out, as they have no breakdown. */
   uncovered: string[];
 };
 
-// One home per country; others fall into OTHER. Latin America and Middle East &
-// Africa are too small in typical funds to be regions.
 const REGION_OF: Record<string, Region> = {
   US: "northAmerica", CA: "northAmerica",
   GB: "europe", FR: "europe", DE: "europe", CH: "europe", NL: "europe",
@@ -78,7 +64,6 @@ function spread<K extends string>(into: Map<K | typeof OTHER, number>, weights: 
     listed += weight;
   }
   const rest = 1 - listed;
-  // Rounding in the source can leave a hair either side of 100%.
   if (rest > 0.001) into.set(OTHER, (into.get(OTHER) ?? 0) + value * rest);
 }
 
@@ -105,7 +90,6 @@ export function exposure(holdings: ExposureHolding[]): Exposure {
     h.composition !== null && (h.composition.countries.length > 0 || h.composition.sectors.length > 0);
   const withData = held.filter(hasData);
   const covered = withData.reduce((s, h) => s + h.value, 0);
-  // One fund held in two accounts is named once.
   const uncovered = [...new Set(held.filter((h) => !hasData(h)).map((h) => h.name))];
 
   const sectorSums = new Map<Sector | typeof OTHER, number>();
@@ -128,7 +112,6 @@ export function exposure(holdings: ExposureHolding[]): Exposure {
       return {
         key: region,
         share: covered > 0 ? sum / covered : 0,
-        // A region's lone OTHER needs no child: it would just repeat the region.
         countries: region === OTHER ? [] : capped(toSlices(countries, covered), TOP_COUNTRIES_PER_REGION),
       };
     })

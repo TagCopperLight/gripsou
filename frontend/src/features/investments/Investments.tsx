@@ -47,7 +47,6 @@ function InvestmentsBody({ data, held = [], excluded = 0 }: { data?: InvestmentR
   const { t, i18n } = useTranslation();
   const privacy = usePrivacy();
   const e = exposure(held);
-  // Securities with no rate are worth zero here, so every donut leaves them out.
   const fxExcluded = excluded > 0 ? excluded : undefined;
 
   return (

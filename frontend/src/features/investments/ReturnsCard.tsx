@@ -15,7 +15,6 @@ import { Bone, TextBone } from "../../ui/Skeleton";
 import { boneWidths } from "../../ui/boneWidths";
 
 const HIDDEN_ON_PHONE = "hidden md:table-cell";
-// Wide left gutter so the figure columns don't run together.
 const PAD_TEXT = "px-2 md:px-3";
 const PAD_FIGURE = "pl-4 pr-2 md:pl-10 md:pr-3";
 
@@ -75,9 +74,7 @@ function AccountRow({ account: a, today, masked }: { account: ReturnAccount; tod
   const cell = `${row} ${PAD_FIGURE}`;
   const missing = a.missing.length;
   const partial = leavesOut(a);
-  // Every holding left out: the figures cover nothing, rather than read 0.
   const empty = partial && Number(a.invested) === 0 && Number(a.value) === 0;
-  // A dash, not a guess, when a rate is missing.
   const money = (value: string | null, className: string) =>
     empty || value === null ? none : <MaskedMoney masked={masked} value={value} className={className} />;
   const none = <span className="text-sm text-fg-faint">—</span>;

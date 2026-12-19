@@ -1,5 +1,3 @@
-// Imports nothing, so the mock server can use it. Local Dates are calendar containers, not instants.
-
 function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
@@ -18,7 +16,6 @@ export function monthStart(month: string): Date {
   return new Date(year, monthIndex, 1);
 }
 
-/** A bare ISO day in `new Date(string)` parses as UTC midnight, a day early west of UTC. */
 export function parseIsoDay(isoDay: string): Date {
   const [year, month, day] = isoDay.split("-");
   return new Date(Number(year), Number(month) - 1, Number(day));
@@ -29,11 +26,9 @@ export function addMonths(month: string, delta: number): string {
   return localDay(new Date(year, monthIndex + delta, 1)).slice(0, 7);
 }
 
-/** Day clamped to the target month's length: the Date constructor would roll 29 Feb minus 12 months to 1 March. */
 export function monthsBack(d: Date, months: number): Date {
   const y = d.getFullYear();
   const m = d.getMonth();
-  // Day 0 of the following month is the last day of the target month.
   const lastDay = new Date(y, m - months + 1, 0).getDate();
   return new Date(y, m - months, Math.min(d.getDate(), lastDay));
 }

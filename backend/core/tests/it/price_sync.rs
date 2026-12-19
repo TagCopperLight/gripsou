@@ -70,7 +70,6 @@ async fn resolves_inserts_then_guard_skips(pool: PgPool) {
     assert_eq!(s1.failed, 0);
     assert_eq!(price_count(&pool).await, 1);
 
-    // The resolved ticker is cached in meta; the identity columns the next sync resolves by stay untouched.
     let (kind, symbol, meta): (String, Option<String>, serde_json::Value) =
         sqlx::query_as("select kind, symbol, meta from instrument where isin = 'US0378331005'")
             .fetch_one(&pool)
@@ -120,7 +119,6 @@ async fn unresolved_marks_meta_and_inserts_nothing(pool: PgPool) {
 
 #[gripsou_core::testkit::db_test]
 async fn stores_prices_in_the_listings_own_currency(pool: PgPool) {
-    // A mislabelled point is stored tagged EUR: `unit_value_asof` converts from the price row's currency at read time.
     let conn_id = testkit::seed_one_equity(&pool).await;
     let calls = Arc::new(AtomicUsize::new(0));
     let providers: Vec<Box<dyn PriceProvider>> = vec![Box::new(MockProvider {
@@ -149,7 +147,6 @@ async fn stores_prices_in_the_listings_own_currency(pool: PgPool) {
 
 #[gripsou_core::testkit::db_test]
 async fn drops_points_with_no_currency_at_all(pool: PgPool) {
-    // An unlabelled point cannot be converted, so storing it would be a guess.
     let conn_id = testkit::seed_one_equity(&pool).await;
     let calls = Arc::new(AtomicUsize::new(0));
     let providers: Vec<Box<dyn PriceProvider>> = vec![Box::new(MockProvider {

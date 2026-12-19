@@ -10,7 +10,6 @@ pub fn day_to_millis(d: NaiveDate) -> i64 {
     d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp_millis()
 }
 
-/// `part / whole` to four places ("0.0712"), zero when `whole` is zero.
 pub fn ratio(part: Decimal, whole: Decimal) -> Decimal {
     if whole.is_zero() {
         Decimal::ZERO
@@ -81,20 +80,5 @@ impl RangeParams {
     ) -> Result<(NaiveDate, NaiveDate), ApiError> {
         let today = gripsou_core::repo::prefs::today(pool, user_id).await?;
         Ok(self.range.window(today))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn calendar_range_uses_the_supplied_local_day() {
-        let today = NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
-        assert_eq!(Range::YearToDate.window(today), (today, today));
-        assert_eq!(
-            Range::Week.window(today),
-            (NaiveDate::from_ymd_opt(2026, 12, 25).unwrap(), today)
-        );
     }
 }

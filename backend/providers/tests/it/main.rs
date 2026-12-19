@@ -1,0 +1,12 @@
+mod amundi_adapter;
+mod bnp_adapter;
+mod boursorama_adapter;
+mod brandfetch;
+mod jev_categorizer;
+mod powens_fetch;
+mod powens_health;
+mod powens_manage;
+mod powens_map;
+mod powens_provider;
+mod registry;
+mod yahoo;

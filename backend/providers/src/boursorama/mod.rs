@@ -9,7 +9,6 @@ use crate::registry::{About, Entry, Port};
 use self::map::{VOCABULARY, bare_ticker, parse_amchart_data, symbol_from_location};
 
 const LIVE_BASE: &str = "https://www.boursorama.com";
-// Boursorama serves 403 to the default reqwest UA.
 const UA: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
                   (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
@@ -26,7 +25,6 @@ pub const PROVIDER: Entry = Entry {
 pub struct BoursoramaCompositionProvider {
     base_url: String,
     client: reqwest::Client,
-    /// Does not follow redirects: the search's 302 `Location` is the symbol.
     no_redirect: reqwest::Client,
 }
 
@@ -81,10 +79,6 @@ impl CompositionProvider for BoursoramaCompositionProvider {
             .await
             .map_err(|e| ProviderError::Other(gripsou_core::logs::error_chain(&e)))?;
 
-        // An exact ticker 302-redirects to the security page. A results page
-        // (2xx) or a 404 means no single security: a real "not found". Anything
-        // else (403/429 block page, 5xx) is Boursorama being unavailable, an
-        // error, so the instrument is retried next sync instead of marked "none".
         let status = resp.status();
         if !status.is_redirection() {
             if status.is_success() || status == reqwest::StatusCode::NOT_FOUND {

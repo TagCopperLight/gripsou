@@ -1,5 +1,3 @@
-//! Prices and fund breakdowns try their providers in order: docs/DESIGN.md, Providers.
-
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -12,7 +10,6 @@ use gripsou_core::testkit;
 use rust_decimal::Decimal;
 use sqlx::PgPool;
 
-/// What a provider answers for the one equity `seed_one_equity` holds.
 #[derive(Clone, Copy)]
 enum Answer {
     Found,
@@ -20,7 +17,6 @@ enum Answer {
     Down,
 }
 
-/// Records which provider was asked, in order.
 type Calls = Arc<Mutex<Vec<&'static str>>>;
 
 struct Fake {
@@ -167,7 +163,6 @@ async fn an_instrument_keeps_the_price_provider_that_has_its_symbol(pool: PgPool
         .unwrap();
     clear_prices(&pool).await;
 
-    // A provider ahead of `b`, switched on later, doesn't take the series over.
     let s = fetch_prices_for_connection(
         &pool,
         conn,
@@ -206,7 +201,6 @@ async fn a_breakdown_provider_that_fails_keeps_the_fund(pool: PgPool) {
     assert_eq!(*calls.lock().unwrap(), ["a"]);
 }
 
-/// A breakdown is replaced whole, so the provider placed first takes a fund over at its next refresh.
 #[gripsou_core::testkit::db_test]
 async fn a_breakdown_provider_placed_first_takes_the_fund_over(pool: PgPool) {
     let conn = testkit::seed_one_equity(&pool).await;
@@ -233,7 +227,6 @@ async fn a_breakdown_provider_placed_first_takes_the_fund_over(pool: PgPool) {
     );
 }
 
-/// A provider added later still tries the funds every earlier one gave up on.
 #[gripsou_core::testkit::db_test]
 async fn a_fund_every_provider_gave_up_on_waits_for_a_new_one(pool: PgPool) {
     let conn = testkit::seed_one_equity(&pool).await;

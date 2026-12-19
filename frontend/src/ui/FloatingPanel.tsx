@@ -7,7 +7,6 @@ import { createPortal } from "react-dom";
 import { isTopPanel, popPanel, pushPanel } from "./panelStack";
 
 type FloatingPanelProps = Omit<HTMLAttributes<HTMLDivElement>, "style" | "className"> & {
-  /** A press on it is not an outside press, so it can toggle the panel (`usePopover`). `null` places the panel at the top centre. */
   anchor: HTMLElement | null;
   onClose: () => void;
   align?: "start" | "end" | "match";
@@ -20,16 +19,11 @@ type FloatingPanelProps = Omit<HTMLAttributes<HTMLDivElement>, "style" | "classN
 const GAP = 6;
 const MARGIN = 8;
 
-/** No backdrop, scroll lock or focus trap: modal weight belongs to writes that
- *  must be finished or abandoned. Escape closes only the topmost panel. */
 export function FloatingPanel({
   anchor, onClose, align = "start", initialFocus, className, style, children, ...rest
 }: FloatingPanelProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; width?: number } | null>(null);
-  // Inside a modal it joins the modal's node to stay in its focus trap. `fixed`
-  // either way: a transformed or backdrop-filtered ancestor would become the
-  // containing block and misplace viewport coordinates.
   const host = anchor?.closest<HTMLElement>("[aria-modal=true]") ?? document.body;
 
   useLayoutEffect(() => {
@@ -48,7 +42,6 @@ export function FloatingPanel({
 
       const width = align === "match" ? rect.width : panel.width;
       const below = rect.bottom + GAP;
-      // Flip only with no room below and more above: otherwise clamping beats a panel jumping sides.
       const fitsBelow = below + panel.height <= vh - MARGIN;
       const top = fitsBelow || rect.top < vh - rect.bottom
         ? Math.min(below, Math.max(MARGIN, vh - MARGIN - panel.height))
@@ -63,7 +56,6 @@ export function FloatingPanel({
     };
 
     place();
-    // Capture: the scroll that moves the anchor is usually on an inner container, and those don't bubble.
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
     return () => {
@@ -72,15 +64,11 @@ export function FloatingPanel({
     };
   }, [anchor, align]);
 
-  // `autoFocus` can't: the panel is hidden at mount and browsers refuse to focus it.
   const placed = pos !== null;
   useEffect(() => {
     if (placed) initialFocus?.current?.focus();
   }, [placed, initialFocus]);
 
-  // Read through refs: callers pass a fresh `onClose` every render, and as
-  // dependencies each toggle would re-run the cleanup below and throw focus back
-  // to the anchor.
   const onCloseRef = useRef(onClose);
   const anchorRef = useRef(anchor);
   useLayoutEffect(() => {
@@ -90,7 +78,6 @@ export function FloatingPanel({
 
   useEffect(() => {
     const id = pushPanel();
-    // Capture on the window, so the Escape that closes the panel never also closes a modal under it.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || !isTopPanel(id)) return;
       e.stopPropagation();
@@ -111,7 +98,6 @@ export function FloatingPanel({
     };
   }, []);
 
-  // Cleanup runs while the panel is still in the page: focus inside goes back to the anchor, elsewhere stays.
   useLayoutEffect(() => {
     const node = ref.current;
     return () => {

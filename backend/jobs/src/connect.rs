@@ -1,6 +1,3 @@
-//! Adding a connection (the provider's auth round-trip) and opening its
-//! management page.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -15,7 +12,6 @@ use uuid::Uuid;
 use crate::sync::{Trigger, request_sync};
 use crate::{Deps, credentials};
 
-/// The returned URL contains a single-use code; credentials never leave the server.
 pub async fn manage_connection(
     db: &Db,
     deps: &Deps,
@@ -34,7 +30,6 @@ pub async fn manage_connection(
     Ok(adapter.manage(&credentials, &conn.provider_meta).await?)
 }
 
-/// Calls `connect()` before inserting the row so a refusing provider (keys not saved) leaves no orphaned pending row.
 pub async fn init_connection(
     db: Db,
     deps: &Deps,
@@ -63,7 +58,6 @@ pub async fn init_connection(
 #[derive(Debug)]
 pub enum ConnectError {
     NotFound,
-    /// Keys not saved, or no management page.
     NoAdapter,
     Provider(ProviderError),
     Db(CoreError),
@@ -104,7 +98,6 @@ impl From<CoreError> for ConnectError {
     }
 }
 
-/// A failure, including a cancelled callback, deletes the pending row so it never shows as "Connecting…". The stale-pending sweep covers callbacks that never come.
 pub async fn complete_connection(
     db: Db,
     deps: &Arc<Deps>,
@@ -156,9 +149,8 @@ async fn finish_connection(
         return Err(ConnectError::NotFound);
     }
     tracing::info!(connection_id = %connection_id, user_id = %user_id, provider = %provider_key, "connection activated");
-    // A failed initial sync is logged, not returned: the connect itself succeeded.
     match request_sync(db.clone(), deps, user_id, connection_id, Trigger::Initial).await {
-        Ok(_) => {} // started or skipped: both already logged
+        Ok(_) => {}
         Err(e) => tracing::error!(
             connection_id = %connection_id,
             error = %error_chain(&e),

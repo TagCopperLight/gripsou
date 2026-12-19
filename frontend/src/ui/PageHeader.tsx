@@ -5,9 +5,6 @@ type PageHeaderProps = {
   children?: ReactNode;
 };
 
-// Centred in the band above the first surface. The line is held at 32px so a
-// taller control beside the title doesn't push it off-centre; SyncButton
-// (`top-6`, 32px) sits on the same line.
 export function PageHeader({ title, children }: PageHeaderProps) {
   return (
     <div className="flex flex-wrap md:h-10 content-center items-center justify-between gap-3 pb-2">

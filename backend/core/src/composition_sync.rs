@@ -1,6 +1,3 @@
-//! Per-connection ETF-composition pass, after `price_sync`. Best-effort: a per-instrument error is
-//! logged and the pass continues.
-
 use uuid::Uuid;
 
 use crate::error::CoreError;
@@ -15,9 +12,6 @@ pub struct CompositionSyncSummary {
     pub failed: usize,
 }
 
-/// Each fund goes down the chain until a provider has its breakdown. One that has none for it (no
-/// symbol, or a page without a breakdown) is marked unresolved and the next is tried; an error ends
-/// the pass for that fund, so a flaky provider never hands it over for good.
 pub async fn fetch_composition_for_connection(
     pool: &sqlx::PgPool,
     connection_id: Uuid,
@@ -60,7 +54,6 @@ pub async fn fetch_composition_for_connection(
             };
 
             match provider.fetch_composition(&symbol).await {
-                // Never stored as an empty composition: the fund would leave every provider's pass.
                 Ok(comp) if comp.is_empty() => {
                     let mut conn = pool.acquire().await?;
                     mark_unresolved(&mut conn, row.id, provider.key()).await?;
@@ -72,8 +65,6 @@ pub async fn fetch_composition_for_connection(
                     summary.fetched += 1;
                     break;
                 }
-                // A cached symbol that errors every sync is retried forever, like price_sync's transient errors.
-                // A `meta.composition_attempted_at` backoff would bound it.
                 Err(e) => {
                     tracing::warn!(
                         provider = provider.key(),
@@ -91,7 +82,6 @@ pub async fn fetch_composition_for_connection(
     Ok(summary)
 }
 
-/// Funds due a breakdown that at least one of the providers in use (`keys`) hasn't given up on.
 pub async fn composition_eligible_instruments_for_connection(
     pool: &sqlx::PgPool,
     connection_id: Uuid,

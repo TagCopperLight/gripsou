@@ -1,5 +1,3 @@
-//! Each value set's variants must match the database's list.
-
 use std::collections::BTreeSet;
 
 use gripsou_core::budget::vocab::{AiRunOutcome, CategoryKind, CategorySource, SeedKey, SystemKey};
@@ -10,7 +8,6 @@ use gripsou_core::repo::lot::{LotSide, LotSource};
 use gripsou_core::repo::user::Role;
 use sqlx::PgPool;
 
-/// Postgres prints an `in (...)` check as `(column = ANY (ARRAY['a'::text, ...]))`.
 async fn allowed(pool: &PgPool, table: &str, column: &str) -> BTreeSet<String> {
     let defs: Vec<String> = sqlx::query_scalar(
         "select pg_get_constraintdef(oid) from pg_constraint \
@@ -102,7 +99,6 @@ async fn lot_source(pool: PgPool) {
     );
 }
 
-/// The seed function is the list for seed and system keys.
 #[gripsou_core::testkit::db_test]
 async fn seed_and_system_keys(pool: PgPool) {
     let user = gripsou_core::testkit::seed_user(&pool).await;

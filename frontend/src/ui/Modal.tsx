@@ -7,7 +7,6 @@ type ModalProps = {
   onClose: () => void;
   busy?: boolean;
   className: string;
-  /** Focus lands on the first control of the first of these that has one, else the first control. `autoFocus` overrides. Not on a phone. */
   focusWithin?: RefObject<HTMLElement | null>[];
   children: ReactNode;
 };
@@ -15,34 +14,25 @@ type ModalProps = {
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Inert while `busy`, so a write in flight cannot be abandoned. */
 export function Modal({ label, onClose, busy = false, className, focusWithin = [], children }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null);
-  // Read through refs so the trap is installed once: a fresh `onClose` per render
-  // as a dependency would tear it down on every parent render and lose focus. A
-  // stale `busy` would let Escape abandon a write in flight.
   const busyRef = useRef(busy);
   const onCloseRef = useRef(onClose);
-  // Layout effect, so it flushes before the browser can dispatch another keydown that races a `busy` flip.
   useLayoutEffect(() => {
     busyRef.current = busy;
     onCloseRef.current = onClose;
   }, [busy, onClose]);
 
-  // Read before the first commit: a field's `autoFocus` has moved focus by its effects.
   const [previouslyFocused] = useState(() => document.activeElement as HTMLElement | null);
   const focusWithinRef = useRef(focusWithin);
 
   useEffect(() => {
     const node = ref.current;
-    // A focused field opens a phone's keyboard over the modal: there, focus stays on the modal itself.
     if (isPhone()) node?.focus();
-    // The header's close button is the last resort, unless a field already took focus.
     else if (!node?.contains(document.activeElement)) {
       const first =
         focusWithinRef.current.map((r) => r.current?.querySelector<HTMLElement>(FOCUSABLE)).find(Boolean) ??
         node?.querySelector<HTMLElement>(FOCUSABLE);
-      // The modal itself (tabIndex -1) when nothing inside can take focus, so it never escapes.
       (first ?? node)?.focus();
     }
 

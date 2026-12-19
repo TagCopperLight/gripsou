@@ -1,7 +1,3 @@
-//! Amundi's own breakdown of the index each of its funds tracks, from the API behind amundietf.fr
-//! product pages. A swap fund holds a basket of unrelated stocks and earns its index through the
-//! swap, so only the `INDEX_*` breakdowns describe it, never the fund's holdings.
-
 use async_trait::async_trait;
 use gripsou_core::dto::{Composition, InstrumentRef, Sector};
 use gripsou_core::provider::{CompositionProvider, ProviderError};
@@ -64,7 +60,6 @@ struct BreakDown {
 #[serde(rename_all = "camelCase")]
 struct Line {
     aggregation_name: String,
-    /// Already a ratio in 0..1.
     weight: f64,
 }
 
@@ -74,8 +69,6 @@ impl CompositionProvider for AmundiCompositionProvider {
         PROVIDER.about.key
     }
 
-    /// Amundi knows its funds by ISIN, so the ISIN is the symbol. A fund that isn't Amundi's gets
-    /// an empty answer from `fetch_composition`, which hands it on.
     async fn resolve_symbol(
         &self,
         instrument: &InstrumentRef,
@@ -125,7 +118,6 @@ impl CompositionProvider for AmundiCompositionProvider {
     }
 }
 
-/// Amundi names countries in English and sectors with their GICS names.
 const VOCABULARY: Vocabulary = Vocabulary {
     provider: "amundi",
     country,

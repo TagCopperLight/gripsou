@@ -1,19 +1,9 @@
-//! Derives past holding values from transactions. Every (holding, day) without a snapshot is filled by
-//! walking quantity backward from the nearest later snapshot, so drift stays inside one gap. Days after
-//! the last snapshot get nothing: there is no anchor.
-//!
-//! quantity(d) is the anchor's quantity minus every movement after d up to the anchor day.
-//!
-//! Every connection of a user starts on the same day, so new evidence on one can move the start of all:
-//! writers rebuild with [`backfill_user`].
-
 use chrono::NaiveDate;
 use uuid::Uuid;
 
 use crate::db::UserWriteTx;
 use crate::error::CoreError;
 
-/// Returns the number of derived rows written.
 pub async fn backfill_user(tx: &mut UserWriteTx<'_>) -> Result<u64, CoreError> {
     let user_id = tx.user_id();
     let connections = sqlx::query_scalar!(
@@ -26,7 +16,6 @@ pub async fn backfill_user(tx: &mut UserWriteTx<'_>) -> Result<u64, CoreError> {
         return Ok(0);
     }
 
-    // One start day for all of the user's holdings, computed once across all connections.
     let bounds = sqlx::query!(
         r#"
         with today as (
@@ -65,7 +54,6 @@ pub async fn backfill_user(tx: &mut UserWriteTx<'_>) -> Result<u64, CoreError> {
     Ok(written)
 }
 
-/// Returns the number of derived rows written.
 async fn backfill_connection(
     conn: &mut sqlx::PgConnection,
     connection_id: Uuid,

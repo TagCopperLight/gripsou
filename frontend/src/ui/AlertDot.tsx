@@ -1,4 +1,3 @@
-/** A problem as a dot on the top-right corner of what it marks (the wrapper must be `relative`). */
 export function AlertDot({ alert, className = "" }: { alert: "error" | "warning" | null; className?: string }) {
   if (!alert) return null;
   return (

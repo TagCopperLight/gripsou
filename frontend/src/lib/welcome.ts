@@ -1,7 +1,6 @@
 import { browserLanguage } from "../i18n/browserLanguage";
 import { DEFAULT_PREFS, type UserPrefs } from "../api/wire";
 
-/** Browsers expose no currency, so that stays at its default. */
 export function browserPrefs(
   languages?: readonly string[],
   timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,

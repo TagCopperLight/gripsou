@@ -12,11 +12,9 @@ import { useAuth } from "../../../auth/context";
 import { useAiStatus } from "../../../api/budget";
 import { BUDGET_AI_THRESHOLD_MAX, BUDGET_AI_THRESHOLD_MIN } from "../../../api/wire";
 
-/** The per-user half of AI categorisation. The provider, model and key are the operator's (Settings → Server). */
 export function AiSurface() {
   const { t } = useTranslation();
   const status = useAiStatus();
-  // Until the server answers, whether a provider exists is unknown: show the controls, off, not a warning that may not apply.
   return (
     <SettingsSurface title={t("settings.budget.ai.title")}>
       {status.isError && status.data === undefined ? (
@@ -59,7 +57,6 @@ function NoProvider() {
 function AiControls() {
   const { t } = useTranslation();
   const { prefs, updatePrefs } = useAuth();
-  // Local while dragging; saved on release.
   const [draft, setDraft] = useState<number | null>(null);
   const threshold = draft ?? prefs.budgetAiThreshold;
 

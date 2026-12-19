@@ -36,7 +36,6 @@ export function BankScreen({
   const flow = useStartConnection({ returnTo: "/welcome?step=bank", errorMessage: t("welcome.bank.connectError") });
   const providers = flow.providers.data;
 
-  // An empty query string still counts as coming back from the provider.
   const callback = useFinishConnection(search.callback);
   const connecting = callback.status === "connecting";
   const [retried, setRetried] = useState(false);
@@ -45,7 +44,6 @@ export function BankScreen({
   useEffect(() => {
     if (callbackCleared.current || search.callback === undefined) return;
     callbackCleared.current = true;
-    // Drop the query right away so a reload doesn't redo the connection.
     void navigate({ to: "/welcome", search: { step: "bank" }, replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -85,7 +83,6 @@ export function BankScreen({
     </WelcomeFooter>
   );
 
-  // Until the user's banks are known this is a guess: back from a bank, its row; else on a first visit, the guide.
   return (
     <>
       {connectionsQuery.isPending && callback.status !== "idle" ? (

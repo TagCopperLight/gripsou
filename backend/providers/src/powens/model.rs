@@ -1,9 +1,3 @@
-//! Powens API wire models, only the fields the mapper consumes. Everything is resilient (Option /
-//! serde defaults) so unexpected or missing fields never break a sync. Decimals arrive as JSON
-//! numbers and are parsed exactly via rust_decimal's arbitrary-precision serde adapter.
-//!
-//! Offset-free datetimes are Paris local time, not UTC: keep them as strings (see CLAUDE.md).
-
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use serde::Deserialize;
@@ -93,7 +87,6 @@ pub struct Connector {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Connection {
     pub id: i64,
-    /// Present when the request used `?expand=connector`.
     #[serde(default)]
     pub connector: Option<Connector>,
     #[serde(flatten)]
@@ -118,14 +111,11 @@ pub struct WebhookEnvelope {
     pub connection: Option<WebhookConnection>,
 }
 
-/// Deserializes via `TryFrom<serde_json::Value>` so `raw` keeps the entire payload verbatim:
-/// `#[serde(flatten)]` would drop the fields already named here (`id_account`, `type`, ...).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(try_from = "serde_json::Value")]
 pub struct PowensTransaction {
     pub id: i64,
     pub id_account: i64,
-    /// 100% filled; preferred over `date`, the day the balance moved.
     pub rdate: Option<NaiveDate>,
     pub date: Option<NaiveDate>,
     pub value: Option<Decimal>,

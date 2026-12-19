@@ -1,7 +1,6 @@
 use gripsou_core::testkit;
 use sqlx::PgPool;
 
-/// Seeding happens in a trigger, so every creation path is covered.
 #[gripsou_core::testkit::db_test]
 async fn a_new_user_gets_seeded_categories(pool: PgPool) -> anyhow::Result<()> {
     let user_id = testkit::seed_user(&pool).await;
@@ -67,7 +66,6 @@ async fn categories_are_per_user(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Deleting a user works: system categories are protected in the repository, not by a trigger.
 #[gripsou_core::testkit::db_test]
 async fn deleting_a_user_cascades_through_categories(pool: PgPool) -> anyhow::Result<()> {
     let user_id = testkit::seed_user(&pool).await;
@@ -85,7 +83,6 @@ async fn deleting_a_user_cascades_through_categories(pool: PgPool) -> anyhow::Re
     Ok(())
 }
 
-/// A card mask left in the wording keeps its letters but loses its digits, so the number never splits a merchant.
 #[gripsou_core::testkit::db_test]
 async fn norm_description_strips_dates_and_digits(pool: PgPool) -> anyhow::Result<()> {
     let cases = [

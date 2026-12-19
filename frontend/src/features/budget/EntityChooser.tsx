@@ -5,7 +5,6 @@ import { Check, Search } from "lucide-react";
 import { Popover } from "../../ui/Popover";
 import { HEAD_TEXT } from "../../ui/gridTable";
 
-/** `label` is matched by the search and read by the keyboard; `render` draws the line. */
 export type ChooserItem = {
   id: string;
   label: string;
@@ -20,11 +19,9 @@ type ChooserBase = {
   selectedIds: string[];
   onClose: () => void;
   anchor?: HTMLElement | null;
-  /** A band below the list that stays put while the middle scrolls, for toggles pending until confirmed (bulk tag Save). */
   footer?: ReactNode;
 };
 
-/** `multi` checkmarks lines and stays open; `pick` applies one and closes. */
 export type ChooserMode =
   | { mode: "multi"; onToggle: (id: string) => void }
   | {
@@ -40,11 +37,8 @@ export function EntityChooser(props: EntityChooserProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  // `active` is where Enter lands, 0 from the start so a bare Enter applies the first line. Nothing is painted
-  // until `navigated` (arrow key or pointer), so no line looks hovered under a still cursor.
   const [active, setActive] = useState(0);
   const [navigated, setNavigated] = useState(false);
-  // Option ids for `aria-activedescendant`: focus stays in the field while the arrows move.
   const baseId = useId();
   const listId = `${baseId}-list`;
   const optionId = (sequenceIndex: number) => `${baseId}-opt-${sequenceIndex}`;
@@ -64,7 +58,6 @@ export function EntityChooser(props: EntityChooserProps) {
     if (id !== null) props.onToggle(id);
   };
 
-  // The "no category" line is a keyboard-reachable option at sequence index 0; visible items are offset by one.
   const noneLabel = props.mode === "pick" ? props.noneLabel : undefined;
   const hasNone = !!noneLabel && (!needle || noneLabel.toLowerCase().includes(needle));
   const offset = hasNone ? 1 : 0;
@@ -126,7 +119,6 @@ export function EntityChooser(props: EntityChooserProps) {
   return (
     <Popover title={title} anchor={anchor} onClose={onClose} initialFocus={search}>
       <div className="flex flex-col">
-        {/* The field carries no surface: its top edge is the panel's. */}
         <label className="relative block">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-fg-faint" />
           <input

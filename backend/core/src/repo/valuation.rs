@@ -7,11 +7,8 @@ use crate::repo::series;
 
 pub struct NetWorthRow {
     pub as_of: NaiveDate,
-    /// Null when the reader's currency has no rate that day.
     pub net_worth: Option<Decimal>,
-    /// Null when the reader's currency has no rate that day.
     pub invested: Option<Decimal>,
-    /// Something this day was left out for want of a rate, up to the whole day.
     pub fx_missing: bool,
 }
 
@@ -34,8 +31,6 @@ pub async fn net_worth_series(
     to: NaiveDate,
 ) -> Result<Vec<NetWorthRow>, CoreError> {
     let days = chart_days(pool, user_id, from, to).await?;
-    // Aggregate per account first (matching `account_day_values` and `account_values_today`), then
-    // roll up to one row per day in SQL so only the day axis crosses the wire.
     let rows = sqlx::query_as!(
         NetWorthRow,
         r#"
@@ -70,7 +65,6 @@ struct AccountDayRow {
     value: Option<Decimal>,
 }
 
-/// `days` is not every day in the range: [`chart_days`] clamps and samples it first.
 async fn account_day_values(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -103,50 +97,31 @@ pub struct HoldingRow {
     pub instrument_name: String,
     pub kind: String,
     pub instrument_isin: Option<String>,
-    /// The identity column, not the display `symbol`.
     pub instrument_symbol: Option<String>,
-    /// The currency the security is quoted in, not the currency of any amount on this row.
     pub currency: String,
-    /// Currency of the price row `price` came from. May differ from `currency` (Powens labels an
-    /// instrument EUR, Yahoo resolves a London listing quoted GBP). NULL with no price row.
     pub price_currency: Option<String>,
-    /// The account's currency: `cost_basis`, `invested_native`, snapshot values and transaction
-    /// amounts are all in it.
     pub account_currency: String,
     pub account_id: Uuid,
     pub account_name: String,
     pub account_color: String,
     pub type_key: String,
     pub quantity: Decimal,
-    /// In `price_currency`, not `currency`.
     pub price: Option<Decimal>,
     pub spark: Vec<Decimal>,
     pub composition: Option<crate::dto::Composition>,
-    /// Zero when a rate is unknown (see `fx_missing`).
     pub value: Decimal,
-    /// Zero when a rate is unknown (see `fx_missing`).
     pub invested: Decimal,
-    /// Label it with `account_currency`, never with `currency` or `price_currency`.
     pub invested_native: Decimal,
-    /// `value` or `invested` reads zero for want of a rate.
     pub fx_missing: bool,
-    /// Signed: positive means shares no lot explains, negative means more is recorded than held
-    /// (an unrecorded sale). Non-zero means the cost basis and pre-purchase history are guesses,
-    /// which the Holdings badge says. Always zero for cash.
     pub unexplained_quantity: Decimal,
-    /// With no buy recorded, the basis over the quantity, so a real position doesn't read as zero.
     pub mean_price: Decimal,
 }
 
 impl HoldingRow {
-    /// `instrument.kind` is never rewritten (it is half the natural key the next sync
-    /// re-resolves the row by). Powens reports every security as `equity`, so a tracker is
-    /// recognised by its scraped composition.
     pub fn display_kind(&self) -> &str {
         display_kind(&self.kind, self.composition.is_some())
     }
 
-    /// A cash `price` row holds an exchange rate, not a unit price.
     fn is_cash(&self) -> bool {
         self.kind == "cash"
     }
@@ -159,7 +134,6 @@ impl HoldingRow {
         }
     }
 
-    /// Differs from the instrument's when Yahoo resolves a listing quoted elsewhere.
     pub fn unit_price_currency(&self) -> &str {
         match &self.price_currency {
             Some(c) if !self.is_cash() => c,
@@ -309,9 +283,6 @@ pub async fn holdings(pool: &sqlx::PgPool, user_id: Uuid) -> Result<Vec<HoldingR
     .fetch_all(pool)
     .await?;
 
-    // Cash rows show no sparkline (their prices are FX rates), so fetch all non-cash sparklines
-    // in one round trip. The last 30 days, not 30 rows: a row count covers a different window when
-    // the feed's cadence changes.
     let mut spark_ids: Vec<Uuid> = bases
         .iter()
         .filter(|b| b.kind != "cash")
@@ -389,7 +360,6 @@ pub struct SecurityPositionRow {
     pub unexplained_quantity: Decimal,
 }
 
-/// Non-cash holdings valued today without sparklines or composition payloads, for returns.
 pub async fn security_positions(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -460,8 +430,6 @@ pub struct AccountMetaRow {
     pub provider_key: String,
 }
 
-/// Accounts with at least one valued holding today (matching `account_values_today`), without
-/// running a valuation pass when only display metadata is needed.
 pub async fn valued_account_meta(
     pool: &sqlx::PgPool,
     user_id: Uuid,
@@ -496,10 +464,7 @@ pub async fn valued_account_meta(
 pub struct PricePointRow {
     pub ts: DateTime<Utc>,
     pub unit_price: Decimal,
-    /// In the holding's account currency, the one lots are recorded in. Null when either rate is
-    /// unknown.
     pub account_price: Option<Decimal>,
-    /// In the reader's currency. Null when either rate is unknown.
     pub reporting_price: Option<Decimal>,
     pub qty: Option<Decimal>,
     pub invested: Option<Decimal>,
@@ -635,7 +600,6 @@ pub struct AccountSeriesRow {
     pub name: String,
     pub color: String,
     pub as_of: NaiveDate,
-    /// Null when the reader's currency has no rate that day.
     pub value: Option<Decimal>,
 }
 
@@ -659,16 +623,4 @@ pub async fn account_series(
         })
         .collect();
     Ok(rows)
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn display_kind_promotes_only_an_equity_with_a_composition() {
-        use super::display_kind;
-        assert_eq!(display_kind("equity", true), "etf");
-        assert_eq!(display_kind("equity", false), "equity");
-        assert_eq!(display_kind("cash", true), "cash");
-        assert_eq!(display_kind("etf", false), "etf");
-    }
 }

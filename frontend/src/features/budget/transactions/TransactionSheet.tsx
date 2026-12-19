@@ -35,7 +35,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** A phone's row has room for the name, category and amount only: the rest is here. */
 export function TransactionSheet({
   tx, showChecked, masked, onOpenCategory, onOpenTags, onToggleChecked, onClose,
 }: TransactionSheetProps) {

@@ -32,7 +32,6 @@ export function NetWorthCard({ className = "" }: { className?: string }) {
   const { data, isPending, isPlaceholderData, refetch } = useNetWorth(range);
   const excluded = useFxExcludedCount(undefined, Boolean(data?.summary.fxMissing));
   const ready = data !== undefined;
-  // No points means no accounts: a 0 € headline, gain pill and flat line would only look like data.
   const empty = ready && data.points.length === 0;
   const stale = staleClass(isPlaceholderData);
 
@@ -41,13 +40,11 @@ export function NetWorthCard({ className = "" }: { className?: string }) {
     { value: "percent", label: "%" },
   ];
 
-  // Phone: the word "Value" costs more width than it earns next to "%".
   const UNIT_OPTIONS_SHORT = [
     { value: "value", label: currencySymbol(readerCurrency) },
     { value: "percent", label: "%" },
   ];
 
-  // The legend is read off the plotted series, so it turns red with the line.
   const points = data?.points ?? [];
   const series: ChartSeries[] = [
     { name: t("dashboard.netWorth.capitalInvested"), data: points.map((p) => [p.t, numberOrNull(p.invested)]), color: FG_FAINT, dashed: true },

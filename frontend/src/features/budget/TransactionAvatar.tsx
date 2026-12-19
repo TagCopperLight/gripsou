@@ -6,7 +6,6 @@ import { tint } from "../../lib/color";
 import { CategoryIcon } from "./CategoryIcon";
 import type { Transaction } from "../../api/wire";
 
-/** Indexed, not called, to satisfy `react-hooks/static-components`. */
 const GENERIC_ICONS: Record<"lot" | "sale" | "transfer" | "out" | "in", LucideIcon> = {
   lot: TrendingUp,
   sale: TrendingDown,

@@ -186,7 +186,6 @@ async fn a_repeated_delete_id_is_one_delete(pool: PgPool) {
     assert_eq!(lot_count(&pool, holding_id).await, 0);
 }
 
-/// Every connection of a user starts its history the day before the user's earliest evidence, so an earlier lot moves it for all of them.
 #[gripsou_core::testkit::db_test]
 async fn saving_a_lot_rebuilds_every_connection_of_the_user(pool: PgPool) {
     let (user_id, conn_a) = testkit::seed_user_and_connection(&pool).await;
@@ -226,7 +225,6 @@ async fn saving_a_lot_rebuilds_every_connection_of_the_user(pool: PgPool) {
     assert_eq!(first_b, Some(lot_day - chrono::Duration::days(1)));
 }
 
-/// The preview runs in a rolled-back transaction so it can't diverge from the saved figure.
 #[gripsou_core::testkit::db_test]
 async fn preview_computes_without_writing(pool: PgPool) {
     let conn_id = seed_connection(&pool).await;

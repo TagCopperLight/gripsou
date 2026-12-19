@@ -25,7 +25,6 @@ import {
 import type { PatchResult, Transaction, WriteResult } from "../../../api/wire";
 import type { TransactionFilterQuery } from "../../../api/filter";
 
-/** The queue is all-time and includes internal transfers, which a guess can land in. */
 const QUEUE: TransactionFilterQuery = { needsReview: true, includeTransfers: true };
 
 export function ReviewMode() {
@@ -46,8 +45,6 @@ export function ReviewMode() {
   const chooser = usePopover<string>();
   const writes = useBudgetWrites();
 
-  // Remember every row as first seen: a resolved row leaves the server list, but its line and the guess Undo
-  // restores must stay. Adjusted during render (React's "adjust state on prop change"), not in an effect.
   const pendingKey = pending.map((p) => p.id).join(",");
   const [seenKey, setSeenKey] = useState("");
   if (pendingKey !== seenKey) {
@@ -67,11 +64,9 @@ export function ReviewMode() {
   const busy = accept.isPending || undo.isPending || patch.isPending || applyToDescription.isPending;
   const resolvedCount = Object.keys(state.resolved).length;
   const lines = state.order.filter((id) => state.resolved[id] || pendingById.has(id));
-  // The list is paged, so `state.total` only counts loaded rows; the server's queue size covers the rest.
   const unloaded = Math.max(0, (status?.reviewCount ?? 0) - pending.length);
   const total = state.total + unloaded;
 
-  /** Takes back a line resolved ahead of its write, unless something replaced that resolution since. */
   const rollBack = (r: Resolution) =>
     setState((s) => (s.resolved[r.tx.id] === r ? unresolve(s, r.tx.id) : s));
 
@@ -114,7 +109,6 @@ export function ReviewMode() {
     chooser.close();
   };
 
-  /** Widens a resolved line's category to rows sharing its description still in review, never one the user already settled. */
   const runApplyToOthers = (anchorId: string, categoryId: string) => {
     writes.write<WriteResult>(
       (confirm, callbacks) =>

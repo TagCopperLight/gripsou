@@ -32,7 +32,6 @@ export function FilterPanel() {
   const toggleIn = (list: string[], id: string) =>
     list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 
-  // Updater form: two batched toggles must each derive from the other's write.
   const toggleCategory = (id: string) =>
     patchFilters((prev) => ({ categoryIds: toggleIn(prev.categoryIds, id) }));
   const toggleTag = (id: string) =>

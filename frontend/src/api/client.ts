@@ -1,5 +1,3 @@
-// The bearer token lives in localStorage (remembered) or sessionStorage (not), so the user stays signed in across refreshes.
-
 import type { Body, Key, Params, Query, Res } from "./route";
 
 const TOKEN_KEY = "gripsou.token";
@@ -15,8 +13,6 @@ function loadToken(): string | null {
 let authToken: string | null = loadToken();
 let onUnauthorized: (() => void) | null = null;
 
-// A saved token is checked at startup. Until then every other answer waits, so no page shows data
-// before the user's prefs apply, or for a session the server refuses.
 let releaseAnswers = () => {};
 const sessionChecked: Promise<void> = authToken === null
   ? Promise.resolve()
@@ -35,7 +31,6 @@ export function setAuthToken(token: string | null, remember = false): void {
       (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
     }
   } catch {
-    // Storage unavailable (e.g. private mode or server-side); in-memory only.
   }
 }
 
@@ -43,7 +38,6 @@ export function getAuthToken(): string | null {
   return authToken;
 }
 
-/** A 401 to a request sent with the current token. Without a token it is just the answer; with an older one it is a previous session's late reply and must not sign out the new user. */
 export function setUnauthorizedHandler(fn: () => void): void {
   onUnauthorized = fn;
 }
@@ -54,7 +48,6 @@ function authHeaders(extra?: Record<string, string>): Record<string, string> {
   return headers;
 }
 
-/** Carries the status so callers can branch on 409/404. */
 export class ApiError extends Error {
   readonly status: number;
   readonly retryAfter: number | null;
@@ -81,7 +74,6 @@ function handle(res: Response, path: string, method: string, requestToken: strin
   }
 }
 
-/** `undefined` for 204 and for a 202 that only says "started". */
 async function bodyOf<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
   const text = await res.text();

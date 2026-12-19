@@ -8,7 +8,6 @@ type ReturnSpanProps = {
   className?: string;
 };
 
-/** Under a year it turns amber: a few months' return scaled to a year can look far bigger than it is. */
 export function ReturnSpan({ since, today, className = "text-xs" }: ReturnSpanProps) {
   const { t } = useTranslation();
   const span = spanBetween(since, today);

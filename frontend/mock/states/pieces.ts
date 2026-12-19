@@ -31,7 +31,6 @@ export type MockState = {
   id: string;
   label: string;
   pieces: Piece[];
-  /** States that can't be on together share a group, shown as one segmented control. */
   group?: string;
   option?: string;
   apply(store: Store): void;

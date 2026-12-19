@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core", "providers", "jobs", "api", "test-macros"]
+members = ["core", "providers", "jobs", "api", "test-macros", "lint"]
 
 [workspace.package]
 edition = "2024"

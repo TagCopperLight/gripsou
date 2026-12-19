@@ -9,7 +9,7 @@ type LinkModalProps = {
   title: string;
   subtitle: string;
   body: string;
-  link: string | null; // null while the token is being generated
+  link: string | null;
   error?: boolean;
   onClose: () => void;
 };

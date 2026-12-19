@@ -1,9 +1,3 @@
-//! The categorisation port: the budget AI's provider port. `core` defines it, adapters in `providers`
-//! implement it, and no vendor type crosses into `core`.
-//!
-//! The port is item-shaped, not prompt-shaped: how items become requests is each adapter's business.
-//! The core validates everything an adapter returns (`budget::ai::decide`).
-
 use async_trait::async_trait;
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
@@ -29,7 +23,6 @@ pub struct Example {
 
 #[derive(Debug, Clone)]
 pub struct CategorizeItem {
-    /// Adapters use it to match answers back; it is never sent to the model.
     pub key: Uuid,
     pub description: String,
     pub amount: Decimal,
@@ -56,7 +49,6 @@ impl CategorizeRequest {
     }
 }
 
-/// `category_id: None` is a final "nothing fits", unlike an item left without a guess.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Guess {
     pub key: Uuid,
@@ -64,7 +56,6 @@ pub struct Guess {
     pub confidence: Option<Decimal>,
 }
 
-/// `complete: false` when the provider did not report every count: the numbers are then a floor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Usage {
     pub tokens_in: i64,
@@ -92,16 +83,13 @@ impl Usage {
 
 #[derive(Debug, Clone, Default)]
 pub struct CategorizeOutput {
-    /// An item with no guess was not answered and stays in the work set.
     pub guesses: Vec<Guess>,
     pub usage: Usage,
-    /// The call stopped before every item was answered. `guesses` and `usage` still hold what was received.
     pub interrupted: Option<CategorizeError>,
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum CategorizeError {
-    /// Quota or rate limit: the run stops as `partial`.
     #[error("rate limited")]
     RateLimited,
     #[error("{0}")]
@@ -112,12 +100,10 @@ pub enum CategorizeError {
 pub trait Categorizer: Send + Sync {
     fn key(&self) -> &str;
     fn model(&self) -> &str;
-    /// How many items one `categorize` call takes. Also the run's checkpoint size.
     fn batch_size(&self) -> usize;
     async fn categorize(
         &self,
         req: &CategorizeRequest,
     ) -> Result<CategorizeOutput, CategorizeError>;
-    /// Only models the adapter can drive; fills the admin's model dropdown.
     async fn models(&self) -> Result<Vec<String>, CategorizeError>;
 }

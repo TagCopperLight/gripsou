@@ -36,7 +36,6 @@ export function staleDay(days: number): string {
   return isoDay(daysAgo(days));
 }
 
-/** Holds `cash` with no transaction, from the start of the history to today; returns the id. */
 export function addAccount(store: Store, connectionId: string, cash: number, a: Pick<AccountRow, "name" | "color" | "typeKey"> & Partial<AccountRow>): string {
   const c = connection(store, connectionId);
   if (!c) throw new Error(`no connection ${connectionId}`);
@@ -54,7 +53,6 @@ export function addRow(store: Store, categoryKey: string | null, row: Parameters
   return added;
 }
 
-/** `null` as `categoryKey` makes the AI abstain. */
 export function queue(store: Store, count: number, categoryKey: string | null, pick: (x: TxnRow) => boolean = () => true): TxnRow[] {
   const from = daysAgo(30);
   const categoryId = categoryKey === null ? null : cat(store.categories, categoryKey);

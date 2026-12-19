@@ -5,9 +5,14 @@ version.workspace = true
 license.workspace = true
 default-run = "gripsou"
 
+[lib]
+test = false
+doctest = false
+
 [[bin]]
 name = "gripsou"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 gripsou-core = { path = "../core" }

@@ -39,7 +39,6 @@ pub struct SetRoleReq {
     pub role: gripsou_core::repo::user::Role,
 }
 
-/// A secret's value is never sent, only whether it is set. `inUse` is `enabled` and `ready`.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Provider {
@@ -50,7 +49,6 @@ pub struct Provider {
     pub enabled: bool,
     pub ready: bool,
     pub in_use: bool,
-    /// The address the bank console must allow, as the server sends it: the browser's can differ.
     pub return_address: Option<String>,
     pub fields: Vec<ProviderField>,
 }
@@ -144,7 +142,6 @@ pub struct InviteLinkResp {
     pub token: String,
 }
 
-/// `provider` is the categoriser in use, switched under Providers; `model: None` is its default.
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename = "BudgetAiSettings")]
@@ -181,7 +178,6 @@ pub struct BudgetAiModelUsageDto {
     pub tokens_out: i64,
     pub price_in: Option<String>,
     pub price_out: Option<String>,
-    /// `None` when the model has no price entered.
     pub cost: Option<String>,
 }
 

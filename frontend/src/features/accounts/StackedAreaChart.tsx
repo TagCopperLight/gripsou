@@ -12,7 +12,6 @@ export type StackedSeries = {
   key?: string;
   name: string;
   color: string;
-  /** [epoch-ms, value] points; all series share the same timestamps. `null` (no rate that day) is a gap. */
   data: [number, number | null][];
 };
 

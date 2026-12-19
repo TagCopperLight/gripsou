@@ -18,17 +18,13 @@ pub struct Holding {
     pub account_color: String,
     pub account_type: String,
     pub qty: String,
-    /// Unit price, denominated in `price_currency`, not in `currency`.
     pub price: String,
-    /// The instrument's quote currency: labelling only, no amount here is in it.
     pub currency: String,
     pub price_currency: String,
-    /// The account's currency: `invested_native` and every figure on the holding's transactions are in it.
     pub account_currency: String,
     pub invested: String,
     pub invested_native: String,
     pub value: String,
-    /// `qty * price` in `price_currency`, shown when `fx_missing` leaves `value` at zero.
     pub value_native: Option<String>,
     pub gl: String,
     pub gl_pct: String,
@@ -36,7 +32,6 @@ pub struct Holding {
     pub spark: Option<Vec<String>>,
     pub composition: Option<gripsou_core::dto::Composition>,
     pub unexplained_qty: String,
-    /// Fee-inclusive mean buy price in the account's currency; the basis over the quantity when no buy is recorded.
     pub mean_price: String,
 }
 
@@ -225,8 +220,6 @@ impl PricePoint {
     }
 }
 
-/// `annualised` is a ratio per year ("0.0712"). `gain` is value + received - invested, `gain_pct` its ratio to `invested`.
-/// Each is null when a rate it needs is missing; all leave out the same holdings, counted by reason.
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ReturnFigures {
@@ -237,9 +230,7 @@ pub struct ReturnFigures {
     pub value: String,
     pub gain: Option<String>,
     pub gain_pct: Option<String>,
-    /// Left out: the recorded purchases and sales don't explain what is held.
     pub excluded_history: usize,
-    /// Left out: no exchange rate to value it today.
     pub excluded_rate: usize,
 }
 

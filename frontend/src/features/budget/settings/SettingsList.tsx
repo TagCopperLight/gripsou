@@ -5,7 +5,6 @@ import { Bone, TextBone } from "../../../ui/Skeleton";
 import { HEAD_TEXT } from "../../../ui/gridTable";
 import { withAlpha } from "../../../lib/color";
 
-/** The rows' hover fill reaches past the card's text edge by their padding, so tiles and heading line up with the card's title. */
 export function List({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <section aria-label={label} className="-mx-2">
@@ -15,7 +14,6 @@ export function List({ label, children }: { label?: string; children: ReactNode 
   );
 }
 
-/** `extra` sits over the row's end, before the chevron, for controls of its own (the reorder arrows). */
 export function ListRow({ label, tile, title, subtitle, dimmed = false, extra, onOpen }: {
   label: string;
   tile: ReactNode;
@@ -35,7 +33,6 @@ export function ListRow({ label, tile, title, subtitle, dimmed = false, extra, o
       >
         <span className={`flex min-w-0 flex-1 items-center gap-3 ${dimmed ? "opacity-70 [&>:first-child]:grayscale" : ""}`}>
           {tile}
-          {/* A phone has no room for the subtitle beside the title: cut to a few letters it says nothing, so it goes. */}
           <span className="flex w-48 shrink-0 items-center gap-2 text-sm font-medium text-fg max-md:w-auto max-md:min-w-0 max-md:flex-1">{title}</span>
           <span
             className={`min-w-0 flex-1 truncate text-xs text-fg-faint max-md:hidden ${

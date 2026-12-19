@@ -10,7 +10,6 @@ import type { BudgetSummary, Figure } from "../../../api/wire";
 
 type FigureKey = "income" | "expenses" | "net";
 
-/** `format` is fixed per figure: net can be zero or negative, where a percentage is unstable. */
 const SPEC: Record<FigureKey, { tone: string; format: "percent" | "absolute"; goodWhen: "up" | "down" }> = {
   income: { tone: "text-green", format: "percent", goodWhen: "up" },
   expenses: { tone: "text-red", format: "percent", goodWhen: "down" },
@@ -19,11 +18,8 @@ const SPEC: Record<FigureKey, { tone: string; format: "percent" | "absolute"; go
 
 const ORDER: FigureKey[] = ["income", "expenses", "net"];
 
-// From `sm` up the separator is each cell's left border. At `sm` (two columns) `not-first` would also bar the first
-// cell of the second row; at `lg` every cell but the first has a left neighbour.
 const CELL = "flex min-w-0 flex-col gap-1 border-fg/10 pr-2 sm:even:border-l sm:even:pl-4 lg:not-first:border-l lg:not-first:pl-4";
 
-// No column gap: the separator is each cell's own border and padding.
 const GRID = "grid grid-cols-1 gap-y-5 p-5 sm:grid-cols-2 lg:grid-cols-3";
 
 function FigureBones({ name }: { name: FigureKey }) {
@@ -88,7 +84,6 @@ function FigureCell({ name, figure, fxMissing, masked, stale }: {
   );
 }
 
-/** `masked`: private mode. `stale`: a previous period's summary while this one loads. */
 export function FiguresSurface({ summary, masked = false, stale = false }: {
   summary: BudgetSummary | undefined;
   masked?: boolean;

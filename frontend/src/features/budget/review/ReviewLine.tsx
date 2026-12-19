@@ -18,7 +18,6 @@ type Props = {
   onCorrect: (anchor: HTMLElement) => void;
 };
 
-/** A "no guess" row (the model abstained) can only be corrected. */
 export function ReviewLine({ tx, busy, onAccept, onCorrect }: Props) {
   const { t } = useTranslation();
   const phone = usePhone();
@@ -27,7 +26,6 @@ export function ReviewLine({ tx, busy, onAccept, onCorrect }: Props) {
 
   return (
     <div data-testid={`review-line-${tx.id}`} className={REVIEW_ROW}>
-      {/* A phone drops it: the guess below names the same category. */}
       {!phone && <TransactionAvatar tx={tx} />}
       <div className={TEXT_COL}>
         <p className="truncate text-sm font-medium uppercase text-fg">{tx.description}</p>
@@ -50,7 +48,6 @@ export function ReviewLine({ tx, busy, onAccept, onCorrect }: Props) {
           {confidence === null ? "—" : `${confidence}%`}
         </span>
       </div>
-      {/* A "no guess" row has nothing to accept: the hidden button keeps Correct in the same column. */}
       <Button
         variant="ghostStrong"
         disabled={busy || category === null}

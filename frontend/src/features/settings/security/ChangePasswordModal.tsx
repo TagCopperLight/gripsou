@@ -23,7 +23,6 @@ export function ChangePasswordModal({ onClose, onChanged }: { onClose: () => voi
   };
   const change = useChangePassword();
 
-  // The length rule is checked first, so a 400 means a wrong current password.
   const currentError = passwordError(t, change.error, "settings.account.currentPasswordIncorrect");
   const mismatch = confirm !== "" && next !== confirm;
   const canUpdate = current !== "" && next !== "" && next === confirm && !change.isPending;

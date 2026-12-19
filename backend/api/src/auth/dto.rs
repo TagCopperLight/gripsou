@@ -75,7 +75,6 @@ pub struct LoginResponse {
 
 #[derive(Debug, Serialize, TS)]
 #[serde(untagged)]
-// Built once per login and serialized at once: boxing would only add noise.
 #[allow(clippy::large_enum_variant)]
 pub enum LoginOutcome {
     Session(LoginResponse),
@@ -85,7 +84,6 @@ pub enum LoginOutcome {
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct MfaRequired {
-    /// Always true; lets the client tell this shape from a session.
     #[ts(type = "true")]
     pub mfa_required: bool,
     pub challenge: String,
@@ -157,7 +155,6 @@ pub struct ReauthTokenReq {
     pub reauth: String,
 }
 
-/// Absent during the welcome flow.
 #[derive(Deserialize, TS)]
 pub struct FactorSetupReq {
     #[ts(optional)]
@@ -193,8 +190,6 @@ impl From<gripsou_core::repo::passkey::PasskeyRow> for PasskeyInfo {
     }
 }
 
-/// A WebAuthn ceremony to run in the browser: `options` is the
-/// `publicKey` member, as `@simplewebauthn/browser` takes it.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PasskeyOptions {

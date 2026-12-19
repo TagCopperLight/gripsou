@@ -16,9 +16,7 @@ export function SettingsLayout() {
 
   return (
     <div className="flex min-h-full flex-col md:flex-row">
-      {/* A phone shows the section list on its own page (`SettingsHome`), and each section under a way back to it. */}
       {current && (
-        // The way back shares the sync button's 32px line; the title then sits as far from the first surface as on other pages.
         <div className="pb-5 md:hidden">
           <Link
             to="/settings"
@@ -31,7 +29,6 @@ export function SettingsLayout() {
         </div>
       )}
 
-      {/* Stays in view while the page scrolls, where it starts (under the main area's top padding). */}
       <div className="hidden md:sticky md:top-6 md:block md:self-start">
         <SettingsSidebar />
       </div>
@@ -42,7 +39,6 @@ export function SettingsLayout() {
   );
 }
 
-/** Phones only: a wider screen goes straight to the first section (the index route redirects). */
 export function SettingsHome() {
   const { t } = useTranslation();
   const phone = usePhone();

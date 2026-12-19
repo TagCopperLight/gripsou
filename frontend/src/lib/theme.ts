@@ -1,5 +1,3 @@
-// Literal token values for what cannot read `var(--…)`: ECharts draws to a canvas.
-// Read from the stylesheet's `@theme` block, the one place they are written.
 import css from "../index.css?raw";
 
 function token(name: string): string {

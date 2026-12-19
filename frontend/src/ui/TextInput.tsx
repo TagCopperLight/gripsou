@@ -5,7 +5,6 @@ const SIZES = {
   md: "h-9.5 w-full rounded-xl px-3.5 py-2.25",
 };
 
-/** The ring is drawn inside the box: outside it, the rounded edge would show through at the corners. */
 export function TextInput({
   className = "",
   danger = false,

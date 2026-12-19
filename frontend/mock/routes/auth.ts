@@ -4,7 +4,6 @@ import type { Store } from "../store.ts";
 
 const TOKEN = "mock";
 
-/** Null resets a setting to its default; the avatar has none, so null removes it. */
 function patchPrefs(prefs: UserPrefs, patch: UpdatePrefsReq): UserPrefs {
   const sent = Object.entries(patch).map(([key, value]) => [key, value ?? DEFAULT_PREFS[key as keyof UserPrefs]]);
   const { avatar, ...rest }: UserPrefs = { ...prefs, ...Object.fromEntries(sent) };
@@ -13,31 +12,26 @@ function patchPrefs(prefs: UserPrefs, patch: UpdatePrefsReq): UserPrefs {
 
 const RECOVERY_CODES = ["k7qm-2xd9", "p4wn-8rtc", "h3vb-6yle", "z9fa-1mks", "c2tj-7gqp", "n8re-4wvd", "u5xh-3bnz", "f6ly-9cpa", "m1gs-5kte", "w4dq-2jhr"];
 
-/** Placeholder: no authenticator should scan it. */
 const QR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/><path d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0z" fill="#000"/><path d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z" fill="#fff"/><path d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2zM9 2h2v2H9zM8 8h5v1H8zM10 10h3v3h-3zM15 9h2v4h-2zM9 15h4v2H9zM15 15h4v4h-4z" fill="#000"/></svg>`;
 
 const WRONG = "wrong";
 
-/** The mock never checks what the browser signs. */
 const CHALLENGE = "bW9jay1jaGFsbGVuZ2U";
 
 export function authRoutes(r: Router<Store>): void {
   r.route("GET /auth/me", ({ store }) => store.user);
   r.route("GET /auth/sessions", ({ store }) => store.sessions);
   r.route("GET /auth/mfa/status", ({ store }) => store.mfa);
-  // "expired" is refused, "reset…" resets the password, any other is an invite.
   r.route("GET /auth/token/:token", ({ store, params }) =>
     params.token === "expired" ? fail(404, "not found")
     : params.token.startsWith("reset") ? { type: "reset", email: store.user.email }
     : { type: "invite", email: null },
   );
-  // "@taken.example" is in use.
   r.route("POST /auth/invite/:token/redeem", ({ store, body: { name, email } }) => {
     if (email.endsWith("@taken.example")) return fail(409, "email in use");
     store.user = { ...store.user, name, email, welcomeDone: false };
     return { token: TOKEN, user: store.user };
   });
-  // The code "wrong" is refused.
   r.route("GET /setup", ({ store }) => ({ needed: store.setupNeeded }));
   r.route("POST /setup", ({ store, body: { code, name, email } }) => {
     if (!store.setupNeeded) return fail(404, "setup is closed");
@@ -61,13 +55,11 @@ export function authRoutes(r: Router<Store>): void {
     return store.user;
   });
 
-  // Any credentials sign in, except the password "wrong".
   r.route("POST /auth/login", ({ store, body }) =>
     body.password === WRONG ? fail(401, "invalid email or password")
     : store.loginMfa ? { mfaRequired: true, challenge: "mock-challenge" }
     : { token: TOKEN, user: store.user },
   );
-  // The code 000000 and the backup code "wrong" are refused.
   r.route("POST /auth/login/verify", ({ store, body: { totp, recoveryCode } }) => {
     if (totp === "000000" || recoveryCode === WRONG) return fail(400, "wrong code");
     return { token: TOKEN, user: store.user };

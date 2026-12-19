@@ -351,7 +351,6 @@ async fn finishing_writes_need_the_lock_they_release(pool: PgPool) -> anyhow::Re
     mark_synced_error(&pool, conn, "late").await?;
     assert_eq!(status(&pool, conn).await, "ok");
 
-    // A refresh failing after the awaiting-timeout fallback claimed the sync must not release its lock.
     begin_await(&pool, user_id, conn).await?;
     begin_sync(&pool, user_id, conn).await?;
     mark_refresh_failed(&pool, conn, "refresh failed").await?;

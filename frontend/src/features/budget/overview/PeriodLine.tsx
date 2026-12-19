@@ -11,7 +11,6 @@ import { LoadingFrame } from "../../../ui/LoadingFrame";
 import { Bone, Skeleton } from "../../../ui/Skeleton";
 
 type PeriodLineProps = {
-  /** `undefined` while the default (latest month with data) loads. */
   period: Period | undefined;
   privacy: Privacy;
   canStepBack: boolean;
@@ -53,7 +52,6 @@ export function PeriodLine({
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {/* A phone keeps the eye on the picker's line: the picker gives up its spare width. */}
       <LoadingFrame loading={period === undefined} className="flex flex-wrap items-center gap-3 max-md:min-w-0 max-md:flex-1 max-md:flex-nowrap">
         {period?.mode === "range" ? (
           <span className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2 max-md:min-w-0 max-md:flex-1 max-md:justify-between">

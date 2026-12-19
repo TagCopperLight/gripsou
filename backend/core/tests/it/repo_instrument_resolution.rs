@@ -39,7 +39,6 @@ async fn set_symbol_writes_meta_and_leaves_identity_alone(pool: PgPool) {
             .fetch_one(&pool)
             .await
             .unwrap();
-    // `(kind, symbol)` is the natural key the next sync looks this row up by.
     assert_eq!(kind, "equity", "kind is the provider's, untouched");
     assert_eq!(symbol.as_deref(), Some("PUST"), "symbol untouched");
     assert_eq!(meta["yahoo_symbol"].as_str(), Some("PUST.PA"));
@@ -79,7 +78,6 @@ fn equity_ref(symbol: &str) -> InstrumentRef {
     }
 }
 
-/// If price or composition passes rewrote `symbol` or `kind`, the next sync would duplicate the instrument and ingest's close loop would zero the original position.
 #[gripsou_core::testkit::db_test]
 async fn symbol_only_instrument_survives_resolution_and_composition(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();

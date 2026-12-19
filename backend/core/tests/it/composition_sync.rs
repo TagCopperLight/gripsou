@@ -58,7 +58,6 @@ async fn stores_composition_without_touching_the_natural_key(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
-    // `kind` is half the natural key the next sync resolves this row by, so the scrape must not relabel it.
     assert_eq!(row.kind, "equity", "provider kind left intact");
     assert_eq!(row.meta["composition"]["countries"][0]["country"], "US");
 
@@ -95,7 +94,6 @@ async fn marks_unresolved_when_no_tracker(pool: PgPool) {
 
 #[gripsou_core::testkit::db_test]
 async fn marks_unresolved_when_composition_empty(pool: PgPool) {
-    // Symbol resolves but the page has no breakdown: must not be stamped `etf`.
     let conn_id = testkit::seed_one_equity(&pool).await;
 
     let provider = one(MockComp {
@@ -133,7 +131,6 @@ impl CompositionProvider for FailingResolve {
     }
 }
 
-// An unavailable source is not "no composition": the instrument stays eligible.
 #[gripsou_core::testkit::db_test]
 async fn an_unavailable_source_is_a_failure_not_an_unresolved_mark(pool: PgPool) {
     let conn_id = testkit::seed_one_equity(&pool).await;

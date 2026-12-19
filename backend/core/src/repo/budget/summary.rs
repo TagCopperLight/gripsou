@@ -1,6 +1,3 @@
-//! The one aggregation behind the Budget Overview, at day grain: a month and a custom range share one code
-//! path, and month bucketing stays in `budget::overview::calc` where the boundary rule is testable.
-
 use chrono::NaiveDate;
 use uuid::Uuid;
 
@@ -8,8 +5,6 @@ use crate::budget::overview::calc::DayCategoryRow;
 use crate::budget::vocab::CategoryKind;
 use crate::error::CoreError;
 
-/// Both `/api/budget/summary` and `/api/budget/trend` project this result, so they cannot disagree about a
-/// month they both cover.
 pub async fn day_category_totals(
     pool: &sqlx::PgPool,
     user_id: Uuid,

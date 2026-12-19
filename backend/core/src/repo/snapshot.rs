@@ -1,5 +1,3 @@
-//! Stamping deletes any derived `holding_backfill` row for the same day: synced truth wins.
-
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use uuid::Uuid;

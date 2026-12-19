@@ -1,5 +1,3 @@
-//! Written only by `logs::writer`, purged by the daily `logs` sweep.
-
 use crate::error::CoreError;
 use crate::logs::LogLine;
 

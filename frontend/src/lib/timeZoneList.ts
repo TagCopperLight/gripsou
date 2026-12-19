@@ -1,4 +1,3 @@
-/** Big cities, about one per offset, plus France's overseas zones: all 400 browser names would make the list unusable. */
 const TIME_ZONES = [
   "Pacific/Honolulu", "America/Anchorage", "America/Los_Angeles", "America/Denver",
   "America/Chicago", "America/Mexico_City", "America/New_York", "America/Toronto",
@@ -51,7 +50,6 @@ function offset(zone: string, at: Date): { minutes: number; label: string } {
   return { minutes, label: `UTC${name.slice(3)}` };
 }
 
-/** The saved zone is kept even if not a main one, so the picker never shows a value it doesn't list. */
 export function timeZoneOptions(current: string, language = "en", at = new Date()): { value: string; label: string }[] {
   return [...new Set([...TIME_ZONES, current])]
     .map((zone) => {

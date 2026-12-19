@@ -1,6 +1,3 @@
-// Symbols are display only: the backend stores and converts by ISO code.
-// An unlisted code renders as itself.
-
 export const CURRENCIES: { code: string; label: string }[] = [
   { code: "EUR", label: "EUR (€)" },
   { code: "USD", label: "USD ($)" },

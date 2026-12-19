@@ -37,8 +37,6 @@ type Column = {
   pad: string;
 };
 
-// Only the asset column grows; the others have floors, so searching or filtering never moves a column. Below the sum of the floors the table scrolls sideways.
-// A phone keeps the asset and its value, with the gain under the value.
 const COLUMNS: Column[] = [
   { labelKey: "dashboard.holdings.columns.asset", align: "left", sort: "asset", track: { min: "220px", max: "3fr", phone: { min: "0px", max: "1fr" } }, pad: "pl-3 pr-4" },
   { labelKey: "dashboard.holdings.columns.quantity", align: "right", sort: "qty", track: { min: "96px", max: "max-content", phone: null }, pad: `pr-4 ${PHONE_HIDDEN}` },
@@ -84,7 +82,6 @@ export function HoldingsCard({ className = "" }: HoldingsCardProps) {
           </CardTitle>
           <label className="flex w-full items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 has-disabled:opacity-40 md:w-64">
             <Search className="size-4 text-fg-faint shrink-0" />
-            {/* The label dims as a whole: the input mustn't dim a second time inside it. */}
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -171,7 +168,6 @@ export function HoldingsCard({ className = "" }: HoldingsCardProps) {
               const h = line.holdings[0];
               const up = Number(h.gl) >= 0;
               const hasPnl = h.kind !== "cash";
-              // No rate: the value is zero, so a gain would be invented.
               const showPnl = hasPnl && !line.fxMissing;
               const accountName = line.account?.name ?? t("dashboard.holdings.multipleAccounts");
               return (
@@ -204,7 +200,6 @@ export function HoldingsCard({ className = "" }: HoldingsCardProps) {
                             ticker={h.ticker}
                             className="size-8 rounded-lg text-[13px]"
                           />
-                          {/* The ring keeps the dot from disappearing into a light logo. */}
                           <span
                             data-testid="gap-dot"
                             className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-amber ring-2 ring-surface"
@@ -326,7 +321,6 @@ export function HoldingsCard({ className = "" }: HoldingsCardProps) {
   );
 }
 
-/** The table's body can't hold a `Skeleton`, so each row pulses on its own and is hidden from screen readers. */
 function HoldingRowsSkeleton() {
   return [56, 40, 48, 32].map((w) => (
     <tr key={w} role="row" aria-hidden className={`${ROW_CELLS} motion-safe:animate-pulse`}>

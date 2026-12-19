@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 export type SegmentedOption<T extends string> = {
   value: T;
   label: ReactNode;
-  /** An attention state, not a selection state (Budget's amber Review segment). */
   className?: string;
 };
 

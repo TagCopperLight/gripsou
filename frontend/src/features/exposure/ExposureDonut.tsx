@@ -23,9 +23,7 @@ type ExposureDonutProps = {
   centerLabel?: string;
   loading?: boolean;
   placeholder?: ReactNode;
-  /** How many holdings `total` leaves out for want of an exchange rate (0 when unknown): asterisk on the total, footnote under the card. */
   fxExcluded?: number;
-  /** Private mode masks the amounts (the shares stay). When given, they follow an eye above several donuts; otherwise the card carries its own. */
   masked?: boolean;
   minSlice?: number;
   className?: string;
@@ -34,7 +32,6 @@ type ExposureDonutProps = {
 const childKey = (parent: string, child: string) => `${parent}/${child}`;
 const parentOf = (key: string) => key.split("/")[0];
 
-// Hover dims by opacity, not colour, so a faded slice keeps its hue and the striped leftover its stripes.
 const DONUT_DIM = 0.3;
 const LEGEND_DIM = 0.45;
 
@@ -60,7 +57,6 @@ export function ExposureDonut({
   const hole = nested ? 0.5 : 0.62;
   const blank = !items.some((i) => (i.share ?? 0) > 0);
 
-  // Hovering a child also lights its parent and its row; siblings fade.
   const activeParent = active === null ? null : parentOf(active);
   const isLit = (key: string) => {
     if (active === null) return true;
@@ -73,7 +69,6 @@ export function ExposureDonut({
     background: item.other ? STRIPE_CSS : item.color,
   });
 
-  // The outer ring follows the inner one slice for slice: an item without children fills its stretch with itself.
   const outer = useMemo(
     () =>
       items.flatMap((i) =>
@@ -133,7 +128,6 @@ export function ExposureDonut({
 
   const amount = (item: DonutItem) => item.value ?? (item.share ?? 0) * total;
 
-  // Every row shares column widths (in `ch` of the mono font) so shares and amounts line up.
   const amountCh = useMemo(() => {
     const all = items.flatMap((i) => [i, ...(i.children ?? [])]);
     return all.length === 0
@@ -185,7 +179,6 @@ export function ExposureDonut({
         <div className={`mt-3 flex flex-col items-center gap-4 ${wide ? "md:flex-row md:items-start md:gap-8" : "lg:flex-row lg:items-start lg:gap-4"}`}>
           <div className={`relative shrink-0 ${wide ? "size-64" : "size-50"}`}>
             <ReactECharts option={option} onEvents={onEvents} style={{ height: "100%", width: "100%" }} />
-            {/* Kept inside the hole: a long name wraps, then is cut, rather than running over the ring. */}
             <div
               className="pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center"
               style={{ width: `${hole * 72}%` }}

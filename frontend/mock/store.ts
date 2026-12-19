@@ -1,14 +1,10 @@
-// The review mode's in-memory database, built fresh by `createStore`.
-
 import type { AiStatus, BudgetAiUsage, LotSuggestion, Provider, ProviderField, SyncHealth } from "../src/api/wire.ts";
 import { baseData, type BaseData } from "./data/base.ts";
 import { REGISTRY, onByDefault, settle } from "./data/backend.ts";
 import type { Fault } from "./faults.ts";
 
 export type Store = BaseData & {
-  /** Secrets are never kept: a secret field only says whether it is set. */
   providers: Provider[];
-  /** `null` is the categoriser's default model. */
   aiModel: string | null;
   aiUsage: BudgetAiUsage;
   aiStatus: AiStatus;
@@ -21,7 +17,6 @@ export type Store = BaseData & {
   faults: Fault[];
 };
 
-/** Absent is unset; a secret is a boolean. JEV's key is saved and switched on, as an instance using the AI. */
 const SAVED_KEYS: Record<string, Record<string, string | boolean>> = {
   powens: { client_id: "48211093", domain: "myapp-sandbox.biapi.pro", client_secret: true },
   jev: { api_key: true },

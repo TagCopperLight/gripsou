@@ -5,7 +5,6 @@ import type { TokenInfo } from "../api/wire";
 
 type Guard = { status: "loading" | "valid"; info: TokenInfo | null };
 
-/** Any failure sends the user to `/`; until the token is valid the form stays off. */
 export function useTokenGuard(token: string): Guard {
   const navigate = useNavigate();
   const [guard, setGuard] = useState<Guard>({ status: "loading", info: null });

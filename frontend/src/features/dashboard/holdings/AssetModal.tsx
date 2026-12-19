@@ -38,13 +38,6 @@ import { FG_FAINT, GREEN } from "../../../lib/theme";
 import { ColorSquare } from "../../../ui/ColorSquare";
 import { usePhone } from "../../../ui/usePhone";
 
-// Four currency domains show here and must never be collapsed into one "native" currency:
-// - Reporting (`users.prefs.currency`): capital invested, current value, total P/L, weight of net worth.
-// - Price (`holding.priceCurrency`, the currency of the `price` row, not necessarily `holding.currency`: Powens may say EUR while Yahoo resolves a GBP listing): the asset-mode chart, its header figure and gain.
-// - Amount (`holding.accountCurrency`): mean price per share (`lot_basis`, fee-inclusive), the purchase table, and the purchases chart (`PricePoint.accountPrice`, `PricePoint.invested`).
-// - Reporting again, behind the chart's unit switch: redrawn from `PricePoint.reportingPrice`, so its gain includes the currency's own move.
-// `holding.currency` is the quote currency: it labels identity, never an amount here.
-
 
 type Mode = "asset" | "purchases";
 
@@ -80,9 +73,7 @@ export function AssetModal({ holding, netWorth, onClose, onRecordLots }: AssetMo
   const up = Number(holding.gl) >= 0;
   const chartCurrency = mode === "asset" ? holding.priceCurrency : holding.accountCurrency;
   const offered = reportingOffered(chartCurrency, reader, prices);
-  // Private mode: the purchases chart plots the position's own value, so it shows in % only.
   const percentOnly = masked && mode === "purchases";
-  // A tab that doesn't offer the choice never leaves the switch on it.
   const shownUnit: ChartUnit = percentOnly ? "percent" : unit === "reporting" && !offered ? "value" : unit;
   const inReporting = shownUnit === "reporting";
   const shownCurrency = inReporting ? reader : chartCurrency;
@@ -136,7 +127,6 @@ export function AssetModal({ holding, netWorth, onClose, onRecordLots }: AssetMo
             { value: "purchases", label: t("dashboard.assetModal.purchases") },
           ]}
         />
-        {/* A phone has no room beside the truncated name: the eye joins the close button. */}
         <div className="flex items-center gap-3">
           {phone && eye}
           <button
@@ -151,14 +141,11 @@ export function AssetModal({ holding, netWorth, onClose, onRecordLots }: AssetMo
       </HoldingModalHeader>
 
       <div ref={body} className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 pt-0 md:p-6 md:pt-0">
-        {/* Side by side from xl (chart at least ~580 px beside the 512 px column). */}
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <LoadingFrame loading={pricesLoading} className="flex min-w-0 flex-col rounded-2xl bg-surface-2 p-4 md:p-5 xl:flex-1">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
               <span className="text-fg-faint text-sm">{chartLabel}</span>
-              {/* headerValue and gainAbs follow the chart: price domain in asset mode, amount domain in purchases mode. */}
-              {/* The asset's own price is known up front; the position's value and gains come from the prices. */}
               {pricesLoading && mode === "purchases" ? (
                 <Skeleton>
                   <TextBone text="text-2xl" className="w-36" />
@@ -173,7 +160,6 @@ export function AssetModal({ holding, netWorth, onClose, onRecordLots }: AssetMo
               )}
               {pricesLoading ? (
                 <Skeleton>
-                  {/* The pill's own height: a text-sm line and its py-1. */}
                   <Bone className="h-7 w-44 rounded-lg" />
                 </Skeleton>
               ) : (
@@ -284,7 +270,6 @@ function StatsSurface({
           <MaskedMoney masked={masked} value={holding.invested} />
         </Stat>
         <Stat label={t("dashboard.assetModal.currentValue")}>
-          {/* No rate: the converted value is zero, so show the worth in its own currency, marked, as the Holdings table does. */}
           {holding.fxMissing && holding.valueNative !== null ? (
             <>
               <MaskedMoney masked={masked} value={holding.valueNative} currency={holding.priceCurrency} className="text-fg-dim" />
@@ -369,7 +354,6 @@ function AboutSurface({
   );
 }
 
-// Fixed tracks like every grid table (see `gridTable.ts`).
 const HISTORY_TRACKS: Track[] = [
   { min: "150px", max: "1fr" },
   { min: "64px", max: "max-content" },
@@ -377,7 +361,6 @@ const HISTORY_TRACKS: Track[] = [
   { min: "108px", max: "max-content" },
 ];
 
-/** `currency` is the account's: amount and unit_price are amount-domain. */
 function PurchaseHistorySurface({
   purchases,
   currency,
@@ -444,7 +427,6 @@ function PurchaseHistorySurface({
   );
 }
 
-/** The table's body can't hold a `Skeleton`, so each row pulses on its own and is hidden from screen readers. */
 function HistoryRowsSkeleton() {
   return Array.from({ length: 3 }, (_, i) => (
     <tr key={i} role="row" aria-hidden className={`${ROW_CELLS} motion-safe:animate-pulse`}>

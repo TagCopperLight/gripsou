@@ -51,7 +51,6 @@ export function SettingsAccount() {
   const revokeSession = useRevokeSession();
   const revokeOthers = useRevokeOtherSessions();
   const hasOthers = sessions.some((s) => !s.current);
-  // A phone has no room beside the card title: the button goes under the list.
   const phone = usePhone();
   const revokeOthersButton = (className: string) => (
     <Button
@@ -176,7 +175,6 @@ export function SettingsAccount() {
         title={t("settings.account.sessions")}
         action={hasOthers && !phone && revokeOthersButton("-my-2")}
       >
-        {/* There is always at least this session. */}
         {sessionsQuery.isPending && <SessionsSkeleton />}
         {sessionsQuery.isError && (
           <CardError onRetry={() => sessionsQuery.refetch()} className="h-32" />

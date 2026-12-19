@@ -2,7 +2,7 @@ use gripsou_core::budget::vocab::AiRunOutcome;
 use gripsou_core::testkit::seed_user_and_connection;
 use std::collections::BTreeMap;
 
-use gripsou_core::budget::ai_cost::usage_report;
+use gripsou_core::budget::ai_cost::{cost_of, usage_report};
 use gripsou_core::categorize::Usage;
 use gripsou_core::repo::budget::ai::{finish_run, record_usage, start_run, usage_by_model};
 use gripsou_core::repo::settings::{ModelPrice, budget_ai_prices, set_budget_ai_prices};
@@ -11,7 +11,6 @@ use sqlx::PgPool;
 use std::str::FromStr;
 use uuid::Uuid;
 
-/// `None` is a count the provider did not report.
 struct Run {
     model: &'static str,
     tokens_in: Option<i64>,
@@ -56,7 +55,6 @@ async fn prices_round_trip_and_default_to_empty(pool: PgPool) -> anyhow::Result<
     set_budget_ai_prices(&pool, &prices).await?;
     assert_eq!(budget_ai_prices(&pool).await?, prices);
 
-    // Stored as decimal strings, never JSON numbers.
     let raw: serde_json::Value =
         sqlx::query_scalar("select budget_ai_prices from app_settings where id = 1")
             .fetch_one(&pool)
@@ -164,7 +162,6 @@ async fn report_prices_known_models_only(pool: PgPool) -> anyhow::Result<()> {
     assert_eq!(jev.runs_without_usage, 1);
     assert_eq!(jev.tokens_in, 9_495_459);
     assert_eq!(jev.tokens_out, 4_484_808);
-    // 9.495459 * 0.042 + 4.484808 * 0.1 = 0.398809278 + 0.4484808 = 0.847290078
     assert_eq!(jev.cost, Some(d("0.847290078")));
     assert_eq!(report.total_cost, d("0.847290078"));
     Ok(())
@@ -186,4 +183,15 @@ async fn a_run_with_one_unreported_call_counts_as_without_usage(
     assert_eq!(rows[0].tokens_in, 500, "the known calls still count");
     assert_eq!(rows[0].tokens_out, 50);
     Ok(())
+}
+
+#[test]
+fn cost_is_per_million_tokens() {
+    let p = ModelPrice {
+        input: Decimal::new(10, 2),
+        output: Decimal::new(40, 2),
+    };
+    assert_eq!(cost_of(1_000_000, 500_000, &p), Decimal::new(30, 2));
+    assert_eq!(cost_of(0, 0, &p), Decimal::ZERO);
+    assert_eq!(cost_of(1, 0, &p), Decimal::new(1, 7));
 }

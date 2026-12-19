@@ -18,12 +18,10 @@ export function Skeleton({ className = "", children }: { className?: string; chi
   );
 }
 
-/** `className` gives size and shape; the `bone` class is in a lower layer, so `rounded-full` wins. */
 export function Bone({ className = "", style }: { className?: string; style?: CSSProperties }) {
   return <span aria-hidden className={`bone block ${className}`} style={style} />;
 }
 
-/** A line box of the text's own size with a bone as tall as its letters, so the replacing line is exactly as high. */
 export function TextBone({ text, className = "", style }: { text: string; className?: string; style?: CSSProperties }) {
   return (
     <span className={`flex h-lh items-center ${text}`}>
@@ -40,7 +38,6 @@ export function ChartBone({ className = "", style }: { className?: string; style
   );
 }
 
-/** A `Skeleton` (a `div`) cannot sit between table rows, so each row pulses itself and is hidden from assistive tech; the caller marks the table `aria-busy`. */
 export function BoneRows({ rows, className = "", children }: {
   rows: number;
   className?: string;

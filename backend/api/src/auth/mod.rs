@@ -1,5 +1,3 @@
-//! Opaque tokens (sessions, challenges, invite and reset links) are random strings given to the client once; only their SHA-256 hash is stored.
-
 pub mod account;
 pub mod challenge;
 pub mod client;
@@ -36,7 +34,6 @@ pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-/// [`hash_token`], base64url-encoded, for the `invite_token.token` text column.
 pub fn hash_token_str(token: &str) -> String {
     URL_SAFE_NO_PAD.encode(hash_token(token))
 }
@@ -73,20 +70,4 @@ pub(crate) fn routes() -> Routes {
         .get("/auth/sessions", account::list_sessions)
         .delete("/auth/sessions", account::revoke_other_sessions)
         .delete("/auth/sessions/{id}", account::revoke_session)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn generated_tokens_are_unique_and_hash_stably() {
-        let a = generate_token();
-        let b = generate_token();
-        assert_ne!(a, b);
-        assert!(a.len() >= 40);
-        assert_eq!(hash_token(&a), hash_token(&a));
-        assert_eq!(hash_token(&a).len(), 32);
-        assert_ne!(hash_token(&a), hash_token(&b));
-    }
 }

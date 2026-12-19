@@ -1,0 +1,14 @@
+[package]
+name = "gripsou-lint"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "gripsou-lint"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+ra-ap-rustc_lexer = "0.191.0"

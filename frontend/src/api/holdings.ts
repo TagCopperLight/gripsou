@@ -63,7 +63,7 @@ export function useHoldingLots(id: string) {
 export function useLotSuggestions(id: string) {
   return useQuery({
     queryKey: keys.holdingLotSuggestions(id),
-    retry: false, // optional suggestions: fall back to the empty form fast
+    retry: false,
     queryFn: ({ signal }) => api("GET /holdings/:id/lots/suggestions", { params: { id }, signal }),
   });
 }

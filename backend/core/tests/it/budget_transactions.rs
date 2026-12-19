@@ -127,7 +127,6 @@ fn pea_account(external_id: &str) -> gripsou_core::dto::CanonicalAccount {
     }
 }
 
-/// Hidden on any account: TR's trades land on a checking account.
 #[gripsou_core::testkit::db_test]
 async fn hides_buy_and_sell_on_every_account_but_shows_other_cash(
     pool: PgPool,
@@ -218,7 +217,6 @@ async fn a_search_does_not_resurrect_buys(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Hand-entered lots have no provider row, so they must still show.
 #[gripsou_core::testkit::db_test]
 async fn lots_appear_on_the_transactions_list(pool: PgPool) {
     let conn_id = seed_connection(&pool).await;

@@ -7,7 +7,6 @@ import { KeyFieldList } from "./KeyFields";
 import { AiModelField } from "./AiModelField";
 import { useSaveKey } from "./useSaveKey";
 
-/** A provider's keys, and what else it is set up with: a bank's return address, a categoriser's model. Each field saves on its own. */
 export function ProviderModal({ provider, onClose }: { provider: Provider; onClose: () => void }) {
   const { t } = useTranslation();
   const save = useSaveKey()(provider.key);

@@ -5,7 +5,6 @@ export type Resolution = {
   outcome: "kept" | "corrected" | "applied";
   categoryId: string;
   categoryName: string;
-  /** Nothing is offered until the server has said, nor when it is 0. */
   sameCount?: number;
   appliedTo?: number;
 };

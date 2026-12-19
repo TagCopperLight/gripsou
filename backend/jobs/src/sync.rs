@@ -1,6 +1,3 @@
-//! One connection's sync: claiming its lock, running it supervised, and
-//! starting it the way its provider refreshes.
-
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
@@ -38,7 +35,6 @@ impl Trigger {
     }
 }
 
-/// Created where the sync is spawned, so a sync started by a request is a child of its `request` span. `provider` is recorded once read.
 fn sync_span(user_id: Uuid, connection_id: Uuid, trigger: Trigger) -> tracing::Span {
     tracing::info_span!(
         "sync",
@@ -70,7 +66,6 @@ fn granted(outcome: &BeginSync, user_id: Uuid, connection_id: Uuid, trigger: Tri
     false
 }
 
-/// Connections a webhook reached while they were syncing. The webhook says the provider holds newer data than that sync may have read, so one more sync runs when it ends.
 fn resyncs() -> MutexGuard<'static, HashSet<Uuid>> {
     static RESYNCS: OnceLock<Mutex<HashSet<Uuid>>> = OnceLock::new();
     RESYNCS
@@ -79,7 +74,6 @@ fn resyncs() -> MutexGuard<'static, HashSet<Uuid>> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
-/// Booked before claiming: a sync ending between a refused claim and a later booking would never see it.
 pub(crate) async fn sync_for_webhook(db: Db, deps: Arc<Deps>, user_id: Uuid, connection_id: Uuid) {
     resyncs().insert(connection_id);
     match claim(&db, user_id, connection_id, Trigger::Webhook).await {
@@ -88,7 +82,6 @@ pub(crate) async fn sync_for_webhook(db: Db, deps: Arc<Deps>, user_id: Uuid, con
     }
 }
 
-/// The only way into a sync, which releases the lock however it ends.
 pub(crate) struct Claimed {
     user_id: Uuid,
     connection_id: Uuid,
@@ -116,7 +109,6 @@ pub(crate) async fn claim(
     if !granted(&outcome, user_id, connection_id, trigger) {
         return None;
     }
-    // This sync reads the provider after any webhook booked so far.
     resyncs().remove(&connection_id);
     Some(Claimed {
         user_id,
@@ -126,7 +118,6 @@ pub(crate) async fn claim(
 }
 
 impl Claimed {
-    /// Runs in a `sync` span that is a child of the current one. The handle says whether the data was ingested.
     pub(crate) fn spawn(self, db: Db, deps: Arc<Deps>) -> tokio::task::JoinHandle<bool> {
         let Claimed {
             user_id,
@@ -170,7 +161,6 @@ fn failure(step: &'static str, error: impl Into<String>) -> SyncFailure {
     }
 }
 
-/// Logs exactly one `sync finished`, a panic or timeout included (`failed_step` is `panic` or `timeout`): the task is stopped and the lock released.
 async fn supervise(db: Db, deps: Arc<Deps>, connection_id: Uuid) -> bool {
     let started = std::time::Instant::now();
     let limit = deps.time_limit;
@@ -179,13 +169,10 @@ async fn supervise(db: Db, deps: Arc<Deps>, connection_id: Uuid) -> bool {
     let mut handle = tokio::spawn(task.in_current_span());
     let (step, message, error) = match tokio::time::timeout(limit, &mut handle).await {
         Ok(Ok(ok)) => return ok,
-        // The panic payload is in JoinError's Display.
         Ok(Err(e)) => ("panic", "sync crashed", e.to_string()),
         Err(_) => {
-            // Dropping the handle would leave the task running.
             handle.abort();
             match handle.await {
-                // It finished before the abort landed and already released the lock.
                 Ok(ok) => return ok,
                 Err(e) if e.is_panic() => ("panic", "sync crashed", e.to_string()),
                 Err(_) => {
@@ -201,7 +188,6 @@ async fn supervise(db: Db, deps: Arc<Deps>, connection_id: Uuid) -> bool {
             "sync failure not recorded"
         );
     }
-    // The sync-history line: keep its shape (jobs/tests/sync_log.rs).
     tracing::error!(
         outcome = "failed",
         failed_step = step,
@@ -212,20 +198,17 @@ async fn supervise(db: Db, deps: Arc<Deps>, connection_id: Uuid) -> bool {
     false
 }
 
-/// Only [`supervise`] calls it.
 async fn run_sync_logged(db: &Db, connection_id: Uuid, deps: &Deps) -> bool {
     let started = std::time::Instant::now();
     tracing::info!("sync started");
     match run_sync(db, connection_id, deps).await {
         Ok(s) => {
-            // If this write fails, the data is committed but the connection shows a spinner until restart.
             if let Err(e) = connection::mark_synced_ok(db, connection_id).await {
                 tracing::error!(
                     error = %error_chain(&e),
                     "sync lock not released"
                 );
             }
-            // The sync-history line: keep its shape (jobs/tests/sync_log.rs).
             tracing::info!(
                 outcome = "ok",
                 duration_ms = started.elapsed().as_millis() as u64,
@@ -246,7 +229,6 @@ async fn run_sync_logged(db: &Db, connection_id: Uuid, deps: &Deps) -> bool {
                     "sync failure not recorded"
                 );
             }
-            // The sync-history line: keep its shape (jobs/tests/sync_log.rs).
             tracing::error!(
                 outcome = "failed",
                 failed_step = f.step,
@@ -291,7 +273,6 @@ async fn run_sync(db: &Db, connection_id: Uuid, deps: &Deps) -> Result<IngestSum
         duration_ms = t.elapsed().as_millis() as u64,
         "provider fetch finished"
     );
-    // Bank websites are listed by hand (`powens/institutions.rs`): this is how a missing bank gets noticed.
     if gripsou_providers::registry::institution_domain(&provider_key, &result.institution.key)
         .is_none()
     {
@@ -320,7 +301,6 @@ async fn run_sync(db: &Db, connection_id: Uuid, deps: &Deps) -> Result<IngestSum
         "ingest finished"
     );
 
-    // Best-effort: a failure must not fail the sync.
     let t = std::time::Instant::now();
     match gripsou_core::price_sync::fetch_prices_for_connection(
         db,
@@ -362,7 +342,6 @@ async fn run_sync(db: &Db, connection_id: Uuid, deps: &Deps) -> Result<IngestSum
     Ok(s)
 }
 
-/// Webhook providers request a refresh and await the webhook (status 'awaiting'); others fetch directly under `trigger`. Errs only on a database failure.
 pub async fn request_sync(
     db: Db,
     deps: &Arc<Deps>,
@@ -381,7 +360,6 @@ pub async fn request_sync(
     };
     let webhook = adapter.refresh_mode(&conn.provider_meta) == RefreshMode::Webhook;
 
-    // A webhook provider's lock is `awaiting` until its webhook claims the sync.
     let outcome = if webhook {
         connection::begin_await(&db, user_id, id).await
     } else {
@@ -410,7 +388,6 @@ pub async fn request_sync(
     Ok(outcome)
 }
 
-/// Marking the error also releases the awaiting claim.
 async fn refresh_failed(db: &Db, id: Uuid, msg: impl Into<String>) {
     let msg = msg.into();
     tracing::error!(connection_id = %id, error = %msg, "refresh request failed");
@@ -447,9 +424,7 @@ async fn do_request_refresh(
         return;
     };
     match adapter.request_refresh(&creds, &conn.provider_meta).await {
-        // The webhook or the awaiting-timeout reaper drives the fetch.
         Ok(Refresh::Requested) => {}
-        // Fetch now. If the provider was refreshing already, its webhook books one more sync.
         Ok(Refresh::AlreadyFresh) => {
             tracing::info!(connection_id = %id, "refresh refused as already up to date");
             if let Some(claimed) = claim(&db, user_id, id, Trigger::AlreadyFresh).await {

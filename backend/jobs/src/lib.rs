@@ -1,6 +1,3 @@
-//! Everything that runs a provider: the scheduler, syncs, connects,
-//! webhooks and AI runs. One task and one lock per connection.
-
 mod ai;
 mod connect;
 pub mod credentials;
@@ -25,7 +22,6 @@ pub mod testing {
 
     use crate::{Deps, Trigger};
 
-    /// `None` when the claim is refused; else whether it ingested. Skips the AI run.
     pub async fn sync(
         db: Db,
         deps: Arc<Deps>,

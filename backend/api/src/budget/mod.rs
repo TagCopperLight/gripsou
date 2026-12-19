@@ -83,7 +83,6 @@ pub async fn delete_category(
     AuthUser { user_id, .. }: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    // Refused with 409, not 404: the UI draws a lock for a system row.
     match category::delete_category(&pool, user_id, id).await? {
         category::DeleteCategory::Deleted => Ok(StatusCode::NO_CONTENT),
         category::DeleteCategory::NotFound => Err(ApiError::NotFound("not found")),
@@ -93,7 +92,6 @@ pub async fn delete_category(
     }
 }
 
-/// The client sends the whole list in its new order: only it knows which siblings the archived toggle hides.
 pub async fn reorder_categories(
     State(pool): State<PgPool>,
     AuthUser { user_id, .. }: AuthUser,
@@ -176,7 +174,6 @@ fn period_from(p: &SummaryParams) -> Result<Period, ApiError> {
         (None, Some(from), Some(to)) => Err(ApiError::BadRequest(format!(
             "from {from} is after to {to}"
         ))),
-        // An ambiguous period must never be silently resolved to one reading.
         _ => Err(ApiError::bad_request(
             "pass either month, or both from and to",
         )),
@@ -203,7 +200,6 @@ async fn category_refs(
         .collect())
 }
 
-/// A category deleted since the rows were read shows as uncategorised.
 fn slice_dto(slice: Slice, refs: &HashMap<Uuid, CategoryRefDto>) -> SliceDto {
     match slice {
         Slice::Uncategorised => SliceDto::Uncategorised,
@@ -217,7 +213,6 @@ fn slice_dto(slice: Slice, refs: &HashMap<Uuid, CategoryRefDto>) -> SliceDto {
     }
 }
 
-/// Rounded to the cent: dividing by the month count otherwise yields up to 28 digits.
 fn mean_to_string(d: Decimal) -> String {
     d.round_dp_with_strategy(2, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
         .to_string()
@@ -297,7 +292,6 @@ pub async fn summary(
 
 pub const MAX_TREND_MONTHS: u32 = 24;
 
-/// Not the summary's baseline length (also 12): the trend includes the anchor month, the baseline excludes the selected one.
 pub const TREND_DEFAULT_MONTHS: u32 = 12;
 
 pub async fn trend_handler(
@@ -552,6 +546,3 @@ pub(crate) fn routes() -> Routes {
         .post("/budget/review/{id}/accept", accept_review)
         .post("/budget/review/{id}/undo", undo_review)
 }
-
-#[cfg(test)]
-mod tests;

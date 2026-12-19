@@ -3,7 +3,7 @@ use gripsou_core::testkit::{self, Lot};
 
 use chrono::NaiveDate;
 use gripsou_core::repo::account::upsert_account;
-use gripsou_core::repo::lot_suggest::suggest_lots;
+use gripsou_core::repo::lot_suggest::{Candidate, Jump, Suggestion, pick, suggest_lots};
 use gripsou_core::repo::transaction::upsert_transaction;
 use rust_decimal::Decimal;
 use sqlx::PgPool;
@@ -105,7 +105,6 @@ async fn a_rise_with_one_matching_buy_is_suggested(pool: PgPool) {
 #[gripsou_core::testkit::db_test]
 async fn an_amount_six_percent_off_is_not_a_candidate(pool: PgPool) {
     let fx = bought_23(&pool).await;
-    // 23 × 6.36 = 146.28; +6 % ≈ 155.06.
     txn(&pool, fx.account, "t1", "buy", "-155.10", 8).await;
     let got = suggest_lots(&pool, fx.user, fx.holding).await.unwrap();
     assert!(got.is_empty());
@@ -122,7 +121,6 @@ async fn a_transaction_outside_the_window_is_not_a_candidate(pool: PgPool) {
 #[gripsou_core::testkit::db_test]
 async fn the_wording_and_the_sign_do_not_matter(pool: PgPool) {
     let fx = bought_23(&pool).await;
-    // A mirrored portfolio-account row: positive, typed as a sale.
     txn(&pool, fx.account, "t1", "sell", "146.17", 7).await;
     let got = suggest_lots(&pool, fx.user, fx.holding).await.unwrap();
     assert_eq!(got.len(), 1);
@@ -151,7 +149,6 @@ async fn a_lot_of_the_same_side_in_the_window_covers_the_jump(pool: PgPool) {
 #[gripsou_core::testkit::db_test]
 async fn a_new_holding_on_a_watched_account_rises_from_zero(pool: PgPool) {
     let fx = fixture(&pool, "23").await;
-    // Another holding proves the account was synced on Oct 4.
     let other = testkit::seed_equity_holding(&pool, fx.account, "ETF2", dec("1")).await;
     snap(&pool, other, 4, "1").await;
     snap(&pool, fx.holding, 8, "23").await;
@@ -273,4 +270,111 @@ async fn a_long_sync_gap_widens_the_window_backwards(pool: PgPool) {
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].date, oct(3));
     assert_eq!(got[0].quantity, dec("23"));
+}
+
+fn cand(id: u128, d: u32, amount: &str) -> Candidate {
+    Candidate {
+        txn_id: Uuid::from_u128(id),
+        day: oct(d),
+        amount: dec(amount),
+    }
+}
+fn jump(holding: u128, dq: &str, candidates: Vec<Candidate>) -> Jump {
+    Jump {
+        holding_id: Uuid::from_u128(holding),
+        day: oct(8),
+        dq: dec(dq),
+        open: true,
+        candidates,
+    }
+}
+fn closed(mut j: Jump) -> Jump {
+    j.open = false;
+    j
+}
+
+#[test]
+fn one_jump_one_candidate_is_suggested() {
+    let got = pick(&[jump(1, "23", vec![cand(10, 8, "-146.17")])]);
+    assert_eq!(
+        got,
+        vec![Suggestion {
+            holding_id: Uuid::from_u128(1),
+            side: LotSide::Buy,
+            date: oct(8),
+            quantity: dec("23"),
+            unit_price: dec("6.35521739"),
+            fee: Decimal::ZERO,
+        }]
+    );
+}
+
+#[test]
+fn the_sign_of_the_amount_is_ignored() {
+    let got = pick(&[jump(1, "2", vec![cand(10, 8, "100")])]);
+    assert_eq!(got[0].side, LotSide::Buy);
+    assert_eq!(got[0].unit_price, dec("50"));
+}
+
+#[test]
+fn a_sale_has_a_positive_quantity_and_price() {
+    let got = pick(&[jump(1, "-10", vec![cand(10, 8, "63.60")])]);
+    assert_eq!(got[0].side, LotSide::Sell);
+    assert_eq!(got[0].quantity, dec("10"));
+    assert_eq!(got[0].unit_price, dec("6.36"));
+}
+
+#[test]
+fn two_candidates_suggest_nothing() {
+    let got = pick(&[jump(
+        1,
+        "23",
+        vec![cand(10, 8, "-146.17"), cand(11, 9, "-146.00")],
+    )]);
+    assert!(got.is_empty());
+}
+
+#[test]
+fn no_candidate_suggests_nothing() {
+    assert!(pick(&[jump(1, "23", vec![])]).is_empty());
+}
+
+#[test]
+fn a_transaction_claimed_by_two_jumps_suggests_neither() {
+    let got = pick(&[
+        jump(1, "10", vec![cand(10, 8, "-100")]),
+        jump(2, "5", vec![cand(10, 8, "-100")]),
+    ]);
+    assert!(got.is_empty());
+}
+
+#[test]
+fn two_jumps_with_their_own_transaction_are_both_suggested() {
+    let got = pick(&[
+        jump(1, "10", vec![cand(10, 8, "-100")]),
+        jump(2, "5", vec![cand(11, 8, "-50")]),
+    ]);
+    assert_eq!(got.len(), 2);
+}
+
+#[test]
+fn a_closed_jump_still_claims_its_transaction() {
+    let got = pick(&[
+        closed(jump(1, "10", vec![cand(10, 8, "-100")])),
+        jump(2, "5", vec![cand(10, 8, "-100")]),
+    ]);
+    assert!(got.is_empty());
+}
+
+#[test]
+fn a_closed_jump_alone_suggests_nothing() {
+    let got = pick(&[closed(jump(1, "10", vec![cand(10, 8, "-100")]))]);
+    assert!(got.is_empty());
+}
+
+#[test]
+fn the_quantity_is_written_without_trailing_zeros() {
+    let got = pick(&[jump(1, "23.000000", vec![cand(10, 8, "-146.1700000000")])]);
+    assert_eq!(got[0].quantity.to_string(), "23");
+    assert_eq!(got[0].unit_price.to_string(), "6.35521739");
 }

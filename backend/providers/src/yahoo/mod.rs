@@ -100,8 +100,6 @@ impl PriceProvider for YahooPriceProvider {
             .await
             .map_err(|e| ProviderError::Other(gripsou_core::logs::error_chain(&e)))?;
 
-        // Report Yahoo's own currency. If missing, do not guess: an empty string matches no instrument
-        // currency, so the orchestrator's currency guard drops the points rather than mislabel them.
         let currency = resp
             .metadata()
             .ok()
@@ -122,8 +120,6 @@ pub(crate) fn fx_symbol(currency: &str, pivot: &str) -> String {
     format!("{currency}{pivot}=X")
 }
 
-/// A well-formed ISO 4217 code. Anything else (lowercase, free text, an injection attempt) must never
-/// reach `fx_symbol` and so a live Yahoo URL.
 fn is_iso_currency(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|b| b.is_ascii_uppercase())
 }
@@ -133,63 +129,4 @@ pub(crate) fn is_supported(instrument: &InstrumentRef, pivot: &str) -> bool {
         return is_iso_currency(&instrument.currency) && instrument.currency != pivot;
     }
     instrument.isin.is_some() || instrument.symbol.is_some()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn iref(kind: &str, isin: Option<&str>, symbol: Option<&str>) -> InstrumentRef {
-        InstrumentRef {
-            kind: kind.into(),
-            symbol: symbol.map(Into::into),
-            isin: isin.map(Into::into),
-            name: "X".into(),
-            currency: "EUR".into(),
-        }
-    }
-
-    fn cash(currency: &str) -> InstrumentRef {
-        InstrumentRef {
-            kind: "cash".into(),
-            symbol: None,
-            isin: None,
-            name: currency.into(),
-            currency: currency.into(),
-        }
-    }
-
-    #[test]
-    fn supports_equity_with_isin() {
-        assert!(is_supported(
-            &iref("equity", Some("FR0000121014"), None),
-            "EUR"
-        ));
-    }
-
-    #[test]
-    fn supports_etf_with_symbol_only() {
-        assert!(is_supported(&iref("etf", None, Some("CSPX.L")), "EUR"));
-    }
-
-    #[test]
-    fn rejects_an_instrument_without_an_identifier() {
-        assert!(!is_supported(&iref("equity", None, None), "EUR"));
-    }
-
-    #[test]
-    fn supports_foreign_cash_but_not_the_pivot() {
-        assert!(is_supported(&cash("CNY"), "EUR"));
-        assert!(!is_supported(&cash("EUR"), "EUR"), "no EUREUR=X exists");
-        assert!(
-            !is_supported(&cash(""), "EUR"),
-            "an unlabelled currency is unfetchable"
-        );
-    }
-
-    #[test]
-    fn builds_the_fx_pair_symbol() {
-        assert_eq!(fx_symbol("CNY", "EUR"), "CNYEUR=X");
-        assert_eq!(fx_symbol("USD", "EUR"), "USDEUR=X");
-    }
 }

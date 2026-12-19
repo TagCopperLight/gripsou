@@ -19,7 +19,6 @@ type UserDetailModalProps = {
   onClose: () => void;
 };
 
-// The phone list shows one summary row per user; the rest lives here so rows stay one line.
 export function UserDetailModal({
   user,
   role,

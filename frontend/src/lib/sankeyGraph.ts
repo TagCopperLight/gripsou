@@ -4,9 +4,7 @@ import { sumDecimals } from "./decimal";
 import { FG_FAINT } from "./theme";
 import { MINT, ORANGE } from "./palette";
 
-/** The exact decimal string labels and tooltips render, never ECharts' float sums. */
 export type SankeyNode = { name: string; label: string; color: string; amount: string };
-/** Only drives relative band widths, never a rendered amount. */
 export type SankeyLink = { source: string; target: string; value: number };
 export type SankeyGraph = { nodes: SankeyNode[]; links: SankeyLink[]; total: string };
 
@@ -18,11 +16,6 @@ export type SankeyLabels = {
 
 export const HUB = "hub";
 
-/** Sources link into one hub, the hub out to destinations. `notSpent` and
- *  `drawnFromSavings` are in neither server list, so they are added as an extra
- *  destination and source (absent at a remainder of exactly zero). Node names
- *  are side-prefixed because ECharts needs them unique and `uncategorised`
- *  appears on both sides. */
 export function sankeyGraph(s: Sankey, labels: SankeyLabels): SankeyGraph {
   const nodes: SankeyNode[] = [];
   const links: SankeyLink[] = [];

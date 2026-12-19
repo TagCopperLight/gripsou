@@ -1,5 +1,10 @@
-use gripsou_core::repo::user::Role;
+use gripsou_core::error::CoreError;
+use gripsou_core::repo::prefs;
+use gripsou_core::repo::user::{
+    Role, credentials_by_email, password_hash, profile_by_id, update_password, update_profile,
+};
 use sqlx::PgPool;
+use uuid::Uuid;
 
 #[gripsou_core::testkit::db_test]
 async fn lists_users_oldest_first(pool: PgPool) -> anyhow::Result<()> {
@@ -104,5 +109,70 @@ async fn the_last_two_admins_removed_at_once_leave_one(pool: PgPool) -> anyhow::
         assert_eq!(second.await??, AdminGuarded::LastAdmin, "{removal}");
         assert_eq!(admins().await, 1, "{removal}");
     }
+    Ok(())
+}
+
+#[gripsou_core::testkit::db_test]
+async fn lookup_update_roundtrip(pool: PgPool) -> anyhow::Result<()> {
+    let id = gripsou_core::testkit::seed_user_as(&pool, "a@t.local", Role::Admin, "hash-1").await;
+
+    let creds = credentials_by_email(&pool, "a@t.local").await?.unwrap();
+    assert_eq!(creds.id, id);
+    assert_eq!(creds.password_hash, "hash-1");
+
+    assert!(
+        credentials_by_email(&pool, "missing@t.local")
+            .await?
+            .is_none()
+    );
+
+    assert!(update_password(&pool, id, "hash-2").await?);
+    assert_eq!(password_hash(&pool, id).await?.unwrap(), "hash-2");
+    assert!(!update_password(&pool, Uuid::new_v4(), "x").await?);
+    Ok(())
+}
+
+#[gripsou_core::testkit::db_test]
+async fn profile_returns_default_prefs_for_empty_jsonb(pool: PgPool) -> anyhow::Result<()> {
+    let id = gripsou_core::testkit::seed_user_as(&pool, "p@t.local", Role::User, "hash").await;
+
+    let profile = profile_by_id(&pool, id).await?.unwrap();
+    assert_eq!(profile.prefs.display.ui_language, "en");
+    assert_eq!(profile.prefs.currency, "EUR");
+    assert_eq!(profile.prefs.time_zone, "Europe/Paris");
+    assert_eq!(
+        profile.prefs.budget_ai_threshold,
+        prefs::DEFAULT_BUDGET_AI_THRESHOLD
+    );
+    assert_eq!(profile.prefs.display.number_decimal_sep, ",");
+    Ok(())
+}
+
+#[gripsou_core::testkit::db_test]
+async fn update_profile_roundtrip_and_conflict(pool: PgPool) -> anyhow::Result<()> {
+    let id = gripsou_core::testkit::seed_user_as(&pool, "a@t.local", Role::Admin, "hash").await;
+    gripsou_core::testkit::seed_user_email(&pool, "taken@t.local").await;
+
+    let updated = update_profile(&pool, id, "Annie", "annie@t.local")
+        .await?
+        .unwrap();
+    assert_eq!(updated.name, "Annie");
+    assert_eq!(updated.email, "annie@t.local");
+    let reread = profile_by_id(&pool, id).await?.unwrap();
+    assert_eq!(reread.email, "annie@t.local");
+
+    assert!(
+        update_profile(&pool, Uuid::new_v4(), "X", "x@t.local")
+            .await?
+            .is_none()
+    );
+
+    let err = update_profile(&pool, id, "Annie", "taken@t.local")
+        .await
+        .unwrap_err();
+    let CoreError::Db(sqlx::Error::Database(db)) = err else {
+        panic!("expected a database error, got {err:?}");
+    };
+    assert!(db.is_unique_violation());
     Ok(())
 }

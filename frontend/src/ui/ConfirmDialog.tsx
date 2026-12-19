@@ -17,7 +17,6 @@ type ConfirmDialogProps = BusyProps & {
   onClose: () => void;
 };
 
-/** Cancel takes focus on open so a stray Enter backs out; with `children`, the field takes it. */
 export function ConfirmDialog({
   title, body, confirmLabel, tone = "danger", busy, busyLabel, children, confirmDisabled = false, large = false,
   onConfirm, onClose,
