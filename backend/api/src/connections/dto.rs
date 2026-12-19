@@ -1,5 +1,5 @@
 use chrono::NaiveDate;
-use gripsou_providers::registry::{self, AccountKind, Providers};
+use gripsou_providers::registry::{self, Entry, Providers};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -42,6 +42,8 @@ pub struct SyncAccount {
 #[serde(rename_all = "camelCase")]
 pub struct SyncConnection {
     pub can_manage: bool,
+    /// False when the admin turned its provider off: it keeps its data but doesn't sync.
+    pub provider_on: bool,
     pub health: Option<SyncHealthDto>,
     pub id: String,
     pub display_name: String,
@@ -86,6 +88,7 @@ impl ProviderGroup {
         for c in conns {
             let conn = SyncConnection {
                 can_manage: providers.supports_manage(&c.provider_key),
+                provider_on: providers.account(&c.provider_key).is_some(),
                 health: c.health.map(SyncHealthDto::new),
                 id: c.id.to_string(),
                 logo: providers
@@ -140,17 +143,17 @@ pub struct EnabledProvider {
 }
 
 impl EnabledProvider {
-    pub fn new(k: &AccountKind) -> Self {
+    pub fn new(e: &Entry) -> Self {
         EnabledProvider {
-            key: k.about.key.into(),
-            display_name: k.about.display_name.into(),
-            description: k.description.into(),
+            key: e.key().into(),
+            display_name: e.about.display_name.into(),
+            description: e.about.description.into(),
         }
     }
 }
 
 pub fn provider_name(key: &str) -> &str {
-    registry::account_kind(key).map_or(key, |k| k.about.display_name)
+    registry::entry(key).map_or(key, |e| e.about.display_name)
 }
 
 #[derive(Deserialize, TS)]

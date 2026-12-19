@@ -17,6 +17,7 @@ function groups(status: ConnectionStatus): ProviderGroup[] {
           id: "1",
           displayName: "c",
           canManage: false,
+          providerOn: true,
           health: null,
           status,
           lastSyncAt: null,

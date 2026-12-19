@@ -11,6 +11,7 @@ const CONNECTIONS: ProviderGroup[] = [
         id: "c1",
         displayName: "My bank",
         canManage: false,
+        providerOn: true,
         health: null,
         status: "ok",
         lastSyncAt: null,

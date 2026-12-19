@@ -5,16 +5,13 @@ use gripsou_core::db::Db;
 use gripsou_core::logs::error_chain;
 use gripsou_core::repo::connection;
 
+use crate::Deps;
 use crate::sync::sync_for_webhook;
-use crate::{Deps, enabled_provider};
 
 pub enum WebhookOutcome {
     NotFound,
     Unauthorized,
     Accepted,
-    /// The database could not say whether the provider is enabled: the
-    /// provider retries.
-    Unavailable,
 }
 
 pub async fn handle_webhook(
@@ -25,14 +22,7 @@ pub async fn handle_webhook(
     headers: HashMap<String, String>,
     body: Vec<u8>,
 ) -> WebhookOutcome {
-    let enabled = match enabled_provider(&db, provider).await {
-        Ok(k) => k.is_some(),
-        Err(e) => {
-            tracing::error!(provider, error = %error_chain(&e), "webhook lookup failed");
-            return WebhookOutcome::Unavailable;
-        }
-    };
-    let Some(adapter) = deps.account(provider).filter(|_| enabled) else {
+    let Some(adapter) = deps.account(provider) else {
         tracing::warn!(provider, reason = "unknown_provider", "webhook rejected");
         return WebhookOutcome::NotFound;
     };

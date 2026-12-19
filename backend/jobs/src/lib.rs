@@ -11,7 +11,7 @@ mod webhook;
 
 pub use ai::{Categorize, ai_configured, ai_running, categorize_ready, request_categorize};
 pub use connect::{ConnectError, complete_connection, init_connection, manage_connection};
-pub use deps::{Deps, enabled_provider, enabled_providers};
+pub use deps::Deps;
 pub use scheduler::run_scheduler;
 pub use sync::{Trigger, request_sync};
 pub use webhook::{WebhookOutcome, handle_webhook};
@@ -43,7 +43,7 @@ pub mod testing {
             "EUR".into(),
             "http://localhost:5173".into(),
             Default::default(),
+            Default::default(),
         )
-        .unwrap()
     }
 }

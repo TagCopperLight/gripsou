@@ -66,9 +66,11 @@ fn deps(mode: Mode) -> Arc<Deps> {
     let mut accounts: HashMap<String, Arc<dyn AccountProvider>> = HashMap::new();
     accounts.insert("fake".into(), Arc::new(FakeBank { mode }));
     let mut deps = gripsou_jobs::testing::deps();
-    deps.set_accounts(accounts);
-    deps.prices = Vec::new();
-    deps.composition = Box::new(NoComposition);
+    deps.set_test_providers(|p| {
+        p.with_accounts(accounts)
+            .with_prices(Vec::new())
+            .with_compositions(vec![Box::new(NoComposition)])
+    });
     deps.time_limit = Duration::from_millis(500);
     Arc::new(deps)
 }

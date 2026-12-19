@@ -63,11 +63,15 @@ async fn request_sync_direct_path_marks_syncing(pool: PgPool) -> anyhow::Result<
     let user_id = testkit::seed_user(&pool).await;
     let credentials = make_encrypted_creds(serde_json::json!({ "auth_token": "tok" }));
     let meta = serde_json::json!({ "external_connection_id": "42" });
-    let conn_id = seed_connection(&pool, user_id, "no-adapter", credentials, meta).await;
+    let conn_id = seed_connection(&pool, user_id, "powens", credentials, meta).await;
+    let direct = deps(vec![(
+        "powens",
+        Box::new(PowensProvider::for_test("http://127.0.0.1:1")),
+    )]);
 
     let result = gripsou_jobs::request_sync(
         pool.clone(),
-        &deps(vec![]),
+        &direct,
         user_id,
         conn_id,
         gripsou_jobs::Trigger::Manual,
@@ -84,6 +88,37 @@ async fn request_sync_direct_path_marks_syncing(pool: PgPool) -> anyhow::Result<
         panic!("expected Started on direct path");
     }
 
+    Ok(())
+}
+
+/// A provider the admin turned off keeps its connections as they are: no sync, no error.
+#[gripsou_core::testkit::db_test]
+async fn request_sync_leaves_a_connection_whose_provider_is_off(
+    pool: PgPool,
+) -> anyhow::Result<()> {
+    let user_id = testkit::seed_user(&pool).await;
+    let credentials = make_encrypted_creds(serde_json::json!({ "auth_token": "tok" }));
+    let conn_id =
+        seed_connection(&pool, user_id, "powens", credentials, serde_json::json!({})).await;
+
+    let result = gripsou_jobs::request_sync(
+        pool.clone(),
+        &deps(vec![]),
+        user_id,
+        conn_id,
+        gripsou_jobs::Trigger::Manual,
+    )
+    .await?;
+    assert!(matches!(
+        result,
+        gripsou_core::repo::connection::BeginSync::ProviderOff
+    ));
+    let (status, error): (String, Option<String>) =
+        sqlx::query_as("select status, last_error from connection where id = $1")
+            .bind(conn_id)
+            .fetch_one(&pool)
+            .await?;
+    assert_eq!((status.as_str(), error), ("ok", None));
     Ok(())
 }
 

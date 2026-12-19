@@ -4,36 +4,19 @@ import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { AiServerSurface } from "./AiServerSurface";
 import { renderWithApp, stubFetch } from "../../../test/kit";
 
-function stub(available: string[]) {
-  const patches: unknown[] = [];
-  stubFetch(async (_url: string, init?: RequestInit) => {
-    if (init?.method === "PATCH") { patches.push(JSON.parse(String(init.body))); return new Response(null, { status: 204 }); }
-    return Response.json({ provider: null, model: null, available, defaults: { jev: "jev-latest" } });
-  });
-  return patches;
-}
-
 afterEach(() => vi.unstubAllGlobals());
 
 describe("AiServerSurface", () => {
-  it("hides a provider whose key is not set", async () => {
-    stub([]);
+  it("points to Providers when no categoriser is on", async () => {
+    stubFetch(async () => Response.json({ provider: null, model: null, defaultModel: null }));
     renderWithApp(<AiServerSurface />);
-    expect(await screen.findByRole("radio", { name: "off" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByRole("radio", { name: "jev" })).toBeNull();
-  });
-
-  it("offers a provider whose key is set, and pre-fills the model", async () => {
-    const patches = stub(["jev"]);
-    renderWithApp(<AiServerSurface />);
-    fireEvent.click(await screen.findByRole("radio", { name: "jev" }));
-    await waitFor(() => expect(patches.at(-1)).toEqual({ provider: "jev", model: "jev-latest" }));
+    expect(await screen.findByText(/Turn one on under Providers/)).toBeVisible();
+    expect(screen.queryByLabelText("Model")).toBeNull();
   });
 
   it("lists the provider's models, keeps the saved one, and saves a pick", async () => {
     const patches: unknown[] = [];
-    let settings = { provider: "jev", model: "jev-retired", available: ["jev"],
-      defaults: { jev: "jev-latest" } };
+    let settings = { provider: "jev", model: "jev-retired", defaultModel: "jev-latest" };
     stubFetch(async (url: string, init?: RequestInit) => {
       if (init?.method === "PATCH") {
         const body = JSON.parse(String(init.body));
@@ -55,15 +38,14 @@ describe("AiServerSurface", () => {
     expect(screen.getByRole("button", { name: "jev-retired" })).toBeVisible();
     expect(screen.getByRole("button", { name: "jev-latest" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "jev-2" }));
-    await waitFor(() => expect(patches.at(-1)).toEqual({ provider: "jev", model: "jev-2" }));
+    await waitFor(() => expect(patches.at(-1)).toEqual({ model: "jev-2" }));
     await waitFor(() => expect(model).toHaveTextContent("jev-2"));
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
   });
 
   it("falls back to typing, and shows the default once a model is cleared", async () => {
     const patches: unknown[] = [];
-    let settings = { provider: "jev", model: "custom-model", available: ["jev"],
-      defaults: { jev: "jev-latest" } };
+    let settings = { provider: "jev", model: "custom-model", defaultModel: "jev-latest" };
     stubFetch(async (url: string, init?: RequestInit) => {
       if (url.includes("/models/")) return new Response("bad gateway", { status: 502 });
       if (init?.method === "PATCH") {
@@ -81,7 +63,7 @@ describe("AiServerSurface", () => {
 
     fireEvent.change(model, { target: { value: "  " } });
     fireEvent.blur(model);
-    await waitFor(() => expect(patches.at(-1)).toEqual({ provider: "jev", model: null }));
+    await waitFor(() => expect(patches.at(-1)).toEqual({ model: null }));
     await waitFor(() => expect(model).toHaveValue("jev-latest"));
   });
 

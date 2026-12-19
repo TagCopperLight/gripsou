@@ -12,9 +12,10 @@ use crate::auth::{AdminUser, challenge, invite};
 use crate::error::ApiError;
 use crate::routes::Routes;
 use axum::Router;
+use gripsou_core::provider_config::{Policy, ProviderKind};
 use gripsou_core::repo::invite_token::TokenKind;
 use gripsou_core::repo::user::AdminGuarded;
-use gripsou_providers::registry;
+use gripsou_providers::registry::{self, Port};
 
 pub(crate) fn routes() -> Routes {
     Routes::default()
@@ -25,13 +26,12 @@ pub(crate) fn routes() -> Routes {
         .post("/invites", create_invite)
         .get("/providers", providers)
         .patch("/providers/{key}", set_provider)
+        .patch("/providers/{key}/fields", set_provider_field)
         .get("/settings/budget-ai", budget_ai_settings)
         .patch("/settings/budget-ai", set_budget_ai_settings)
         .get("/settings/budget-ai/usage", budget_ai_usage)
         .get("/settings/budget-ai/models/{provider}", budget_ai_models)
         .put("/settings/budget-ai/prices", set_budget_ai_prices)
-        .get("/settings/api-keys", api_keys)
-        .patch("/settings/api-keys/{provider}", set_api_key)
 }
 
 pub(crate) fn router(state: AppState) -> Router<AppState> {
@@ -44,42 +44,47 @@ pub(crate) fn router(state: AppState) -> Router<AppState> {
 }
 
 pub async fn providers(
-    State(pool): State<PgPool>,
-    _: AdminUser,
-) -> Result<Json<Vec<dto::Provider>>, ApiError> {
-    let enabled = gripsou_jobs::enabled_providers(&pool).await?;
-    Ok(Json(
-        registry::ACCOUNTS
-            .iter()
-            .map(|k| dto::Provider::new(k, enabled.iter().any(|e| e.about.key == k.about.key)))
-            .collect(),
-    ))
-}
-
-pub async fn api_keys(
     State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
     _: AdminUser,
-) -> Json<Vec<dto::ApiKeyProvider>> {
-    let providers = jobs.providers();
-    Json(
-        registry::keyed()
-            .map(|k| dto::ApiKeyProvider::new(k, &providers, jobs.context()))
-            .collect(),
-    )
+) -> Json<Vec<dto::Provider>> {
+    Json(dto::Provider::all(&jobs.providers(), jobs.context()))
+}
+
+/// Answers every provider: switching on one of a `One` kind switches the others off.
+pub async fn set_provider(
+    State(pool): State<PgPool>,
+    State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
+    _: AdminUser,
+    Path(key): Path<String>,
+    Json(body): Json<dto::SetProviderReq>,
+) -> Result<Json<Vec<dto::Provider>>, ApiError> {
+    let entry = registry::entry(&key).ok_or(ApiError::NotFound("provider not found"))?;
+    let mut changes = vec![(entry.key(), body.enabled)];
+    if body.enabled && entry.kind().policy() == Policy::One {
+        changes.extend(
+            registry::PROVIDERS
+                .iter()
+                .filter(|e| e.kind() == entry.kind() && e.key() != entry.key())
+                .map(|e| (e.key(), false)),
+        );
+    }
+    let switches = gripsou_core::repo::settings::set_provider_switches(&pool, &changes).await?;
+    tracing::info!(provider = %key, enabled = body.enabled, "provider enabled changed");
+    jobs.apply_switches(switches);
+    Ok(Json(dto::Provider::all(&jobs.providers(), jobs.context())))
 }
 
 const MAX_KEY_CHARS: usize = 1000;
 
-pub async fn set_api_key(
+pub async fn set_provider_field(
     State(pool): State<PgPool>,
     State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
     _: AdminUser,
-    Path(provider): Path<String>,
-    Json(body): Json<dto::SetApiKeyReq>,
-) -> Result<Json<dto::ApiKeyProvider>, ApiError> {
-    let kind =
-        registry::keyed_provider(&provider).ok_or(ApiError::NotFound("provider not found"))?;
-    if !kind.about().fields.iter().any(|f| f.key == body.field) {
+    Path(key): Path<String>,
+    Json(body): Json<dto::SetProviderFieldReq>,
+) -> Result<Json<dto::Provider>, ApiError> {
+    let entry = registry::entry(&key).ok_or(ApiError::NotFound("provider not found"))?;
+    if !entry.about.fields.iter().any(|f| f.key == body.field) {
         return Err(ApiError::NotFound("field not found"));
     }
     let value = body
@@ -90,24 +95,19 @@ pub async fn set_api_key(
     if value.is_some_and(|v| v.chars().count() > MAX_KEY_CHARS) {
         return Err(ApiError::bad_request("value too long"));
     }
-    let config = gripsou_core::repo::provider_config::set_field(
-        &pool,
-        &jobs.key,
-        &provider,
-        &body.field,
-        value,
-    )
-    .await?;
-    let removed = config.get(&provider, &body.field).is_none();
+    let config =
+        gripsou_core::repo::provider_config::set_field(&pool, &jobs.key, &key, &body.field, value)
+            .await?;
+    let removed = config.get(&key, &body.field).is_none();
     tracing::info!(
-        provider = %provider,
+        provider = %key,
         field = %body.field,
         action = if removed { "removed" } else { "set" },
         "provider setting changed"
     );
     jobs.apply_config(config);
-    Ok(Json(dto::ApiKeyProvider::new(
-        kind,
+    Ok(Json(dto::Provider::new(
+        entry,
         &jobs.providers(),
         jobs.context(),
     )))
@@ -118,16 +118,16 @@ pub async fn budget_ai_settings(
     State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
     _: AdminUser,
 ) -> Result<Json<dto::BudgetAiSettingsDto>, ApiError> {
-    let s = gripsou_core::repo::settings::budget_ai(&pool).await?;
-    let defaults = registry::CATEGORIZERS
-        .iter()
-        .map(|k| (k.about.key, k.default_model))
-        .collect();
+    let model = gripsou_core::repo::settings::budget_ai_model(&pool).await?;
+    let entry = jobs.providers().categorizer_entry();
+    let default_model = entry.and_then(|e| match e.port {
+        Port::Categorize { default_model, .. } => Some(default_model),
+        _ => None,
+    });
     Ok(Json(dto::BudgetAiSettingsDto {
-        provider: s.provider,
-        model: s.model,
-        available: jobs.providers().available_categorizers(),
-        defaults,
+        provider: entry.map(|e| e.key()),
+        model,
+        default_model,
     }))
 }
 
@@ -136,25 +136,13 @@ pub async fn set_budget_ai_settings(
     _: AdminUser,
     Json(body): Json<dto::SetBudgetAiSettingsReq>,
 ) -> Result<StatusCode, ApiError> {
-    let provider = body
-        .provider
-        .as_deref()
-        .map(str::trim)
-        .filter(|p| !p.is_empty());
-    if provider.is_some_and(|p| registry::categorizer_kind(p).is_none()) {
-        return Err(ApiError::bad_request("unknown provider"));
-    }
     let model = body
         .model
         .as_deref()
         .map(str::trim)
         .filter(|m| !m.is_empty());
-    gripsou_core::repo::settings::set_budget_ai(&pool, provider, model).await?;
-    tracing::info!(
-        provider = provider.unwrap_or(""),
-        model = model.unwrap_or(""),
-        "ai settings changed"
-    );
+    gripsou_core::repo::settings::set_budget_ai_model(&pool, model).await?;
+    tracing::info!(model = model.unwrap_or(""), "ai settings changed");
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -163,7 +151,7 @@ pub async fn budget_ai_models(
     _: AdminUser,
     Path(provider): Path<String>,
 ) -> Result<Json<Vec<String>>, ApiError> {
-    if registry::categorizer_kind(&provider).is_none() {
+    if registry::entry(&provider).is_none_or(|e| e.kind() != ProviderKind::Categorize) {
         return Err(ApiError::NotFound("unknown provider"));
     }
     match jobs.providers().categorizer_models(&provider).await {
@@ -234,18 +222,6 @@ pub async fn set_budget_ai_prices(
     gripsou_core::repo::settings::set_budget_ai_prices(&pool, &prices).await?;
     tracing::info!(models = prices.len() as u64, "ai prices changed");
     Ok(StatusCode::NO_CONTENT)
-}
-
-pub async fn set_provider(
-    State(pool): State<PgPool>,
-    _: AdminUser,
-    Path(key): Path<String>,
-    Json(body): Json<dto::SetProviderReq>,
-) -> Result<Json<dto::Provider>, ApiError> {
-    let kind = registry::account_kind(&key).ok_or(ApiError::NotFound("provider not found"))?;
-    gripsou_core::repo::settings::set_provider_enabled(&pool, &key, body.enabled).await?;
-    tracing::info!(provider = %key, enabled = body.enabled, "provider enabled changed");
-    Ok(Json(dto::Provider::new(kind, body.enabled)))
 }
 
 pub async fn users(
@@ -386,29 +362,23 @@ mod tests {
         }
     }
 
-    fn api_key_dto(
-        provider: &str,
-        fields: &[(&str, &str)],
-    ) -> (dto::ApiKeyProvider, registry::Context) {
+    fn provider_dto(provider: &str, fields: &[(&str, &str)]) -> (dto::Provider, registry::Context) {
         let mut c = gripsou_core::provider_config::ProviderConfig::default();
         for (f, v) in fields {
             c.set(provider, f, Some(v.to_string()));
         }
         let ctx = registry::Context {
             public_url: "https://g.example/".into(),
+            pivot: "EUR".into(),
         };
-        let providers = registry::Providers::build(c, &ctx);
-        let dto = dto::ApiKeyProvider::new(
-            registry::keyed_provider(provider).unwrap(),
-            &providers,
-            &ctx,
-        );
+        let providers = registry::Providers::build(c, Default::default(), &ctx);
+        let dto = dto::Provider::new(registry::entry(provider).unwrap(), &providers, &ctx);
         (dto, ctx)
     }
 
     #[test]
-    fn api_key_dto_never_carries_a_secret() {
-        let (dto, _) = api_key_dto(
+    fn provider_dto_never_carries_a_secret() {
+        let (dto, _) = provider_dto(
             "powens",
             &[("client_id", "id-1"), ("client_secret", "hunter2")],
         );
@@ -419,9 +389,10 @@ mod tests {
 
     #[test]
     fn a_bank_provider_is_ready_without_its_webhook_secret() {
-        let (partial, _) = api_key_dto("powens", &[("client_id", "id"), ("domain", "x.biapi.pro")]);
-        assert!(!partial.ready);
-        let (dto, ctx) = api_key_dto(
+        let (partial, _) =
+            provider_dto("powens", &[("client_id", "id"), ("domain", "x.biapi.pro")]);
+        assert!(!partial.ready && !partial.in_use);
+        let (dto, ctx) = provider_dto(
             "powens",
             &[
                 ("client_id", "id"),
@@ -429,8 +400,8 @@ mod tests {
                 ("client_secret", "s"),
             ],
         );
-        assert_eq!(dto.group, dto::KeyGroup::Bank);
-        assert!(dto.ready);
+        assert_eq!(dto.kind, ProviderKind::Bank);
+        assert!(dto.ready && dto.in_use);
         assert_eq!(dto.return_address, Some(ctx.callback_url()));
         assert_eq!(
             dto.return_address.as_deref(),
@@ -439,20 +410,46 @@ mod tests {
     }
 
     #[test]
-    fn logos_are_ready_once_every_field_is_set() {
-        let (none, _) = api_key_dto("brandfetch", &[]);
-        assert_eq!(none.group, dto::KeyGroup::Logos);
-        assert!(!none.ready);
-        assert_eq!(none.return_address, None);
-        assert!(api_key_dto("brandfetch", &[("client_id", "c")]).0.ready);
+    fn a_provider_without_fields_is_in_use_by_default() {
+        let (yahoo, _) = provider_dto("yahoo", &[]);
+        assert_eq!(yahoo.kind, ProviderKind::Prices);
+        assert!(yahoo.enabled && yahoo.ready && yahoo.in_use);
+        assert_eq!(yahoo.return_address, None);
     }
 
     #[test]
-    fn a_categoriser_is_ready_when_its_key_is_saved() {
-        let (none, _) = api_key_dto("jev", &[]);
-        assert_eq!(none.group, dto::KeyGroup::Categorize);
-        assert!(!none.ready);
-        assert!(api_key_dto("jev", &[("api_key", "k")]).0.ready);
+    fn logos_need_the_brandfetch_client_id() {
+        let (none, _) = provider_dto("brandfetch", &[]);
+        assert_eq!(none.kind, ProviderKind::Logos);
+        assert!(none.enabled && !none.ready);
+        assert!(provider_dto("brandfetch", &[("client_id", "c")]).0.in_use);
+    }
+
+    #[test]
+    fn a_categoriser_starts_off() {
+        let (jev, _) = provider_dto("jev", &[("api_key", "k")]);
+        assert_eq!(jev.kind, ProviderKind::Categorize);
+        assert!(jev.ready && !jev.enabled && !jev.in_use);
+    }
+
+    fn set_field<'a>(
+        pool: &'a PgPool,
+        jobs: &std::sync::Arc<gripsou_jobs::Deps>,
+        admin: Uuid,
+        provider: &str,
+        field: &str,
+        value: &str,
+    ) -> impl std::future::Future<Output = Result<Json<dto::Provider>, ApiError>> + 'a {
+        set_provider_field(
+            State(pool.clone()),
+            State(jobs.clone()),
+            AdminUser { user_id: admin },
+            Path(provider.to_string()),
+            Json(dto::SetProviderFieldReq {
+                field: field.into(),
+                value: Some(value.into()),
+            }),
+        )
     }
 
     #[gripsou_core::testkit::db_test]
@@ -464,39 +461,20 @@ mod tests {
             ("domain", "x.biapi.pro"),
             ("client_secret", "s"),
         ] {
-            let ready = set_api_key(
-                State(pool.clone()),
-                State(jobs.clone()),
-                AdminUser { user_id: admin },
-                Path("powens".to_string()),
-                Json(dto::SetApiKeyReq {
-                    field: field.into(),
-                    value: Some(value.into()),
-                }),
-            )
-            .await
-            .unwrap()
-            .0
-            .ready;
+            let ready = set_field(&pool, &jobs, admin, "powens", field, value)
+                .await
+                .unwrap()
+                .0
+                .ready;
             assert_eq!(ready, field == "client_secret", "{field}");
         }
+        assert!(jobs.providers().account("powens").is_some(), "applied live");
     }
 
     #[gripsou_core::testkit::db_test]
-    async fn an_api_key_is_trimmed_removed_by_a_blank_and_refused_when_unknown(pool: PgPool) {
+    async fn a_field_is_trimmed_removed_by_a_blank_and_refused_when_unknown(pool: PgPool) {
         let admin = seed_admin(&pool, "a@t.local").await;
-        let set = |provider: &str, field: &str, value: &str| {
-            set_api_key(
-                State(pool.clone()),
-                State(deps()),
-                AdminUser { user_id: admin },
-                Path(provider.to_string()),
-                Json(dto::SetApiKeyReq {
-                    field: field.into(),
-                    value: Some(value.into()),
-                }),
-            )
-        };
+        let jobs = deps();
         let stored = || async {
             gripsou_core::repo::provider_config::load(
                 &pool,
@@ -508,72 +486,92 @@ mod tests {
             .get("jev", "api_key")
             .map(str::to_string)
         };
-        set("jev", "api_key", "  k  ").await.unwrap();
+        set_field(&pool, &jobs, admin, "jev", "api_key", "  k  ")
+            .await
+            .unwrap();
         assert_eq!(stored().await.as_deref(), Some("k"));
-        set("jev", "api_key", "   ").await.unwrap();
+        set_field(&pool, &jobs, admin, "jev", "api_key", "   ")
+            .await
+            .unwrap();
         assert_eq!(stored().await, None, "blank removes");
-        for (p, f) in [("nope", "api_key"), ("jev", "nope")] {
-            let err = set(p, f, "x").await.unwrap_err();
+        for (p, f) in [("nope", "api_key"), ("jev", "nope"), ("yahoo", "api_key")] {
+            let err = set_field(&pool, &jobs, admin, p, f, "x").await.unwrap_err();
             assert_eq!(err.status(), StatusCode::NOT_FOUND, "{p}.{f}");
         }
-        let err = set("jev", "api_key", &"x".repeat(1001)).await.unwrap_err();
+        let err = set_field(&pool, &jobs, admin, "jev", "api_key", &"x".repeat(1001))
+            .await
+            .unwrap_err();
         assert_eq!(err.status(), StatusCode::BAD_REQUEST);
     }
 
+    async fn switch(
+        pool: &PgPool,
+        jobs: &std::sync::Arc<gripsou_jobs::Deps>,
+        admin: Uuid,
+        key: &str,
+        enabled: bool,
+    ) -> Result<Vec<dto::Provider>, ApiError> {
+        set_provider(
+            State(pool.clone()),
+            State(jobs.clone()),
+            AdminUser { user_id: admin },
+            Path(key.to_string()),
+            Json(dto::SetProviderReq { enabled }),
+        )
+        .await
+        .map(|j| j.0)
+    }
+
+    fn enabled(list: &[dto::Provider], key: &str) -> bool {
+        list.iter().find(|p| p.key == key).unwrap().enabled
+    }
+
     #[gripsou_core::testkit::db_test]
-    async fn set_provider_toggles_enabled_idempotently(pool: PgPool) {
+    async fn any_provider_switches_idempotently_and_live(pool: PgPool) {
         let admin = seed_admin(&pool, "admin@t.local").await;
-        let principal = || AdminUser { user_id: admin };
+        let jobs = deps();
+        for key in ["powens", "yahoo", "boursorama", "brandfetch"] {
+            assert!(!enabled(
+                &switch(&pool, &jobs, admin, key, false).await.unwrap(),
+                key
+            ));
+            assert!(!enabled(
+                &switch(&pool, &jobs, admin, key, false).await.unwrap(),
+                key
+            ));
+        }
+        assert!(jobs.providers().prices().is_empty(), "applied live");
+        let saved = gripsou_core::repo::settings::provider_switches(&pool)
+            .await
+            .unwrap();
+        assert!(!saved.is_on("yahoo", ProviderKind::Prices), "saved");
 
-        let off = set_provider(
-            State(pool.clone()),
-            principal(),
-            Path("powens".to_string()),
-            Json(dto::SetProviderReq { enabled: false }),
-        )
-        .await
-        .expect("disable ok")
-        .0;
-        assert!(!off.enabled);
+        let list = switch(&pool, &jobs, admin, "yahoo", true).await.unwrap();
+        assert!(enabled(&list, "yahoo"));
+        assert_eq!(jobs.providers().prices().len(), 1);
+    }
 
-        let _ = set_provider(
-            State(pool.clone()),
-            principal(),
-            Path("powens".to_string()),
-            Json(dto::SetProviderReq { enabled: false }),
-        )
-        .await
-        .expect("second disable ok");
-
-        let on = set_provider(
-            State(pool.clone()),
-            principal(),
-            Path("powens".to_string()),
-            Json(dto::SetProviderReq { enabled: true }),
-        )
-        .await
-        .expect("enable ok")
-        .0;
-        assert!(on.enabled);
-
-        let list = providers(State(pool.clone()), principal()).await.unwrap().0;
-        assert!(list.iter().find(|p| p.key == "powens").unwrap().enabled);
+    #[gripsou_core::testkit::db_test]
+    async fn switching_a_categoriser_on_and_off(pool: PgPool) {
+        let admin = seed_admin(&pool, "admin@t.local").await;
+        let jobs = deps();
+        assert!(enabled(
+            &switch(&pool, &jobs, admin, "jev", true).await.unwrap(),
+            "jev"
+        ));
+        assert!(!enabled(
+            &switch(&pool, &jobs, admin, "jev", false).await.unwrap(),
+            "jev"
+        ));
     }
 
     #[gripsou_core::testkit::db_test]
     async fn set_provider_unknown_key_is_404(pool: PgPool) {
         let admin = seed_admin(&pool, "admin@t.local").await;
-        for key in ["nope", "yahoo"] {
-            let err = set_provider(
-                State(pool.clone()),
-                AdminUser { user_id: admin },
-                Path(key.to_string()),
-                Json(dto::SetProviderReq { enabled: true }),
-            )
+        let err = switch(&pool, &deps(), admin, "nope", true)
             .await
             .unwrap_err();
-            assert_eq!(err.status(), StatusCode::NOT_FOUND, "key {key}");
-        }
+        assert_eq!(err.status(), StatusCode::NOT_FOUND);
     }
 
     #[gripsou_core::testkit::db_test]
@@ -808,82 +806,45 @@ mod tests {
     }
 
     #[gripsou_core::testkit::db_test]
-    async fn set_budget_ai_settings_persists(pool: PgPool) {
+    async fn budget_ai_settings_name_the_categoriser_in_use(pool: PgPool) {
         let admin = seed_admin(&pool, "a@t.local").await;
-        let key = registry::CATEGORIZERS[0].about.key;
+        let jobs = deps();
+        let read = || {
+            budget_ai_settings(
+                State(pool.clone()),
+                State(jobs.clone()),
+                AdminUser { user_id: admin },
+            )
+        };
+        let off = read().await.unwrap().0;
+        assert_eq!((off.provider, off.default_model), (None, None));
 
-        let status = set_budget_ai_settings(
-            State(pool.clone()),
-            AdminUser { user_id: admin },
-            Json(dto::SetBudgetAiSettingsReq {
-                provider: Some(format!("  {key} ")),
-                model: Some(" some-model ".into()),
-            }),
-        )
-        .await
-        .expect("admin may set");
-        assert_eq!(status, StatusCode::NO_CONTENT);
-
-        let read = budget_ai_settings(
-            State(pool.clone()),
-            State(deps()),
-            AdminUser { user_id: admin },
-        )
-        .await
-        .expect("admin may read")
-        .0;
-        assert_eq!(read.provider.as_deref(), Some(key));
-        assert_eq!(read.model.as_deref(), Some("some-model"));
+        set_field(&pool, &jobs, admin, "jev", "api_key", "k")
+            .await
+            .unwrap();
+        switch(&pool, &jobs, admin, "jev", true).await.unwrap();
+        let on = read().await.unwrap().0;
+        assert_eq!(on.provider, Some("jev"));
+        assert_eq!(on.default_model, Some("jev-latest"));
     }
 
     #[gripsou_core::testkit::db_test]
-    async fn set_budget_ai_settings_blank_clears(pool: PgPool) {
+    async fn the_ai_model_is_trimmed_and_a_blank_clears_it(pool: PgPool) {
         let admin = seed_admin(&pool, "a@t.local").await;
-        let key = registry::CATEGORIZERS[0].about.key;
-        gripsou_core::repo::settings::set_budget_ai(&pool, Some(key), Some("m"))
-            .await
-            .unwrap();
-
-        set_budget_ai_settings(
-            State(pool.clone()),
-            AdminUser { user_id: admin },
-            Json(dto::SetBudgetAiSettingsReq {
-                provider: Some("   ".into()),
-                model: Some("".into()),
-            }),
-        )
-        .await
-        .expect("admin may clear");
-        let s = gripsou_core::repo::settings::budget_ai(&pool)
-            .await
-            .unwrap();
-        assert_eq!((s.provider, s.model), (None, None));
-    }
-
-    #[gripsou_core::testkit::db_test]
-    async fn set_budget_ai_settings_rejects_unknown_provider(pool: PgPool) {
-        let admin = seed_admin(&pool, "a@t.local").await;
-        let key = registry::CATEGORIZERS[0].about.key;
-        gripsou_core::repo::settings::set_budget_ai(&pool, Some(key), Some("m"))
-            .await
-            .unwrap();
-
-        let err = set_budget_ai_settings(
-            State(pool.clone()),
-            AdminUser { user_id: admin },
-            Json(dto::SetBudgetAiSettingsReq {
-                provider: Some("no-such-provider".into()),
-                model: Some("other".into()),
-            }),
-        )
-        .await
-        .unwrap_err();
-        assert_eq!(err.status(), StatusCode::BAD_REQUEST);
-        let s = gripsou_core::repo::settings::budget_ai(&pool)
-            .await
-            .unwrap();
-        assert_eq!(s.provider.as_deref(), Some(key));
-        assert_eq!(s.model.as_deref(), Some("m"));
+        let set = |model: &str| {
+            set_budget_ai_settings(
+                State(pool.clone()),
+                AdminUser { user_id: admin },
+                Json(dto::SetBudgetAiSettingsReq {
+                    model: Some(model.into()),
+                }),
+            )
+        };
+        assert_eq!(set(" some-model ").await.unwrap(), StatusCode::NO_CONTENT);
+        let model = || gripsou_core::repo::settings::budget_ai_model(&pool);
+        assert_eq!(model().await.unwrap().as_deref(), Some("some-model"));
+        set("  ").await.unwrap();
+        assert_eq!(model().await.unwrap(), None);
     }
 
     use std::collections::BTreeMap;

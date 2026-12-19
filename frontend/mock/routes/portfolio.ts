@@ -2,6 +2,7 @@ import { fail, reply, type Router } from "../router.ts";
 import { DEFAULT_RANGE } from "../../src/api/wire.ts";
 import type { Store } from "../store.ts";
 import * as v from "../views/portfolio.ts";
+import { inUse } from "../views/providers.ts";
 import { connectionRow } from "../data/rows.ts";
 import en from "../../src/i18n/en.json" with { type: "json" };
 
@@ -21,7 +22,7 @@ export function portfolioRoutes(r: Router<Store>): void {
   r.route("GET /account-types", () => Object.keys(en.accountTypes));
   r.route("GET /connections", ({ store }) => v.connections(store));
   r.route("POST /sync", ({ store }) => {
-    const ready = store.connections.filter((c) => c.status !== "pending" && c.status !== "syncing");
+    const ready = store.connections.filter((c) => c.status !== "pending" && c.status !== "syncing" && inUse(store, c.providerKey));
     for (const c of ready) v.syncConnection(store, c.id);
     return reply(202, { started: ready.length });
   });
@@ -29,6 +30,7 @@ export function portfolioRoutes(r: Router<Store>): void {
     const c = store.connections.find((x) => x.id === params.id);
     if (!c) return fail(404, "connection not found");
     if (c.status === "syncing") return fail(409, "connection is already syncing");
+    if (!inUse(store, c.providerKey)) return fail(409, "the connection's provider is off");
     v.syncConnection(store, c.id);
     return reply(202, { id: c.id, status: c.status, lastSyncAt: c.lastSyncAt, lastError: c.lastError });
   });

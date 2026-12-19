@@ -1,23 +1,43 @@
-import { keysReady } from "../data/backend.ts";
+import { onByDefault, settle } from "../data/backend.ts";
 import { daysAgo } from "../data/util.ts";
 import { nothingConnected } from "./helpers.ts";
 import type { MockState } from "./pieces.ts";
 
-export const apiKeys: MockState[] = [
+export const providers: MockState[] = [
   {
-    id: "api-keys-none",
+    id: "providers-fresh",
     label: "No key saved yet (fresh install)",
-    pieces: ["API keys"],
+    pieces: ["Providers"],
     apply(store) {
-      for (const p of store.apiKeys) {
+      for (const p of store.providers) {
         for (const f of p.fields) {
           if (f.secret) f.set = false;
           else f.value = null;
         }
-        p.ready = keysReady(p);
+        p.enabled = onByDefault(p.kind);
+        settle(p);
       }
-      store.aiSettings.available = [];
-      store.aiSettings.provider = null;
+    },
+  },
+  {
+    id: "providers-bank-off",
+    label: "Powens turned off (its connections are paused)",
+    pieces: ["Providers", "Settings · Connections", "Sync"],
+    apply(store) {
+      const powens = store.providers.find((p) => p.key === "powens");
+      if (powens) settle(Object.assign(powens, { enabled: false }));
+    },
+  },
+  {
+    id: "providers-two-breakdowns",
+    label: "A second fund breakdown provider",
+    pieces: ["Providers"],
+    apply(store) {
+      const at = store.providers.findIndex((p) => p.key === "boursorama") + 1;
+      store.providers.splice(at, 0, {
+        key: "amundi", kind: "composition", displayName: "Amundi", description: "Index breakdown of Amundi funds, from their factsheets.",
+        enabled: true, ready: true, inUse: true, returnAddress: null, fields: [],
+      });
     },
   },
 ];
@@ -98,7 +118,10 @@ export const connections: MockState[] = [
     label: "Two providers enabled (Add shows a picker)",
     pieces: ["Settings · Connections"],
     apply(store) {
-      store.providers.push({ key: "bridge", displayName: "Bridge", description: "Banks through Bridge by Bankin'.", enabled: true });
+      store.providers.splice(1, 0, {
+        key: "bridge", kind: "bank", displayName: "Bridge", description: "Banks through Bridge by Bankin'.",
+        enabled: true, ready: true, inUse: true, returnAddress: "https://gripsou.example/connections/callback", fields: [],
+      });
     },
   },
 ];
@@ -121,10 +144,10 @@ export const users: MockState[] = [
 export const server: MockState[] = [
   {
     id: "server-ai-off",
-    label: "No AI provider chosen",
-    pieces: ["Settings · Server"],
+    label: "No AI provider switched on",
+    pieces: ["Settings · Server", "Providers"],
     apply(store) {
-      store.aiSettings = { ...store.aiSettings, provider: null, model: null };
+      for (const p of store.providers) if (p.kind === "categorize") settle(Object.assign(p, { enabled: false }));
     },
   },
   {

@@ -1,4 +1,4 @@
-use gripsou_providers::brandfetch::Logos;
+use gripsou_providers::registry::Logos;
 use serde::Serialize;
 use ts_rs::TS;
 

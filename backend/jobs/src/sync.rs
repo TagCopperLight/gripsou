@@ -65,6 +65,7 @@ fn granted(outcome: &BeginSync, user_id: Uuid, connection_id: Uuid, trigger: Tri
         BeginSync::Started(_) => return true,
         BeginSync::AlreadySyncing => skipped("already_running", user_id, connection_id, trigger),
         BeginSync::NotFound => skipped("not_found", user_id, connection_id, trigger),
+        BeginSync::ProviderOff => skipped("provider_off", user_id, connection_id, trigger),
     }
     false
 }
@@ -267,10 +268,11 @@ async fn run_sync(db: &Db, connection_id: Uuid, deps: &Deps) -> Result<IngestSum
     tracing::Span::current().record("provider", provider_key.as_str());
     let credentials =
         credentials::open(&deps.key, &source.credentials).map_err(|e| failure("credentials", e))?;
-    let adapter = deps.account(provider_key.as_str()).ok_or_else(|| {
+    let providers = deps.providers();
+    let adapter = providers.account(provider_key.as_str()).ok_or_else(|| {
         failure(
             "provider_fetch",
-            format!("no adapter for provider '{provider_key}'"),
+            format!("provider '{provider_key}' is off or not set up"),
         )
     })?;
 
@@ -320,8 +322,12 @@ async fn run_sync(db: &Db, connection_id: Uuid, deps: &Deps) -> Result<IngestSum
 
     // Best-effort: a failure must not fail the sync.
     let t = std::time::Instant::now();
-    match gripsou_core::price_sync::fetch_prices_for_connection(db, connection_id, &deps.prices)
-        .await
+    match gripsou_core::price_sync::fetch_prices_for_connection(
+        db,
+        connection_id,
+        providers.prices(),
+    )
+    .await
     {
         Ok(p) => tracing::info!(
             resolved = p.resolved as u64,
@@ -339,7 +345,7 @@ async fn run_sync(db: &Db, connection_id: Uuid, deps: &Deps) -> Result<IngestSum
     match gripsou_core::composition_sync::fetch_composition_for_connection(
         db,
         connection_id,
-        deps.composition.as_ref(),
+        providers.compositions(),
     )
     .await
     {
@@ -369,9 +375,11 @@ pub async fn request_sync(
         return Ok(BeginSync::NotFound);
     };
 
-    let webhook = deps
-        .account(conn.provider_key.as_str())
-        .is_some_and(|a| a.refresh_mode(&conn.provider_meta) == RefreshMode::Webhook);
+    let Some(adapter) = deps.account(conn.provider_key.as_str()) else {
+        skipped("provider_off", user_id, id, trigger);
+        return Ok(BeginSync::ProviderOff);
+    };
+    let webhook = adapter.refresh_mode(&conn.provider_meta) == RefreshMode::Webhook;
 
     // A webhook provider's lock is `awaiting` until its webhook claims the sync.
     let outcome = if webhook {

@@ -23,7 +23,7 @@ use gripsou_core::provider::{
 };
 use gripsou_core::provider_config::{ConfigField, ProviderConfig};
 
-use crate::registry::{About, AccountKind, Context};
+use crate::registry::{About, Context, Entry, Port};
 
 pub struct PowensProvider {
     pub(crate) client_id: String,
@@ -120,44 +120,52 @@ async fn send_json<T: serde::de::DeserializeOwned>(
         .map_err(ProviderError::Other)
 }
 
-pub const KIND: AccountKind = AccountKind {
+pub const PROVIDER: Entry = Entry {
     about: About {
         key: "powens",
         display_name: "Powens",
+        description: "European bank & brokerage aggregation. Connects checking, savings, PEA and brokerage accounts.",
         // The redirect address is not asked for: it is always `Context::callback_url`.
         fields: &[
             ConfigField {
                 key: "client_id",
                 label: "Client ID",
                 secret: false,
+                required: true,
             },
             ConfigField {
                 key: "domain",
                 label: "Domain",
                 secret: false,
+                required: true,
             },
             ConfigField {
                 key: "client_secret",
                 label: "Client secret",
                 secret: true,
+                required: true,
             },
+            // Only real-time sync needs it.
             ConfigField {
                 key: "webhook_secret",
                 label: "Webhook secret",
                 secret: true,
+                required: false,
             },
         ],
     },
-    description: "European bank & brokerage aggregation. Connects checking, savings, PEA and brokerage accounts.",
-    build: |config, ctx| {
-        PowensProvider::from_config(config, ctx).map(|p| Arc::new(p) as Arc<dyn AccountProvider>)
+    port: Port::Bank {
+        build: |config, ctx| {
+            PowensProvider::from_config(config, ctx)
+                .map(|p| Arc::new(p) as Arc<dyn AccountProvider>)
+        },
+        institution_domain: institutions::domain,
     },
-    institution_domain: institutions::domain,
 };
 
 impl PowensProvider {
     pub fn from_config(config: &ProviderConfig, ctx: &Context) -> Option<Self> {
-        let get = |f| config.get(KIND.about.key, f).map(str::to_string);
+        let get = |f| config.get(PROVIDER.about.key, f).map(str::to_string);
         let domain = get("domain")?;
         Some(Self {
             client_id: get("client_id")?,
@@ -481,6 +489,7 @@ mod tests {
     fn from_config_needs_the_three_fields_and_builds_the_redirect() {
         let ctx = |url: &str| Context {
             public_url: url.into(),
+            pivot: "EUR".into(),
         };
         let mut c = ProviderConfig::default();
         c.set("powens", "client_id", Some("id".into()));

@@ -316,7 +316,13 @@
         "notSetUp": "À configurer",
         "off": "Désactivé"
       },
-      "useProvider": "Utiliser {{name}} pour connecter les banques",
+      "use": {
+        "bank": "Utiliser {{name}} pour connecter les banques",
+        "prices": "Utiliser {{name}} pour les cours",
+        "composition": "Utiliser {{name}} pour la répartition des fonds",
+        "logos": "Utiliser {{name}} pour les logos",
+        "categorize": "Utiliser {{name}} pour catégoriser"
+      },
       "copyAddress": "Copier l'adresse",
       "realtime": "Synchronisation en temps réel",
       "bank": {
@@ -328,8 +334,8 @@
         "what": "Classe les transactions dans les catégories du budget. Chaque utilisateur choisit ensuite de l'activer ou non."
       },
       "logos": {
-        "title": "Logos des banques",
-        "what": "Affiche le logo de chaque banque. Sans clé, certains logos risquent de ne pas s'afficher."
+        "title": "Logos",
+        "what": "Affiche les logos des banques, des émetteurs de fonds et des entreprises."
       },
       "guide": {
         "powens": {
@@ -340,7 +346,7 @@
         },
         "jev": {
           "account": "Connectez-vous à la <a>console TypeSafe</a> et créez une clé d'API.",
-          "paste": "Collez-la ci-dessous, puis choisissez le fournisseur et le modèle."
+          "paste": "Collez-la ci-dessous, activez JEV, puis choisissez son modèle."
         },
         "brandfetch": {
           "account": "Créez un compte gratuit sur le <a>portail développeurs de Brandfetch</a>.",
@@ -529,24 +535,38 @@
       "title": "Serveur",
       "about": "À propos",
       "version": "Version",
-      "apiKeys": {
-        "title": "Clés d'API",
+      "providers": {
+        "title": "Fournisseurs",
+        "hint": "Services auprès desquels gripsou récupère ses données. Un fournisseur qui demande des clés fonctionne dès que ses clés obligatoires sont renseignées.",
+        "kinds": {
+          "bank": "Comptes bancaires",
+          "prices": "Cours et taux de change",
+          "composition": "Répartition des fonds",
+          "logos": "Logos",
+          "categorize": "Catégorisation par IA"
+        },
+        "kindHints": {
+          "bank": "Chacun est proposé quand un utilisateur ajoute une banque.",
+          "prices": "Essayés dans cet ordre, jusqu'au premier qui connaît le titre.",
+          "composition": "Essayés dans cet ordre, jusqu'au premier qui a la répartition du fonds.",
+          "logos": "Essayés dans cet ordre, jusqu'au premier qui a le logo.",
+          "categorize": "Un seul peut être activé à la fois."
+        },
+        "needsKeys": "Clés à renseigner",
         "replace": "Remplacer",
         "remove": "Supprimer {{name}}",
         "saved": "Enregistrée",
         "notSet": "Non renseignée",
         "savedToast": "Clé enregistrée",
         "removedToast": "Clé supprimée",
-        "saveError": "Impossible d'enregistrer la clé"
+        "saveError": "Impossible d'enregistrer la clé",
+        "switchError": "Impossible de modifier le fournisseur"
       },
-      "providers": "Fournisseurs de données",
-      "providersHint": "Services utilisés pour récupérer les données bancaires et boursières. Activez ceux pour lesquels vous disposez d'identifiants d'API.",
       "budgetAi": "Catégorisation par IA",
-      "budgetAiHint": "Fournisseur utilisé pour catégoriser les transactions. Un fournisseur n'apparaît que si sa clé d'API est renseignée dans les clés d'API.",
-      "budgetAiProvider": "Fournisseur",
+      "budgetAiHint": "Modèle utilisé pour catégoriser les transactions. Le fournisseur se choisit dans Fournisseurs.",
+      "budgetAiNone": "Aucun fournisseur d'IA n'est activé. Activez-en un dans Fournisseurs.",
       "budgetAiModel": "Modèle",
       "budgetAiModelsError": "Impossible de charger la liste des modèles du fournisseur. Saisissez le nom du modèle.",
-      "budgetAiOff": "Désactivée",
       "budgetAiCost": "Coût de la catégorisation par IA",
       "budgetAiCostHint": "Tarifs par million de jetons, en dollars américains (USD). Renseignez les tarifs indiqués par votre fournisseur.",
       "budgetAiCostModel": "Modèle",
@@ -583,7 +603,8 @@
         "syncing": "Synchronisation en cours…",
         "awaiting": "En attente de la banque…",
         "error": "Échec de la synchronisation",
-        "pending": "Connexion en cours…"
+        "pending": "Connexion en cours…",
+        "providerOff": "En pause : son fournisseur est désactivé"
       },
       "pickProvider": "Choisir un fournisseur de données",
       "noProviders": "Aucun fournisseur de données n'est activé. Demandez à votre administrateur d'en activer un.",

@@ -36,15 +36,19 @@ impl CompositionProvider for MockComp {
     }
 }
 
+fn one(p: MockComp) -> Vec<Box<dyn CompositionProvider>> {
+    vec![Box::new(p)]
+}
+
 #[gripsou_core::testkit::db_test]
 async fn stores_composition_without_touching_the_natural_key(pool: PgPool) {
     let conn_id = testkit::seed_one_equity(&pool).await;
 
-    let provider = MockComp {
+    let provider = one(MockComp {
         symbol: Some("1rTX".into()),
         comp: nonempty_comp(),
-    };
-    let summary = fetch_composition_for_connection(&pool, conn_id, &provider)
+    });
+    let summary = fetch_composition_for_connection(&pool, conn_id, &provider[..])
         .await
         .unwrap();
     assert_eq!(summary.resolved, 1);
@@ -58,7 +62,7 @@ async fn stores_composition_without_touching_the_natural_key(pool: PgPool) {
     assert_eq!(row.kind, "equity", "provider kind left intact");
     assert_eq!(row.meta["composition"]["countries"][0]["name"], "USA");
 
-    let again = fetch_composition_for_connection(&pool, conn_id, &provider)
+    let again = fetch_composition_for_connection(&pool, conn_id, &provider[..])
         .await
         .unwrap();
     assert_eq!(
@@ -68,19 +72,19 @@ async fn stores_composition_without_touching_the_natural_key(pool: PgPool) {
 }
 
 #[gripsou_core::testkit::db_test]
-async fn marks_none_when_no_tracker(pool: PgPool) {
+async fn marks_unresolved_when_no_tracker(pool: PgPool) {
     let conn_id = testkit::seed_one_equity(&pool).await;
 
-    let provider = MockComp {
+    let provider = one(MockComp {
         symbol: None,
         comp: nonempty_comp(),
-    };
-    let summary = fetch_composition_for_connection(&pool, conn_id, &provider)
+    });
+    let summary = fetch_composition_for_connection(&pool, conn_id, &provider[..])
         .await
         .unwrap();
     assert_eq!(summary.unresolved, 1);
 
-    let again = fetch_composition_for_connection(&pool, conn_id, &provider)
+    let again = fetch_composition_for_connection(&pool, conn_id, &provider[..])
         .await
         .unwrap();
     assert_eq!(
@@ -90,15 +94,15 @@ async fn marks_none_when_no_tracker(pool: PgPool) {
 }
 
 #[gripsou_core::testkit::db_test]
-async fn marks_none_when_composition_empty(pool: PgPool) {
+async fn marks_unresolved_when_composition_empty(pool: PgPool) {
     // Symbol resolves but the page has no breakdown: must not be stamped `etf`.
     let conn_id = testkit::seed_one_equity(&pool).await;
 
-    let provider = MockComp {
+    let provider = one(MockComp {
         symbol: Some("1rTX".into()),
         comp: Composition::default(),
-    };
-    let summary = fetch_composition_for_connection(&pool, conn_id, &provider)
+    });
+    let summary = fetch_composition_for_connection(&pool, conn_id, &provider[..])
         .await
         .unwrap();
     assert_eq!(summary.resolved, 1);
@@ -110,7 +114,7 @@ async fn marks_none_when_composition_empty(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(row.kind, "equity");
-    assert_eq!(row.meta["composition_status"], "none");
+    assert_eq!(row.meta["mock_resolution"], "unresolved");
     assert!(row.meta.get("composition").is_none());
 }
 
@@ -131,20 +135,20 @@ impl CompositionProvider for FailingResolve {
 
 // An unavailable source is not "no composition": the instrument stays eligible.
 #[gripsou_core::testkit::db_test]
-async fn an_unavailable_source_is_a_failure_not_a_none_mark(pool: PgPool) {
+async fn an_unavailable_source_is_a_failure_not_an_unresolved_mark(pool: PgPool) {
     let conn_id = testkit::seed_one_equity(&pool).await;
 
-    let summary = fetch_composition_for_connection(&pool, conn_id, &FailingResolve)
+    let summary = fetch_composition_for_connection(&pool, conn_id, &[Box::new(FailingResolve)])
         .await
         .unwrap();
     assert_eq!(summary.failed, 1);
     assert_eq!(summary.unresolved, 0);
 
     let status: Option<String> = sqlx::query_scalar(
-        "select meta->>'composition_status' from instrument where kind <> 'cash' limit 1",
+        "select meta->>'mock_resolution' from instrument where kind <> 'cash' limit 1",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_ne!(status.as_deref(), Some("none"));
+    assert_eq!(status, None);
 }

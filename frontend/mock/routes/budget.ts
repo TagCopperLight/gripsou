@@ -3,6 +3,7 @@ import type { TxnRow } from "../data/rows.ts";
 import { fail, reply, type Router } from "../router.ts";
 import type { Store } from "../store.ts";
 import * as v from "../views/budget.ts";
+import { categorizer } from "../views/providers.ts";
 
 const taken = (rows: { name: string }[], name: string) =>
   rows.some((r) => r.name.trim().toLowerCase() === name.trim().toLowerCase());
@@ -156,10 +157,11 @@ export function budgetRoutes(r: Router<Store>): void {
     return v.trend(store, anchor, n);
   });
   r.route("POST /budget/categorize", ({ store }) =>
-    store.aiStatus.configured && store.user.prefs.budgetAiEnabled ? reply(202) : fail(409, "no AI categorisation for this user"),
+    categorizer(store) && store.user.prefs.budgetAiEnabled ? reply(202) : fail(409, "no AI categorisation for this user"),
   );
   r.route("GET /budget/categorize/status", ({ store }) => ({
     ...store.aiStatus,
+    configured: categorizer(store) !== undefined,
     reviewCount: store.txns.filter((x) => x.needsReview).length,
   }));
 }

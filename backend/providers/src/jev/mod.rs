@@ -16,22 +16,25 @@ use gripsou_core::provider_config::{ConfigField, ProviderConfig};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
-use crate::registry::{About, CategorizerKind};
+use crate::registry::{About, Entry, Port};
 
-pub const KIND: CategorizerKind = CategorizerKind {
+pub const PROVIDER: Entry = Entry {
     about: About {
         key: "jev",
         display_name: "JEV",
+        description: "Categorises transactions with TypeSafe's JEV models.",
         fields: &[ConfigField {
             key: "api_key",
             label: "API key",
             secret: true,
+            required: true,
         }],
     },
-    default_model: JevCategorizer::DEFAULT_MODEL,
-    configured: |config| JevCategorizer::api_key(config).is_some(),
-    build: |config, model| {
-        JevCategorizer::from_config(config, model).map(|c| Box::new(c) as Box<dyn Categorizer>)
+    port: Port::Categorize {
+        default_model: JevCategorizer::DEFAULT_MODEL,
+        build: |config, model| {
+            JevCategorizer::from_config(config, model).map(|c| Box::new(c) as Box<dyn Categorizer>)
+        },
     },
 };
 
@@ -64,7 +67,7 @@ impl JevCategorizer {
 
     pub fn api_key(config: &ProviderConfig) -> Option<String> {
         config
-            .get(KIND.about.key, "api_key")
+            .get(PROVIDER.about.key, "api_key")
             .map(str::trim)
             .filter(|k| !k.is_empty())
             .map(str::to_string)
@@ -78,7 +81,7 @@ impl JevCategorizer {
 #[async_trait]
 impl Categorizer for JevCategorizer {
     fn key(&self) -> &str {
-        KIND.about.key
+        PROVIDER.about.key
     }
     fn model(&self) -> &str {
         &self.model

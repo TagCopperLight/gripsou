@@ -27,7 +27,7 @@ function connections(...statuses: ConnectionStatus[]): ProviderGroup[] {
     providerKey: "powens",
     providerName: "Powens",
     connections: statuses.map((status, i) => ({
-      id: `c${i}`, displayName: "Bank", canManage: false, health: null, status, lastSyncAt: null, lastError: null, accounts: [], logo: null,
+      id: `c${i}`, displayName: "Bank", canManage: false, providerOn: true, health: null, status, lastSyncAt: null, lastError: null, accounts: [], logo: null,
     })),
   }];
 }

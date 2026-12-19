@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update app_settings set budget_ai_model = $1 where id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0d069f5e28aa43654ec5903eb5f93ec59eb6cf9381ab2294d88d649dd94938d5"
+}

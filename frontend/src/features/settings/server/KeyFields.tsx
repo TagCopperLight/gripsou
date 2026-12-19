@@ -6,7 +6,7 @@ import { Button } from "../../../ui/Button";
 import { Field } from "../../../ui/Field";
 import { TextInput } from "../../../ui/TextInput";
 import { showDone } from "../../../lib/errorToasts";
-import type { ApiKeyField } from "../../../api/wire";
+import type { ProviderField } from "../../../api/wire";
 import type { SaveKey } from "./useSaveKey";
 
 // A text field drawn as dots, not a password field: password managers offer to save anything typed in one and draw its placeholder in another font.
@@ -22,7 +22,7 @@ const NO_PASSWORD_MANAGER = {
 
 type Save = (value: string | null, onSaved?: () => void) => Promise<void>;
 
-export function KeyFieldList({ fields, save }: { fields: ApiKeyField[]; save: SaveKey }) {
+export function KeyFieldList({ fields, save }: { fields: ProviderField[]; save: SaveKey }) {
   const plain = fields.filter((f) => !f.secret);
   const secrets = fields.filter((f) => f.secret);
   return (
@@ -96,11 +96,11 @@ function SecretField({ label, isSet, save }: { label: string; isSet: boolean; sa
     const next = text.trim();
     if (!next || running) return;
     run("save", next, () => {
-      showDone(t("settings.server.apiKeys.savedToast"));
+      showDone(t("settings.server.providers.savedToast"));
       close();
     });
   };
-  const remove = () => run("remove", null, () => showDone(t("settings.server.apiKeys.removedToast")));
+  const remove = () => run("remove", null, () => showDone(t("settings.server.providers.removedToast")));
 
   if (isSet && !replacing) {
     return (
@@ -111,16 +111,16 @@ function SecretField({ label, isSet, save }: { label: string; isSet: boolean; sa
             readOnly
             tabIndex={-1}
             value="saved-key"
-            aria-label={`${label}: ${t("settings.server.apiKeys.saved")}`}
+            aria-label={`${label}: ${t("settings.server.providers.saved")}`}
             {...NO_PASSWORD_MANAGER}
             className={`pointer-events-none select-none text-fg-dim ${MASKED}`}
           />
           <Button variant="ghost" onClick={() => setReplacing(true)}>
-            {t("settings.server.apiKeys.replace")}
+            {t("settings.server.providers.replace")}
           </Button>
           <button
             type="button"
-            aria-label={t("settings.server.apiKeys.remove", { name: label })}
+            aria-label={t("settings.server.providers.remove", { name: label })}
             onClick={remove}
             disabled={running === "remove"}
             className="cursor-pointer rounded-lg p-1.5 text-fg-dim transition-colors duration-140 enabled:hover:bg-surface-3 enabled:hover:text-red"
@@ -138,7 +138,7 @@ function SecretField({ label, isSet, save }: { label: string; isSet: boolean; sa
         <TextInput
           id={id}
           value={text}
-          placeholder={replacing ? undefined : t("settings.server.apiKeys.notSet")}
+          placeholder={replacing ? undefined : t("settings.server.providers.notSet")}
           autoFocus={replacing}
           {...NO_PASSWORD_MANAGER}
           spellCheck={false}

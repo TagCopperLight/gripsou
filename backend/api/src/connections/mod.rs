@@ -51,6 +51,7 @@ pub async fn sync_connection(
         }
         BeginSync::AlreadySyncing => Err(ApiError::Conflict("connection is already syncing")),
         BeginSync::NotFound => Err(ApiError::NotFound("connection not found")),
+        BeginSync::ProviderOff => Err(ApiError::Conflict("the connection's provider is off")),
     }
 }
 
@@ -80,16 +81,15 @@ pub async fn sync_all(
 }
 
 pub async fn enabled_providers(
-    State(pool): State<PgPool>,
+    State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
     _auth: AuthUser,
-) -> Result<Json<Vec<dto::EnabledProvider>>, ApiError> {
-    Ok(Json(
-        gripsou_jobs::enabled_providers(&pool)
-            .await?
-            .into_iter()
+) -> Json<Vec<dto::EnabledProvider>> {
+    Json(
+        jobs.providers()
+            .banks()
             .map(dto::EnabledProvider::new)
             .collect(),
-    ))
+    )
 }
 
 pub async fn manage_connection(
@@ -137,8 +137,10 @@ pub async fn init_connection(
     AuthUser { user_id, .. }: AuthUser,
     Json(body): Json<dto::InitConnectionReq>,
 ) -> Result<(StatusCode, Json<dto::InitConnectionResp>), ApiError> {
-    let provider = gripsou_jobs::enabled_provider(&pool, &body.provider_key)
-        .await?
+    let provider = jobs
+        .providers()
+        .banks()
+        .find(|e| e.key() == body.provider_key)
         .ok_or_else(|| {
             ApiError::BadRequest(format!("provider '{}' is not enabled", body.provider_key))
         })?;
@@ -194,7 +196,6 @@ pub async fn webhook(
         WebhookOutcome::Accepted => StatusCode::OK,
         WebhookOutcome::Unauthorized => StatusCode::UNAUTHORIZED,
         WebhookOutcome::NotFound => StatusCode::NOT_FOUND,
-        WebhookOutcome::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
 
@@ -386,27 +387,37 @@ mod tests {
     #[gripsou_core::testkit::db_test]
     async fn enabled_providers_returns_only_enabled(pool: PgPool) {
         let user = seed_user(&pool, "u@t.local").await;
+        let deps = crate::testkit::deps();
         let listed = || async {
             enabled_providers(
-                State(pool.clone()),
+                State(deps.clone()),
                 auth::AuthUser {
                     user_id: user,
                     session_id: Uuid::new_v4(),
                 },
             )
             .await
-            .expect("ok")
             .0
             .into_iter()
             .map(|p| p.key)
             .collect::<Vec<_>>()
         };
 
-        assert!(listed().await.contains(&"powens".to_string()));
-        gripsou_core::repo::settings::set_provider_enabled(&pool, "powens", false)
-            .await
-            .unwrap();
-        assert!(!listed().await.contains(&"powens".to_string()));
+        assert!(listed().await.is_empty(), "not set up");
+        let mut c = gripsou_core::provider_config::ProviderConfig::default();
+        for (f, v) in [
+            ("client_id", "id"),
+            ("domain", "x.biapi.pro"),
+            ("client_secret", "s"),
+        ] {
+            c.set("powens", f, Some(v.into()));
+        }
+        deps.apply_config(c);
+        assert_eq!(listed().await, ["powens"]);
+        let mut off = gripsou_core::provider_config::Switches::default();
+        off.set("powens", false);
+        deps.apply_switches(off);
+        assert!(listed().await.is_empty(), "switched off");
     }
 
     #[gripsou_core::testkit::db_test]

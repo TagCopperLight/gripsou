@@ -87,6 +87,7 @@ export function connectionRow(id: string, displayName: string, c: Partial<Connec
     lastError: null,
     logo: null,
     canManage: true,
+    providerOn: true,
     health: healthy(),
     ...c,
   };

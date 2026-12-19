@@ -129,7 +129,8 @@ pub async fn ensure_fx_rate(
     has_fx_rate(pool, currency).await
 }
 
-/// Provider failures are logged and counted, never returned; only database errors are.
+/// Provider failures are logged and counted, never returned; only database errors are. A provider
+/// that finds no symbol hands the instrument to the next one; an error ends this pass for it.
 /// Acquires a pool connection only for short DB reads/writes, never across external HTTP calls.
 async fn fetch_instrument(
     pool: &sqlx::PgPool,
@@ -138,10 +139,16 @@ async fn fetch_instrument(
     summary: &mut PriceSyncSummary,
 ) -> Result<(), CoreError> {
     let iref = row.instrument_ref();
-
-    let Some(provider) = providers.iter().find(|p| p.supports(&iref)) else {
+    let chain = row.chain(
+        providers
+            .iter()
+            .map(|p| p.as_ref())
+            .filter(|p| p.supports(&iref)),
+        |p| p.key(),
+    );
+    if chain.is_empty() {
         return Ok(());
-    };
+    }
 
     let latest = {
         let mut conn = pool.acquire().await?;
@@ -152,13 +159,10 @@ async fn fetch_instrument(
         return Ok(());
     }
 
-    let symbol = match row.provider_symbol(provider.key()) {
-        Some(s) => s.to_string(),
-        None => {
-            if row.unresolved_by(provider.key()) {
-                return Ok(());
-            }
-            match provider.resolve_symbol(&iref).await {
+    for provider in chain {
+        let symbol = match row.provider_symbol(provider.key()) {
+            Some(s) => s.to_string(),
+            None => match provider.resolve_symbol(&iref).await {
                 Ok(Some(s)) => {
                     let mut conn = pool.acquire().await?;
                     set_symbol(&mut conn, row.id, provider.key(), &s).await?;
@@ -169,7 +173,7 @@ async fn fetch_instrument(
                     let mut conn = pool.acquire().await?;
                     mark_unresolved(&mut conn, row.id, provider.key()).await?;
                     summary.unresolved += 1;
-                    return Ok(());
+                    continue;
                 }
                 Err(e) => {
                     tracing::warn!(
@@ -181,13 +185,25 @@ async fn fetch_instrument(
                     summary.failed += 1;
                     return Ok(());
                 }
-            }
-        }
-    };
+            },
+        };
+        fetch_from(pool, provider, row, &symbol, latest, summary).await?;
+        return Ok(());
+    }
+    Ok(())
+}
 
+async fn fetch_from(
+    pool: &sqlx::PgPool,
+    provider: &dyn PriceProvider,
+    row: &InstrumentRow,
+    symbol: &str,
+    latest: Option<chrono::DateTime<chrono::Utc>>,
+    summary: &mut PriceSyncSummary,
+) -> Result<(), CoreError> {
     // `latest` itself is deliberately not the start: see REFETCH_DAYS.
     let since = latest.map(|ts| ts - Duration::days(REFETCH_DAYS));
-    match provider.fetch_prices(&symbol, since).await {
+    match provider.fetch_prices(symbol, since).await {
         Ok(points) => {
             // Points are stored in the listing's own currency (`unit_value_asof` converts at read time). A point with
             // no currency at all is unconvertible, so the batch is dropped rather than mislabelled.

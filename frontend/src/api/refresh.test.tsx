@@ -28,7 +28,7 @@ function setup() {
 }
 
 function connection(id: string, status: ConnectionStatus, lastSyncAt: number | null) {
-  return { id, status, lastSyncAt, displayName: id, canManage: false, health: null, lastError: null, accounts: [], logo: null };
+  return { id, status, lastSyncAt, displayName: id, canManage: false, providerOn: true, health: null, lastError: null, accounts: [], logo: null };
 }
 
 function groups(...connections: ProviderGroup["connections"]): ProviderGroup[] {

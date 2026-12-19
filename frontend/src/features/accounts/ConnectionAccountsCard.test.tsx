@@ -51,7 +51,7 @@ describe("ConnectionAccountsCard", () => {
   it("puts the sync window's dot on the bank's logo when its sync failed", async () => {
     stubFetch(async () =>
       jsonResponse([{ providerKey: "powens", providerName: "Powens", connections: [
-        { id: "c1", displayName: "Online Bank", status: "error", lastSyncAt: null, lastError: "boom", accounts: [], logo: null },
+        { id: "c1", displayName: "Online Bank", status: "error", providerOn: true, lastSyncAt: null, lastError: "boom", accounts: [], logo: null },
       ] }]));
     renderWithApp(<ConnectionAccountsCard group={group()} shares={new Map()} tagCh={10} masked={false} />);
     expect(await screen.findByTestId("connection-error-dot")).toBeInTheDocument();

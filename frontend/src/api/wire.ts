@@ -25,17 +25,6 @@ export type AiStatus = { configured: boolean, running: boolean, remaining: numbe
  */
 export type Allocation = { name: string, weight: number, };
 
-export type ApiKeyField = { key: string, label: string, secret: false, value: string | null, } | { key: string, label: string, secret: true, set: boolean, };
-
-/**
- * A secret's value is never sent, only whether it is set.
- */
-export type ApiKeyProvider = { key: string, displayName: string, group: KeyGroup, ready: boolean, 
-/**
- * The address the bank console must allow, as the server sends it: the browser's can differ.
- */
-returnAddress: string | null, fields: Array<ApiKeyField>, };
-
 export type ApplyToDescriptionBody = { categoryId?: string | null, 
 /**
  * Confirms breaking the pairs a previous answer reported.
@@ -60,7 +49,10 @@ cost: string | null, };
 
 export type BudgetAiPriceReq = { in: string, out: string, };
 
-export type BudgetAiSettings = { provider: string | null, model: string | null, available: Array<string>, defaults: { [key in string]: string }, };
+/**
+ * `provider` is the categoriser in use, switched under Providers; `model: None` is its default.
+ */
+export type BudgetAiSettings = { provider: string | null, model: string | null, defaultModel: string | null, };
 
 export type BudgetAiUsage = { currency: string, models: Array<BudgetAiModelUsage>, totalCost: string, };
 
@@ -178,8 +170,6 @@ export type InvestmentReturns = { today: string, total: ReturnFigures, accounts:
 
 export type InviteLinkResp = { token: string, };
 
-export type KeyGroup = "bank" | "categorize" | "logos";
-
 export type LoginOutcome = SessionResponse | MfaRequired;
 
 export type LoginReq = { email: string, password: string, remember?: boolean, };
@@ -238,9 +228,23 @@ export type PreviewLotsReq = { rows: Array<LotEntry>, };
 
 export type PricePoint = { t: number, price: string, accountPrice: string | null, reportingPrice: string | null, qty: string | null, invested: string | null, reportingInvested: string | null, };
 
-export type Provider = { key: string, displayName: string, description: string, enabled: boolean, };
+/**
+ * A secret's value is never sent, only whether it is set. `inUse` is `enabled` and `ready`.
+ */
+export type Provider = { key: string, kind: ProviderKind, displayName: string, description: string, enabled: boolean, ready: boolean, inUse: boolean, 
+/**
+ * The address the bank console must allow, as the server sends it: the browser's can differ.
+ */
+returnAddress: string | null, fields: Array<ProviderField>, };
+
+export type ProviderField = { key: string, label: string, required: boolean, secret: false, value: string | null, } | { key: string, label: string, required: boolean, secret: true, set: boolean, };
 
 export type ProviderGroup = { providerKey: string, providerName: string, connections: Array<SyncConnection>, };
+
+/**
+ * What a provider brings in, in the order Settings lists the kinds.
+ */
+export type ProviderKind = "bank" | "prices" | "composition" | "logos" | "categorize";
 
 export type Range = "7d" | "1mo" | "6mo" | "1y" | "ytd" | "max";
 
@@ -315,9 +319,9 @@ export type SessionResponse = { token: string, user: SessionUser, };
 
 export type SessionUser = { id: string, name: string, email: string, role: Role, prefs: UserPrefs, welcomeDone: boolean, };
 
-export type SetApiKeyReq = { field: string, value?: string | null, };
+export type SetBudgetAiSettingsReq = { model?: string | null, };
 
-export type SetBudgetAiSettingsReq = { provider?: string | null, model?: string | null, };
+export type SetProviderFieldReq = { field: string, value?: string | null, };
 
 export type SetProviderReq = { enabled: boolean, };
 
@@ -341,7 +345,11 @@ export type SyncAccount = { health: SyncHealth | null, id: string, name: string,
 
 export type SyncAllResp = { started: number, };
 
-export type SyncConnection = { canManage: boolean, health: SyncHealth | null, id: string, displayName: string, status: ConnectionStatus, lastSyncAt: number | null, lastError: string | null, accounts: Array<SyncAccount>, logo: string | null, };
+export type SyncConnection = { canManage: boolean, 
+/**
+ * False when the admin turned its provider off: it keeps its data but doesn't sync.
+ */
+providerOn: boolean, health: SyncHealth | null, id: string, displayName: string, status: ConnectionStatus, lastSyncAt: number | null, lastError: string | null, accounts: Array<SyncAccount>, logo: string | null, };
 
 export type SyncHealth = { verified: boolean, lastUpdatedOn: string | null, state: string | null, errorMessage: string | null, nextRetryOn: string | null, };
 

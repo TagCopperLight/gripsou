@@ -130,6 +130,8 @@ pub enum BeginSync {
     Started(ConnectionState),
     AlreadySyncing,
     NotFound,
+    /// The connection's provider is off or not set up. Only `gripsou_jobs::request_sync` answers it.
+    ProviderOff,
 }
 
 /// The per-connection sync lock. A `pending` connection has no credentials yet, so it
@@ -322,9 +324,11 @@ pub struct ActiveConnection {
     pub user_id: Uuid,
 }
 
+/// Only connections of the bank providers in use (`providers`): the others stay as they are.
 pub async fn connections_needing_sync(
     pool: &sqlx::PgPool,
     hours: i32,
+    providers: &[&str],
 ) -> Result<Vec<ActiveConnection>, CoreError> {
     let rows = sqlx::query_as!(
         ActiveConnection,
@@ -333,10 +337,12 @@ pub async fn connections_needing_sync(
         from connection
         where status in ($1, $2)
           and (last_sync_at is null or last_sync_at < now() - make_interval(hours => $3))
+          and provider_key = any($4)
         "#,
         ConnectionStatus::Ok as ConnectionStatus,
         ConnectionStatus::Error as ConnectionStatus,
         hours,
+        providers as &[&str],
     )
     .fetch_all(pool)
     .await?;

@@ -67,7 +67,9 @@ export function connectionIssues(conn: SyncConnection, today = zonedDay()): Heal
 
 export type ConnectionAlert = "error" | "warning";
 
+/** A connection whose provider is off asks nothing of its user: only the admin can turn it back on. */
 export function connectionAlert(conn: SyncConnection, today = zonedDay()): ConnectionAlert | null {
+  if (!conn.providerOn) return null;
   if (conn.status === "error") return "error";
   if (isUnsettled(conn.status)) return null;
   return connectionIssues(conn, today).length > 0 ? "warning" : null;

@@ -1,5 +1,6 @@
 import { fail, reply, type Router } from "../router.ts";
-import { keysReady } from "../data/backend.ts";
+import { settle } from "../data/backend.ts";
+import { banks, categorizer } from "../views/providers.ts";
 import type { Store } from "../store.ts";
 
 export function settingsRoutes(r: Router<Store>): void {
@@ -22,34 +23,37 @@ export function settingsRoutes(r: Router<Store>): void {
   });
   r.route("GET /providers", ({ store }) => store.providers);
   r.route("GET /providers/enabled", ({ store }) =>
-    store.providers.filter((p) => p.enabled).map(({ key, displayName, description }) => ({ key, displayName, description })),
+    banks(store).map(({ key, displayName, description }) => ({ key, displayName, description })),
   );
-  r.route("GET /settings/api-keys", ({ store }) => store.apiKeys);
-  // One field at a time, null removes it; the JEV key decides whether the AI can pick JEV.
-  r.route("PATCH /settings/api-keys/:provider", ({ store, params, body: { field, value = null } }) => {
-    const p = store.apiKeys.find((x) => x.key === params.provider);
-    const f = p?.fields.find((x) => x.key === field);
-    if (!p || !f) return fail(404, "no such setting");
+  // Switching on an AI categoriser switches the others off.
+  r.route("PATCH /providers/:key", ({ store, params, body: { enabled } }) => {
+    const p = store.providers.find((x) => x.key === params.key);
+    if (!p) return fail(404, "provider not found");
+    for (const other of store.providers) {
+      if (other === p) other.enabled = enabled;
+      else if (enabled && p.kind === "categorize" && other.kind === "categorize") other.enabled = false;
+      settle(other);
+    }
+    return store.providers;
+  });
+  // One field at a time; null removes it.
+  r.route("PATCH /providers/:key/fields", ({ store, params, body: { field, value = null } }) => {
+    const p = store.providers.find((x) => x.key === params.key);
+    if (!p) return fail(404, "provider not found");
+    const f = p.fields.find((x) => x.key === field);
+    if (!f) return fail(404, "field not found");
     if (f.secret) f.set = value !== null;
     else f.value = value;
-    p.ready = keysReady(p);
-    if (p.key === "jev" && f.secret) {
-      store.aiSettings.available = f.set ? ["jev"] : [];
-      if (!f.set) store.aiSettings.provider = null;
-    }
-    return p;
+    return settle(p);
   });
-  r.route("GET /settings/budget-ai", ({ store }) => store.aiSettings);
+  r.route("GET /settings/budget-ai", ({ store }) => {
+    const p = categorizer(store);
+    return { provider: p?.key ?? null, model: store.aiModel, defaultModel: p ? "jev-small" : null };
+  });
   r.route("GET /settings/budget-ai/usage", ({ store }) => store.aiUsage);
   r.route("GET /settings/budget-ai/models/:provider", () => ["jev-small", "jev-large"]);
-  r.route("PATCH /providers/:key", ({ store, params, body }) => {
-    const p = store.providers.find((x) => x.key === params.key);
-    if (!p) return fail(404, "no such provider");
-    p.enabled = body.enabled;
-    return p;
-  });
-  r.route("PATCH /settings/budget-ai", ({ store, body }) => {
-    Object.assign(store.aiSettings, body);
+  r.route("PATCH /settings/budget-ai", ({ store, body: { model = null } }) => {
+    store.aiModel = model;
     return reply(204);
   });
   r.route("PUT /settings/budget-ai/prices", ({ store, body: prices }) => {

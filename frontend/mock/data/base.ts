@@ -1,6 +1,6 @@
 // The base dataset: one healthy household, generated from a fixed seed and anchored on today.
 
-import type { Composition, Lot, MfaStatus, Provider, Session, SessionUser, User } from "../../src/api/wire.ts";
+import type { Composition, Lot, MfaStatus, Session, SessionUser, User } from "../../src/api/wire.ts";
 import { DEFAULT_PREFS } from "../../src/api/wire.ts";
 import { CATEGORY_SEED } from "./backend.ts";
 import { createIds, named, type Ids } from "./ids.ts";
@@ -25,7 +25,6 @@ export type BaseData = {
   users: User[];
   sessions: Session[];
   mfa: MfaStatus;
-  providers: Provider[];
   connections: ConnectionRow[];
   accounts: AccountRow[];
   openingCash: Record<string, number>;
@@ -252,7 +251,6 @@ export function baseData(): BaseData {
       { id: ids.next("session"), device: "Safari on iPhone", ip: "198.51.100.7", createdAt: daysAgo(40), lastActiveAt: daysAgo(2), remembered: true, current: false },
     ],
     mfa: { totp: false, recoveryRemaining: 0, passkeys: [] },
-    providers: [{ key: "powens", displayName: "Powens", description: "French and European banks and brokers.", enabled: true }],
     connections: [bank, broker],
     accounts: [
       accountRow(CHECKING, bank, { name: "Compte courant", color: "#60b4f5", typeKey: "checking" }),

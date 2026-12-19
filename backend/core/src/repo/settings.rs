@@ -1,6 +1,9 @@
 //! Provider keys live in the same row but are encrypted, in `repo::provider_config`.
 
+use sqlx::types::Json;
+
 use crate::error::CoreError;
+use crate::provider_config::Switches;
 
 /// Never displayed; the Yahoo provider builds `{currency}{pivot}=X` symbols from it.
 pub async fn base_currency(pool: &sqlx::PgPool) -> Result<String, CoreError> {
@@ -16,32 +19,20 @@ pub async fn base_currency(pool: &sqlx::PgPool) -> Result<String, CoreError> {
     Ok(row.base_currency)
 }
 
-/// `provider: None` means the AI is off. The API key is in `provider_config`, never here.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct BudgetAiSettings {
-    pub provider: Option<String>,
-    pub model: Option<String>,
+/// The admin's model for the categoriser in use; `None` is that provider's default.
+pub async fn budget_ai_model(pool: &sqlx::PgPool) -> Result<Option<String>, CoreError> {
+    let model = sqlx::query_scalar!("select budget_ai_model from app_settings where id = 1")
+        .fetch_one(pool)
+        .await?;
+    Ok(model)
 }
 
-pub async fn budget_ai(pool: &sqlx::PgPool) -> Result<BudgetAiSettings, CoreError> {
-    let row =
-        sqlx::query!("select budget_ai_provider, budget_ai_model from app_settings where id = 1")
-            .fetch_one(pool)
-            .await?;
-    Ok(BudgetAiSettings {
-        provider: row.budget_ai_provider,
-        model: row.budget_ai_model,
-    })
-}
-
-pub async fn set_budget_ai(
+pub async fn set_budget_ai_model(
     pool: &sqlx::PgPool,
-    provider: Option<&str>,
     model: Option<&str>,
 ) -> Result<(), CoreError> {
     sqlx::query!(
-        "update app_settings set budget_ai_provider = $1, budget_ai_model = $2 where id = 1",
-        provider,
+        "update app_settings set budget_ai_model = $1 where id = 1",
         model,
     )
     .execute(pool)
@@ -75,53 +66,39 @@ pub async fn set_budget_ai_prices(
 ) -> Result<(), CoreError> {
     sqlx::query!(
         "update app_settings set budget_ai_prices = $1 where id = 1",
-        sqlx::types::Json(prices) as _,
+        Json(prices) as _,
     )
     .execute(pool)
     .await?;
     Ok(())
 }
 
-/// The catalog itself is in code (`gripsou_providers::registry::ACCOUNTS`).
-pub async fn enabled_providers(pool: &sqlx::PgPool) -> Result<Vec<String>, CoreError> {
-    let keys = sqlx::query_scalar!(
-        r#"select enabled_providers as "enabled_providers!" from app_settings where id = 1"#
+/// The catalog itself is in code (`gripsou_providers::registry::PROVIDERS`).
+pub async fn provider_switches(pool: &sqlx::PgPool) -> Result<Switches, CoreError> {
+    let switches = sqlx::query_scalar!(
+        r#"select provider_enabled as "s!: Json<Switches>" from app_settings where id = 1"#
     )
     .fetch_one(pool)
     .await?;
-    Ok(keys)
+    Ok(switches.0)
 }
 
-pub async fn set_provider_enabled(
+/// Writes every change at once, so switching on one provider of a `One` kind and off the others
+/// is never seen half done.
+pub async fn set_provider_switches(
     pool: &sqlx::PgPool,
-    key: &str,
-    enabled: bool,
-) -> Result<(), CoreError> {
-    if enabled {
-        sqlx::query!(
-            r#"
-            update app_settings
-            set enabled_providers = case
-                when $1 = any(enabled_providers) then enabled_providers
-                else array_append(enabled_providers, $1)
-            end
-            where id = 1
-            "#,
-            key,
-        )
-        .execute(pool)
-        .await?;
-    } else {
-        sqlx::query!(
-            r#"
-            update app_settings
-            set enabled_providers = array_remove(enabled_providers, $1)
-            where id = 1
-            "#,
-            key,
-        )
-        .execute(pool)
-        .await?;
-    }
-    Ok(())
+    changes: &[(&str, bool)],
+) -> Result<Switches, CoreError> {
+    let patch: std::collections::BTreeMap<&str, bool> = changes.iter().copied().collect();
+    let switches = sqlx::query_scalar!(
+        r#"
+        update app_settings set provider_enabled = provider_enabled || $1
+        where id = 1
+        returning provider_enabled as "s!: Json<Switches>"
+        "#,
+        Json(&patch) as _,
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(switches.0)
 }

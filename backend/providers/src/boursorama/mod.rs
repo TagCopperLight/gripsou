@@ -4,12 +4,24 @@ use async_trait::async_trait;
 use gripsou_core::dto::{Allocation, Composition, InstrumentRef};
 use gripsou_core::provider::{CompositionProvider, ProviderError};
 
+use crate::registry::{About, Entry, Port};
+
 use self::map::{bare_ticker, merge_same_names, parse_amchart_data, symbol_from_location};
 
 const LIVE_BASE: &str = "https://www.boursorama.com";
 // Boursorama serves 403 to the default reqwest UA.
 const UA: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
                   (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+
+pub const PROVIDER: Entry = Entry {
+    about: About {
+        key: "boursorama",
+        display_name: "Boursorama",
+        description: "Country and sector breakdown of funds, from their Boursorama pages.",
+        fields: &[],
+    },
+    port: Port::Composition(|_, _| Some(Box::new(BoursoramaCompositionProvider::new_default()))),
+};
 
 pub struct BoursoramaCompositionProvider {
     base_url: String,
@@ -44,7 +56,7 @@ impl BoursoramaCompositionProvider {
 #[async_trait]
 impl CompositionProvider for BoursoramaCompositionProvider {
     fn key(&self) -> &str {
-        "boursorama"
+        PROVIDER.about.key
     }
 
     async fn resolve_symbol(

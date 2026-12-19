@@ -14,6 +14,7 @@ const conn: SyncConnection = {
   id: "c1",
   displayName: "Caisse d'Épargne",
   canManage: false,
+  providerOn: true,
   health: null,
   status: "ok",
   lastSyncAt: null,
@@ -165,4 +166,11 @@ it("discards a delayed Manage response after leaving the page", async () => {
   expect(tab.location.href).toBe("about:blank");
   fireEvent.focus(window);
   expect(syncs()).toHaveLength(0);
+});
+
+it("pauses a connection whose provider is off: no sync, no alert", async () => {
+  renderWithApp(<ConnectionRow conn={{ ...conn, providerOn: false, status: "error", lastError: "provider 'powens' is off" }} />);
+  expect(screen.getByText("Paused: its provider is turned off")).toBeVisible();
+  expect(screen.queryByText("Sync failed")).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Sync now" })[0]).toBeDisabled();
 });
