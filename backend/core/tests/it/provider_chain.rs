@@ -206,6 +206,33 @@ async fn a_breakdown_provider_that_fails_keeps_the_fund(pool: PgPool) {
     assert_eq!(*calls.lock().unwrap(), ["a"]);
 }
 
+/// A breakdown is replaced whole, so the provider placed first takes a fund over at its next refresh.
+#[gripsou_core::testkit::db_test]
+async fn a_breakdown_provider_placed_first_takes_the_fund_over(pool: PgPool) {
+    let conn = testkit::seed_one_equity(&pool).await;
+    let calls = Calls::default();
+    fetch_composition_for_connection(&pool, conn, &compositions(&[("b", Answer::Found)], &calls))
+        .await
+        .unwrap();
+    sqlx::query("update instrument set meta = meta - 'composition'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    fetch_composition_for_connection(
+        &pool,
+        conn,
+        &compositions(&[("a", Answer::Found), ("b", Answer::Found)], &calls),
+    )
+    .await
+    .unwrap();
+    assert_eq!(*calls.lock().unwrap(), ["b", "a"]);
+    assert_eq!(
+        equity_meta(&pool).await["composition"]["countries"][0]["country"],
+        "a"
+    );
+}
+
 /// A provider added later still tries the funds every earlier one gave up on.
 #[gripsou_core::testkit::db_test]
 async fn a_fund_every_provider_gave_up_on_waits_for_a_new_one(pool: PgPool) {
