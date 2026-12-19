@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-#[cfg(any(test, feature = "test-util"))]
+#[cfg(feature = "test-util")]
 use std::collections::HashMap;
 
 use gripsou_core::crypto::EncryptionKey;
@@ -83,7 +83,7 @@ impl Deps {
         self.apply(self.providers().config().clone(), switches);
     }
 
-    #[cfg(any(test, feature = "test-util"))]
+    #[cfg(feature = "test-util")]
     pub fn set_test_providers(&self, f: impl FnOnce(Providers) -> Providers) {
         let mut slot = self.providers.write().unwrap_or_else(|e| e.into_inner());
         let current = Providers::build(
@@ -94,7 +94,7 @@ impl Deps {
         *slot = Arc::new(f(current));
     }
 
-    #[cfg(any(test, feature = "test-util"))]
+    #[cfg(feature = "test-util")]
     pub fn set_accounts(&self, accounts: HashMap<String, Arc<dyn AccountProvider>>) {
         self.set_test_providers(|p| p.with_accounts(accounts));
     }
