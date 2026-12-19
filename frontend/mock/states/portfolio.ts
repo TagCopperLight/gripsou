@@ -9,7 +9,7 @@ import type { MockState } from "./pieces.ts";
 
 function addDcam(store: Store): string {
   // Public market data as production stores it (Yahoo ticker, prices from the fund's launch on
-  // 4 March 2025, Boursorama composition of October 2026). Purchases are made up.
+  // 4 March 2025, Amundi's index breakdown of December 2026). Purchases are made up.
   const sec = store.ids.next("security");
   const launch = dayIndex(Date.UTC(2025, 2, 4));
   const c = closes(60, 6.301, 0.0005, 0.011);
@@ -22,16 +22,15 @@ function addDcam(store: Store): string {
     listedFrom: launch,
     composition: {
       countries: [
-        ["US", 0.7276], ["JP", 0.0591], ["GB", 0.0333], ["CA", 0.033], ["CH", 0.0245],
-        ["DE", 0.0205], ["FR", 0.0199], ["AU", 0.0155], ["NL", 0.0149], ["ES", 0.0093],
+        ["US", 0.7282], ["JP", 0.0561], ["GB", 0.0354], ["CA", 0.0348], ["CH", 0.0236],
+        ["FR", 0.0232], ["DE", 0.0207], ["AU", 0.0151], ["NL", 0.0125], ["ES", 0.0092],
       ].map(([country, weight]) => ({ country: country as string, weight: weight as number })),
       sectors: [
-        { sector: "information_technology", weight: 0.325 }, { sector: "financials", weight: 0.1553 },
-        { sector: "industrials", weight: 0.1046 }, { sector: "health_care", weight: 0.092 },
-        { sector: "communication_services", weight: 0.0838 },
-        // Sent twice by Boursorama (8,24 % and 4,73 %), stored merged by the adapter.
-        { sector: "consumer_discretionary", weight: 0.1297 },
-        { sector: "energy", weight: 0.0404 }, { sector: "materials", weight: 0.0306 }, { sector: "utilities", weight: 0.0226 },
+        { sector: "information_technology", weight: 0.2794 }, { sector: "financials", weight: 0.1603 },
+        { sector: "industrials", weight: 0.1104 }, { sector: "health_care", weight: 0.1065 },
+        { sector: "consumer_discretionary", weight: 0.0923 }, { sector: "communication_services", weight: 0.079 },
+        { sector: "consumer_staples", weight: 0.0567 }, { sector: "energy", weight: 0.0405 },
+        { sector: "materials", weight: 0.0316 },
       ],
     },
   });

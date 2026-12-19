@@ -86,9 +86,9 @@ impl Entry {
 pub const PROVIDERS: &[&Entry] = &[
     &powens::PROVIDER,
     &yahoo::PROVIDER,
-    &boursorama::PROVIDER,
-    // After Boursorama: only the funds it has no breakdown for reach Amundi.
+    // Amundi first: the issuer's own index data, in GICS sectors. Boursorama covers every other fund.
     &amundi::PROVIDER,
+    &boursorama::PROVIDER,
     &brandfetch::PROVIDER,
     &jev::PROVIDER,
 ];

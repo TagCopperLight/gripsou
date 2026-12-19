@@ -69,8 +69,7 @@ pub(crate) fn parse_amchart_data(html: &str, id: &str) -> Result<Vec<(String, f6
         .collect())
 }
 
-/// Boursorama shows Morningstar's sectors, in French, under more than one spelling. Its sector
-/// chart also sends two different sectors under one label: they add up into that label's sector.
+/// Boursorama shows Morningstar's sectors, in French, under more than one spelling.
 pub(crate) const VOCABULARY: Vocabulary = Vocabulary {
     provider: "boursorama",
     country,
@@ -211,20 +210,17 @@ mod tests {
     }
 
     #[test]
-    fn a_repeated_sector_and_both_spellings_of_one_add_up_once() {
-        let html = r#""valueField":"value","id":"sector"},"amChartData":[{"name":"Technologie","value":60.23},{"name":"Biens de consommation cycliques","value":10.05},{"name":"Biens de consommation cycliques","value":5.55},{"name":"Biens de consommation cyclique","value":1.0},{"name":"Finance","value":0.19}]"#;
+    fn a_sector_label_sent_twice_is_left_to_other_and_two_spellings_add_up() {
+        // PUST's chart, November 2026: its second "cycliques" line is consumer staples.
+        let html = r#""valueField":"value","id":"sector"},"amChartData":[{"name":"Technologie","value":54.15},{"name":"Biens de consommation cycliques","value":12.12},{"name":"Biens de consommation cycliques","value":7.4},{"name":"Industriels","value":3.0},{"name":"Produits industriels","value":5.56}]"#;
         let c =
             VOCABULARY.composition("X", Vec::new(), parse_amchart_data(html, "sector").unwrap());
         let sectors: Vec<Sector> = c.sectors.iter().map(|s| s.sector).collect();
         assert_eq!(
             sectors,
-            [
-                Sector::InformationTechnology,
-                Sector::ConsumerDiscretionary,
-                Sector::Financials
-            ]
+            [Sector::InformationTechnology, Sector::Industrials]
         );
-        assert!((c.sectors[1].weight - 0.166).abs() < 1e-9);
+        assert!((c.sectors[1].weight - 0.0856).abs() < 1e-9);
     }
 
     #[test]

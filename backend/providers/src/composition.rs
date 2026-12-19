@@ -18,7 +18,10 @@ pub(crate) struct Vocabulary {
 
 impl Vocabulary {
     /// A label the vocabulary doesn't know is logged and left unlisted, so its weight shows as
-    /// "other" rather than under a name that would split one country or sector in two.
+    /// "other" rather than under a name that would split one country or sector in two. A label the
+    /// provider sends twice in one chart names two different lines with nothing to tell them apart
+    /// (Boursorama files Morningstar's consumer defensive sector as cyclical, and real estate as
+    /// finance), so both are left unlisted rather than added under one wrong key.
     pub(crate) fn composition(
         &self,
         symbol: &str,
@@ -39,9 +42,16 @@ impl Vocabulary {
         items: Vec<(String, f64)>,
         map: impl Fn(&str) -> Option<Label<T>> + 'a,
     ) -> impl Iterator<Item = (T, f64)> + 'a {
+        let repeated: Vec<String> = items
+            .iter()
+            .enumerate()
+            .filter(|(i, (label, _))| items[..*i].iter().any(|(l, _)| l == label))
+            .map(|(_, (label, _))| label.clone())
+            .collect();
         items
             .into_iter()
             .filter_map(move |(label, weight)| match map(&label) {
+                _ if repeated.contains(&label) => None,
                 Some(Label::Known(key)) => Some((key, weight)),
                 Some(Label::Rest) => None,
                 None => {
@@ -82,6 +92,21 @@ mod tests {
         country,
         sector,
     };
+
+    #[test]
+    fn a_label_sent_twice_is_left_out_whole() {
+        let c = VOCAB.composition(
+            "X",
+            vec![
+                ("Corée".into(), 0.5),
+                ("Corée".into(), 0.2),
+                ("Corée du Sud".into(), 0.1),
+            ],
+            Vec::new(),
+        );
+        assert_eq!(c.countries.len(), 1);
+        assert!((c.countries[0].weight - 0.1).abs() < 1e-9);
+    }
 
     #[test]
     fn two_labels_of_one_country_are_one_line_and_unknown_or_rest_labels_are_left_out() {
