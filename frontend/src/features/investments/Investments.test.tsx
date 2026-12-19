@@ -23,7 +23,7 @@ const FUND = {
   qty: "1", price: "110", currency: "EUR", priceCurrency: "EUR",
   accountCurrency: "EUR", invested: "100", investedNative: "100", value: "110", gl: "10",
   glPct: "0.1", fxMissing: false, spark: null, unexplainedQty: "0", meanPrice: "100",
-  composition: { countries: [{ name: "Etats-Unis", weight: 1 }], sectors: [{ name: "Technologie", weight: 1 }] },
+  composition: { countries: [{ country: "US", weight: 1 }], sectors: [{ sector: "information_technology", weight: 1 }] },
 };
 
 const CASH = { ...FUND, id: "c1", instrumentId: "i0", ticker: "EUR", name: "Euro", kind: "cash", composition: null };

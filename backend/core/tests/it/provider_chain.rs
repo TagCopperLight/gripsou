@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use chrono::Utc;
 use gripsou_core::composition_sync::fetch_composition_for_connection;
-use gripsou_core::dto::{Allocation, Composition, InstrumentRef, PricePoint};
+use gripsou_core::dto::{Composition, CountryWeight, InstrumentRef, PricePoint};
 use gripsou_core::price_sync::fetch_prices_for_connection;
 use gripsou_core::provider::{CompositionProvider, PriceProvider, ProviderError};
 use gripsou_core::testkit;
@@ -74,8 +74,8 @@ impl CompositionProvider for Fake {
     }
     async fn fetch_composition(&self, _: &str) -> Result<Composition, ProviderError> {
         Ok(Composition {
-            countries: vec![Allocation {
-                name: self.key.into(),
+            countries: vec![CountryWeight {
+                country: self.key.into(),
                 weight: 1.0,
             }],
             sectors: Vec::new(),
@@ -191,7 +191,7 @@ async fn a_breakdown_provider_with_nothing_hands_over_to_the_next(pool: PgPool) 
     assert_eq!((s.unresolved, s.fetched), (1, 1));
     let meta = equity_meta(&pool).await;
     assert_eq!(meta["a_resolution"], "unresolved");
-    assert_eq!(meta["composition"]["countries"][0]["name"], "b");
+    assert_eq!(meta["composition"]["countries"][0]["country"], "b");
 }
 
 #[gripsou_core::testkit::db_test]

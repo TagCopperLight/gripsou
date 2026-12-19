@@ -4,6 +4,7 @@ import { ACCOUNT_PALETTE } from "../../lib/palette";
 import { shade } from "../../lib/color";
 import { localizeCountry, localizeSector } from "../../lib/composition-i18n";
 import { OTHER, STOCKS, type RegionSlice, type Slice } from "../../lib/exposure";
+import type { Sector } from "../../api/wire";
 
 const STRIPES = { light: "#5d5955", dark: "#2e2b28" };
 const OTHER_COLOR = STRIPES.light;
@@ -26,7 +27,7 @@ const colorAt = (i: number) => {
   return i < ACCOUNT_PALETTE.length ? base : shade(base, 1, 2, 0.3);
 };
 
-function flatItems(slices: Slice[], label: (s: Slice) => string): DonutItem[] {
+function flatItems<K extends string>(slices: Slice<K>[], label: (s: Slice<K>) => string): DonutItem[] {
   return slices.map((s, i) => ({
     key: s.key,
     label: label(s),
@@ -36,15 +37,13 @@ function flatItems(slices: Slice[], label: (s: Slice) => string): DonutItem[] {
   }));
 }
 
-export function sectorItems(slices: Slice[], t: TFunction): DonutItem[] {
-  return flatItems(slices, (s) =>
-    s.key === OTHER ? t("investments.exposure.other") : localizeSector(s.name, t),
-  );
+export function sectorItems(slices: Slice<Sector | typeof OTHER>[], t: TFunction): DonutItem[] {
+  return flatItems(slices, (s) => (s.key === OTHER ? t("investments.exposure.other") : localizeSector(s.key, t)));
 }
 
 export function indexItems(slices: Slice[], t: TFunction): DonutItem[] {
   return flatItems(slices, (s) =>
-    s.key === OTHER || s.key === STOCKS ? t(`investments.exposure.${s.key}`) : s.name,
+    s.key === OTHER || s.key === STOCKS ? t(`investments.exposure.${s.key}`) : s.key,
   );
 }
 
@@ -59,7 +58,7 @@ export function regionItems(regions: RegionSlice[], t: TFunction, lang: string):
       other: r.key === OTHER,
       children: r.countries.map((c, j) => ({
         key: c.key,
-        label: c.key === OTHER ? t("investments.exposure.other") : localizeCountry(c.name, lang),
+        label: c.key === OTHER ? t("investments.exposure.other") : localizeCountry(c.key, lang),
         share: c.share,
         // A region's own leftover keeps the family's shades: stripes mark leftovers of the whole breakdown only.
         color: shade(color, j, r.countries.length),

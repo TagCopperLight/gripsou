@@ -122,15 +122,74 @@ pub struct SyncResult {
     pub skipped: SkippedCounts,
 }
 
+crate::text_enum::text_enum! {
+    /// The eleven GICS sectors. Each provider maps its own labels onto them.
+    pub enum Sector {
+        CommunicationServices = "communication_services",
+        ConsumerDiscretionary = "consumer_discretionary",
+        ConsumerStaples = "consumer_staples",
+        Energy = "energy",
+        Financials = "financials",
+        HealthCare = "health_care",
+        Industrials = "industrials",
+        InformationTechnology = "information_technology",
+        Materials = "materials",
+        RealEstate = "real_estate",
+        Utilities = "utilities",
+    }
+}
+
 /// `weight` is a display ratio in 0..1, not money, so an f64.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ts_rs::TS)]
-pub struct Allocation {
-    pub name: String,
+pub struct CountryWeight {
+    /// ISO 3166-1 alpha-2.
+    pub country: String,
     pub weight: f64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ts_rs::TS)]
+pub struct SectorWeight {
+    pub sector: Sector,
+    pub weight: f64,
+}
+
+/// A fund's index, by country and sector. Weights left unlisted are the fund's "other".
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default, ts_rs::TS)]
 pub struct Composition {
-    pub countries: Vec<Allocation>,
-    pub sectors: Vec<Allocation>,
+    pub countries: Vec<CountryWeight>,
+    pub sectors: Vec<SectorWeight>,
+}
+
+impl Composition {
+    /// One line per country and sector: lines a provider sends under one key are added up.
+    pub fn merged(
+        countries: impl IntoIterator<Item = (String, f64)>,
+        sectors: impl IntoIterator<Item = (Sector, f64)>,
+    ) -> Self {
+        Composition {
+            countries: sum_by_key(countries)
+                .into_iter()
+                .map(|(country, weight)| CountryWeight { country, weight })
+                .collect(),
+            sectors: sum_by_key(sectors)
+                .into_iter()
+                .map(|(sector, weight)| SectorWeight { sector, weight })
+                .collect(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.countries.is_empty() && self.sectors.is_empty()
+    }
+}
+
+fn sum_by_key<K: PartialEq>(items: impl IntoIterator<Item = (K, f64)>) -> Vec<(K, f64)> {
+    let mut out: Vec<(K, f64)> = Vec::new();
+    for (key, weight) in items {
+        match out.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, w)) => *w += weight,
+            None => out.push((key, weight)),
+        }
+    }
+    out
 }

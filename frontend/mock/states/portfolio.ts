@@ -1,5 +1,6 @@
 import ACCOUNT_PALETTE from "../../../shared/account-palette.json" with { type: "json" };
-import { BANK, BROKER, CHECKING, CW8, ESE, HISTORY_DAYS, PEA, SP500, WORLD, closes, dayIndex } from "../data/base.ts";
+import type { Composition } from "../../src/api/wire.ts";
+import { BANK, BROKER, CHECKING, CW8, EMERGING, ESE, HISTORY_DAYS, PEA, SP500, WORLD, closes, dayIndex } from "../data/base.ts";
 import { daysAgo, isoDay } from "../data/util.ts";
 import type { Store } from "../store.ts";
 import { lotsOf } from "../views/portfolio.ts";
@@ -21,15 +22,17 @@ function addDcam(store: Store): string {
     listedFrom: launch,
     composition: {
       countries: [
-        ["Etats-Unis", 0.7276], ["Japon", 0.0591], ["Royaume-Uni", 0.0333], ["Canada", 0.033], ["Suisse", 0.0245],
-        ["Allemagne", 0.0205], ["France", 0.0199], ["Australie", 0.0155], ["Pays-Bas", 0.0149], ["Espagne", 0.0093],
-      ].map(([name, weight]) => ({ name: name as string, weight: weight as number })),
+        ["US", 0.7276], ["JP", 0.0591], ["GB", 0.0333], ["CA", 0.033], ["CH", 0.0245],
+        ["DE", 0.0205], ["FR", 0.0199], ["AU", 0.0155], ["NL", 0.0149], ["ES", 0.0093],
+      ].map(([country, weight]) => ({ country: country as string, weight: weight as number })),
       sectors: [
-        ["Technologie", 0.325], ["Finance", 0.1553], ["Produits industriels", 0.1046], ["Santé", 0.092],
+        { sector: "information_technology", weight: 0.325 }, { sector: "financials", weight: 0.1553 },
+        { sector: "industrials", weight: 0.1046 }, { sector: "health_care", weight: 0.092 },
+        { sector: "communication_services", weight: 0.0838 },
         // Sent twice by Boursorama (8,24 % and 4,73 %), stored merged by the adapter.
-        ["Télécommunications", 0.0838], ["Biens de consommation cycliques", 0.1297],
-        ["Énergie", 0.0404], ["Matières non énergétiques", 0.0306], ["Services publics", 0.0226],
-      ].map(([name, weight]) => ({ name: name as string, weight: weight as number })),
+        { sector: "consumer_discretionary", weight: 0.1297 },
+        { sector: "energy", weight: 0.0404 }, { sector: "materials", weight: 0.0306 }, { sector: "utilities", weight: 0.0226 },
+      ],
     },
   });
   store.manualLots[sec] = [];
@@ -163,8 +166,8 @@ export const recordPurchases: MockState[] = [
   },
   {
     id: "asset-no-composition",
-    label: "ESE has no composition (not an ETF Boursorama knows)",
-    pieces: ["Asset window"],
+    label: "ESE has no breakdown (no provider knows it)",
+    pieces: ["Asset window", "Investments"],
     apply(store) {
       security(store, ESE).composition = null;
     },
@@ -209,19 +212,20 @@ export const holdings: MockState[] = [
     pieces: ["Investments", "Holdings"],
     apply(store) {
       const account = addAccount(store, BROKER, 1250, { name: "Assurance vie Linxea Spirit 2", color: ACCOUNT_PALETTE[3], typeKey: "life_insurance" });
-      const funds: [string, string, number, number][] = [
-        ["IWDA", "iShares Core MSCI World UCITS ETF USD (Acc)", 98.42, 42],
-        ["PAEEM", "Amundi PEA MSCI Emerging Markets ESG Leaders UCITS ETF", 24.11, 120],
-        ["BTCE", "WisdomTree Physical Bitcoin", 61430.5, 0.0421],
-        ["SXR8", "iShares Core S&P 500 UCITS ETF", 612.9, 3.5],
-        ["EUNA", "iShares Core Global Aggregate Bond UCITS ETF EUR Hedged (Dist)", 4.82, 900],
-        ["FEX", "Fonds Euro Nouvelle Génération", 1, 3500],
-        ["LVC", "Amundi ETF Leveraged MSCI USA Daily UCITS ETF", 14.2, 15],
+      // A bitcoin note, a bond fund and a euro fund have no country or sector breakdown.
+      const funds: [string, string, number, number, Composition | null][] = [
+        ["IWDA", "iShares Core MSCI World UCITS ETF USD (Acc)", 98.42, 42, WORLD],
+        ["PAEEM", "Amundi PEA MSCI Emerging Markets ESG Leaders UCITS ETF", 24.11, 120, EMERGING],
+        ["BTCE", "WisdomTree Physical Bitcoin", 61430.5, 0.0421, null],
+        ["SXR8", "iShares Core S&P 500 UCITS ETF", 612.9, 3.5, SP500],
+        ["EUNA", "iShares Core Global Aggregate Bond UCITS ETF EUR Hedged (Dist)", 4.82, 900, null],
+        ["FEX", "Fonds Euro Nouvelle Génération", 1, 3500, null],
+        ["LVC", "Amundi ETF Leveraged MSCI USA Daily UCITS ETF", 14.2, 15, SP500],
       ];
-      funds.forEach(([ticker, name, last, qty], i) => {
+      funds.forEach(([ticker, name, last, qty, composition], i) => {
         const sec = store.ids.next("security");
         const c = closes(40 + i, last, 0.0002, 0.012);
-        store.securities.push({ id: sec, accountId: account, ticker, name, closes: c, composition: i % 2 ? SP500 : WORLD });
+        store.securities.push({ id: sec, accountId: account, ticker, name, closes: c, composition });
         store.manualLots[sec] = [
           { id: store.ids.next("lot"), t: daysAgo(300), side: "buy", qty: String(qty), price: c[HISTORY_DAYS - 301].toFixed(2), fee: "0", manual: true },
         ];

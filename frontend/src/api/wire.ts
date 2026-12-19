@@ -20,11 +20,6 @@ export type AiRunOutcome = "running" | "ok" | "partial" | "error";
 
 export type AiStatus = { configured: boolean, running: boolean, remaining: number, reviewCount: number, lastRun: AiLastRun | null, };
 
-/**
- * `weight` is a display ratio in 0..1, not money, so an f64.
- */
-export type Allocation = { name: string, weight: number, };
-
 export type ApplyToDescriptionBody = { categoryId?: string | null, 
 /**
  * Confirms breaking the pairs a previous answer reported.
@@ -113,11 +108,23 @@ export type ChangePasswordReq = { currentPassword: string, newPassword: string, 
 
 export type CompleteConnectionReq = { connectionId: string, params: { [key in string]: string }, };
 
-export type Composition = { countries: Array<Allocation>, sectors: Array<Allocation>, };
+/**
+ * A fund's index, by country and sector. Weights left unlisted are the fund's "other".
+ */
+export type Composition = { countries: Array<CountryWeight>, sectors: Array<SectorWeight>, };
 
 export type ConnectionState = { id: string, status: ConnectionStatus, lastSyncAt: number | null, lastError: string | null, };
 
 export type ConnectionStatus = "pending" | "ok" | "syncing" | "error" | "awaiting";
+
+/**
+ * `weight` is a display ratio in 0..1, not money, so an f64.
+ */
+export type CountryWeight = { 
+/**
+ * ISO 3166-1 alpha-2.
+ */
+country: string, weight: number, };
 
 export type DeleteAccountReq = { password: string, };
 
@@ -309,6 +316,13 @@ notSpent?: string, drawnFromSavings?: string, };
 
 export type SaveLotsReq = { adds?: Array<LotEntry>, deletes?: Array<string>, };
 
+/**
+ * The eleven GICS sectors. Each provider maps its own labels onto them.
+ */
+export type Sector = "communication_services" | "consumer_discretionary" | "consumer_staples" | "energy" | "financials" | "health_care" | "industrials" | "information_technology" | "materials" | "real_estate" | "utilities";
+
+export type SectorWeight = { sector: Sector, weight: number, };
+
 export type SeriesAccount = { id: string, name: string, color: string, };
 
 export type SeriesPoint = { t: number, values: { [key in string]: string | null }, };
@@ -474,6 +488,8 @@ export const RANGES = ["7d", "1mo", "6mo", "1y", "ytd", "max"] as const satisfie
 export const DEFAULT_RANGE = "6mo" satisfies Range;
 /** Every transaction bucket; any other non-blank `bucket` is a 400. */
 export const TYPE_BUCKETS = ["all", "in", "out", "lots"] as const satisfies readonly TypeBucket[];
+/** Every sector a fund's breakdown can name. */
+export const SECTORS = ["communication_services", "consumer_discretionary", "consumer_staples", "energy", "financials", "health_care", "industrials", "information_technology", "materials", "real_estate", "utilities"] as const satisfies readonly Sector[];
 /** How many days before today each range's window starts; null for `ytd`, which starts on January 1st. */
 export const RANGE_DAYS_BACK = { "7d": 7, "1mo": 30, "6mo": 182, "1y": 365, "ytd": null, "max": 4000 } as const satisfies Record<Range, number | null>;
 /** What a new user's preferences read as, shown before anyone signs in. */

@@ -28,18 +28,6 @@ export const providers: MockState[] = [
       if (powens) settle(Object.assign(powens, { enabled: false }));
     },
   },
-  {
-    id: "providers-two-breakdowns",
-    label: "A second fund breakdown provider",
-    pieces: ["Providers"],
-    apply(store) {
-      const at = store.providers.findIndex((p) => p.key === "boursorama") + 1;
-      store.providers.splice(at, 0, {
-        key: "amundi", kind: "composition", displayName: "Amundi", description: "Index breakdown of Amundi funds, from their factsheets.",
-        enabled: true, ready: true, inUse: true, returnAddress: null, fields: [],
-      });
-    },
-  },
 ];
 
 export const general: MockState[] = [

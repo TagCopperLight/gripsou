@@ -2,8 +2,7 @@
 // and sector weights. Cash never enters; a holding with no composition is left
 // out of sector and region breakdowns but still counts "by index".
 
-import type { Allocation, Composition } from "../api/wire";
-import { countryCode } from "./composition-i18n";
+import type { Composition, Sector } from "../api/wire";
 import { trackedIndex } from "./indices";
 
 export type ExposureHolding = {
@@ -24,10 +23,9 @@ export type Region = "northAmerica" | "europe" | "asiaPacific" | typeof OTHER;
 const TOP_SECTORS = 6;
 const TOP_COUNTRIES_PER_REGION = 5;
 
-export type Slice = {
-  key: string;
-  /** Raw name (a Boursorama label, an index), or OTHER / STOCKS. */
-  name: string;
+export type Slice<K extends string = string> = {
+  /** A country code, a sector, an index, or OTHER / STOCKS. */
+  key: K;
   share: number;
 };
 
@@ -38,7 +36,7 @@ export type RegionSlice = Slice & {
 };
 
 export type Exposure = {
-  sectors: Slice[];
+  sectors: Slice<Sector | typeof OTHER>[];
   regions: RegionSlice[];
   /** Shares held directly are one STOCKS slice, funds of no known index OTHER. */
   indices: Slice[];
@@ -46,6 +44,8 @@ export type Exposure = {
   total: number;
   /** Value of the holdings that sectors and regions are made of. */
   covered: number;
+  /** Names of the holdings sectors and regions leave out, as they have no breakdown. */
+  uncovered: string[];
 };
 
 // One home per country; others fall into OTHER. Latin America and Middle East &
@@ -62,8 +62,7 @@ const REGION_OF: Record<string, Region> = {
 };
 
 export function regionOf(country: string): Region {
-  const code = countryCode(country);
-  return (code && REGION_OF[code]) || OTHER;
+  return REGION_OF[country] ?? OTHER;
 }
 
 function bySize(a: Slice, b: Slice): number {
@@ -72,46 +71,48 @@ function bySize(a: Slice, b: Slice): number {
   return b.share - a.share;
 }
 
-function spread(into: Map<string, number>, weights: Allocation[], value: number) {
+function spread<K extends string>(into: Map<K | typeof OTHER, number>, weights: [K, number][], value: number) {
   let listed = 0;
-  for (const w of weights) {
-    into.set(w.name, (into.get(w.name) ?? 0) + value * w.weight);
-    listed += w.weight;
+  for (const [key, weight] of weights) {
+    into.set(key, (into.get(key) ?? 0) + value * weight);
+    listed += weight;
   }
   const rest = 1 - listed;
   // Rounding in the source can leave a hair either side of 100%.
   if (rest > 0.001) into.set(OTHER, (into.get(OTHER) ?? 0) + value * rest);
 }
 
-function toSlices(sums: Map<string, number>, total: number): Slice[] {
+function toSlices<K extends string>(sums: Map<K, number>, total: number): Slice<K>[] {
   return [...sums]
     .filter(([, v]) => v > 0)
-    .map(([name, v]) => ({ key: name, name, share: v / total }))
+    .map(([key, v]) => ({ key, share: v / total }))
     .sort(bySize);
 }
 
-export function capped(slices: Slice[], n: number): Slice[] {
+export function capped<K extends string>(slices: Slice<K>[], n: number): Slice<K | typeof OTHER>[] {
   const named = slices.filter((s) => s.key !== OTHER);
   if (named.length <= n) return slices;
   const rest = slices
     .filter((s) => s.key === OTHER || !named.slice(0, n).includes(s))
     .reduce((sum, s) => sum + s.share, 0);
-  return [...named.slice(0, n), { key: OTHER, name: OTHER, share: rest }];
+  return [...named.slice(0, n), { key: OTHER, share: rest }];
 }
 
 export function exposure(holdings: ExposureHolding[]): Exposure {
   const held = holdings.filter((h) => h.value > 0);
   const total = held.reduce((s, h) => s + h.value, 0);
-  const withData = held.filter(
-    (h) => h.composition && (h.composition.countries.length > 0 || h.composition.sectors.length > 0),
-  );
+  const hasData = (h: ExposureHolding) =>
+    h.composition !== null && (h.composition.countries.length > 0 || h.composition.sectors.length > 0);
+  const withData = held.filter(hasData);
   const covered = withData.reduce((s, h) => s + h.value, 0);
+  // One fund held in two accounts is named once.
+  const uncovered = [...new Set(held.filter((h) => !hasData(h)).map((h) => h.name))];
 
-  const sectorSums = new Map<string, number>();
+  const sectorSums = new Map<Sector | typeof OTHER, number>();
   const countrySums = new Map<string, number>();
   for (const h of withData) {
-    spread(sectorSums, h.composition!.sectors, h.value);
-    spread(countrySums, h.composition!.countries, h.value);
+    spread(sectorSums, h.composition!.sectors.map((w): [Sector, number] => [w.sector, w.weight]), h.value);
+    spread(countrySums, h.composition!.countries.map((w): [string, number] => [w.country, w.weight]), h.value);
   }
 
   const regionSums = new Map<Region, Map<string, number>>();
@@ -126,7 +127,6 @@ export function exposure(holdings: ExposureHolding[]): Exposure {
       const sum = [...countries.values()].reduce((s, v) => s + v, 0);
       return {
         key: region,
-        name: region,
         share: covered > 0 ? sum / covered : 0,
         // A region's lone OTHER needs no child: it would just repeat the region.
         countries: region === OTHER ? [] : capped(toSlices(countries, covered), TOP_COUNTRIES_PER_REGION),
@@ -146,5 +146,6 @@ export function exposure(holdings: ExposureHolding[]): Exposure {
     indices: toSlices(indexSums, total),
     total,
     covered,
+    uncovered,
   };
 }

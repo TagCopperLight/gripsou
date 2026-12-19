@@ -84,36 +84,58 @@ export function closes(seed: number, last: number, drift: number, vol: number): 
   return out.map((p) => Math.round(p * 100) / 100);
 }
 
-// Named as Boursorama names them (French), as production stores them: the app translates for display.
+// Countries by ISO code and sectors by GICS key, as production stores them: the app names them for display.
 export const WORLD: Composition = {
   countries: [
-    { name: "Etats-Unis", weight: 0.71 },
-    { name: "Japon", weight: 0.055 },
-    { name: "Royaume-Uni", weight: 0.037 },
-    { name: "Canada", weight: 0.03 },
-    { name: "France", weight: 0.027 },
-    { name: "Suisse", weight: 0.025 },
-    { name: "Allemagne", weight: 0.022 },
+    { country: "US", weight: 0.71 },
+    { country: "JP", weight: 0.055 },
+    { country: "GB", weight: 0.037 },
+    { country: "CA", weight: 0.03 },
+    { country: "FR", weight: 0.027 },
+    { country: "CH", weight: 0.025 },
+    { country: "DE", weight: 0.022 },
   ],
   sectors: [
-    { name: "Technologie", weight: 0.26 },
-    { name: "Finance", weight: 0.16 },
-    { name: "Produits industriels", weight: 0.11 },
-    { name: "Santé", weight: 0.1 },
-    { name: "Biens de consommation cycliques", weight: 0.16 },
-    { name: "Télécommunications", weight: 0.08 },
+    { sector: "information_technology", weight: 0.26 },
+    { sector: "financials", weight: 0.16 },
+    { sector: "industrials", weight: 0.11 },
+    { sector: "health_care", weight: 0.1 },
+    { sector: "consumer_discretionary", weight: 0.16 },
+    { sector: "communication_services", weight: 0.08 },
   ],
 };
 
 export const SP500: Composition = {
-  countries: [{ name: "Etats-Unis", weight: 1 }],
+  countries: [{ country: "US", weight: 1 }],
   sectors: [
-    { name: "Technologie", weight: 0.31 },
-    { name: "Finance", weight: 0.13 },
-    { name: "Santé", weight: 0.1 },
-    { name: "Biens de consommation cycliques", weight: 0.1 },
-    { name: "Télécommunications", weight: 0.09 },
-    { name: "Produits industriels", weight: 0.08 },
+    { sector: "information_technology", weight: 0.31 },
+    { sector: "financials", weight: 0.13 },
+    { sector: "health_care", weight: 0.1 },
+    { sector: "consumer_discretionary", weight: 0.1 },
+    { sector: "communication_services", weight: 0.09 },
+    { sector: "industrials", weight: 0.08 },
+  ],
+};
+
+/** The index of an emerging-markets swap fund, as Amundi gives it (December 2026). */
+export const EMERGING: Composition = {
+  countries: [
+    { country: "TW", weight: 0.258 },
+    { country: "CN", weight: 0.21 },
+    { country: "KR", weight: 0.181 },
+    { country: "IN", weight: 0.148 },
+    { country: "BR", weight: 0.037 },
+    { country: "ZA", weight: 0.032 },
+    { country: "SA", weight: 0.026 },
+  ],
+  sectors: [
+    { sector: "information_technology", weight: 0.381 },
+    { sector: "financials", weight: 0.22 },
+    { sector: "consumer_discretionary", weight: 0.084 },
+    { sector: "industrials", weight: 0.065 },
+    { sector: "communication_services", weight: 0.064 },
+    { sector: "materials", weight: 0.051 },
+    { sector: "health_care", weight: 0.035 },
   ],
 };
 

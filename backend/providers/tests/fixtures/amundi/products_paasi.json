@@ -1,0 +1,138 @@
+{
+ "products": [
+  {
+   "productId": "FR0013412012",
+   "characteristics": {},
+   "productType": "PRODUCT",
+   "currencies": {
+    "CURRENCY": "EUR",
+    "BASE_CURRENCY": "EUR",
+    "INDEX_CURRENCY": "USD"
+   },
+   "metrics": [],
+   "historics": [],
+   "passportingCountries": null,
+   "composition": null,
+   "breakDowns": [
+    {
+     "aggregationField": "INDEX_SECTORS",
+     "breakDownData": [
+      {
+       "aggregationName": "Information Technology",
+       "weight": 0.48819508988098,
+       "adjustedWeight": 0.48819508988098,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Financials",
+       "weight": 0.17559781742771,
+       "adjustedWeight": 0.17559781742771,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Consumer Discretionary",
+       "weight": 0.09505372055617,
+       "adjustedWeight": 0.09505372055617,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Communication Services",
+       "weight": 0.0648636036065,
+       "adjustedWeight": 0.0648636036065,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Industrials",
+       "weight": 0.05757266167781,
+       "adjustedWeight": 0.05757266167781,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Health Care",
+       "weight": 0.0397140746176,
+       "adjustedWeight": 0.0397140746176,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Materials",
+       "weight": 0.02160231669728,
+       "adjustedWeight": 0.02160231669728,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Energy",
+       "weight": 0.02116398906284,
+       "adjustedWeight": 0.02116398906284,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Consumer Staples",
+       "weight": 0.02116038030791,
+       "adjustedWeight": 0.02116038030791,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Others",
+       "weight": 0.01507634616519,
+       "adjustedWeight": 0.01507634616519,
+       "additionalProperties": null
+      }
+     ]
+    },
+    {
+     "aggregationField": "INDEX_COUNTRIES",
+     "breakDownData": [
+      {
+       "aggregationName": "Taiwan",
+       "weight": 0.33255637992974,
+       "adjustedWeight": 0.33255637992974,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "China",
+       "weight": 0.25652024293372,
+       "adjustedWeight": 0.25652024293372,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "South Korea",
+       "weight": 0.22795344167988,
+       "adjustedWeight": 0.22795344167988,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "India",
+       "weight": 0.15133093696491,
+       "adjustedWeight": 0.15133093696491,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Thailand",
+       "weight": 0.01295916776229,
+       "adjustedWeight": 0.01295916776229,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Malaysia",
+       "weight": 0.01034595691081,
+       "adjustedWeight": 0.01034595691081,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Indonesia",
+       "weight": 0.00504047078148,
+       "adjustedWeight": 0.00504047078148,
+       "additionalProperties": null
+      },
+      {
+       "aggregationName": "Philippines",
+       "weight": 0.00329340303718,
+       "adjustedWeight": 0.00329340303718,
+       "additionalProperties": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

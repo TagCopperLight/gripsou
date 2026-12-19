@@ -61,7 +61,7 @@ pub async fn fetch_composition_for_connection(
 
             match provider.fetch_composition(&symbol).await {
                 // Never stored as an empty composition: the fund would leave every provider's pass.
-                Ok(comp) if comp.countries.is_empty() && comp.sectors.is_empty() => {
+                Ok(comp) if comp.is_empty() => {
                     let mut conn = pool.acquire().await?;
                     mark_unresolved(&mut conn, row.id, provider.key()).await?;
                     summary.unresolved += 1;

@@ -60,6 +60,7 @@ export const REGISTRY: Declared[] = [
   },
   { key: "yahoo", kind: "prices", displayName: "Yahoo Finance", description: "Daily prices of listed securities, and exchange rates.", returnAddress: null, fields: [] },
   { key: "boursorama", kind: "composition", displayName: "Boursorama", description: "Country and sector breakdown of funds, from their Boursorama pages.", returnAddress: null, fields: [] },
+  { key: "amundi", kind: "composition", displayName: "Amundi", description: "Country and sector breakdown of the index each Amundi fund tracks, swap-based funds included.", returnAddress: null, fields: [] },
   {
     key: "brandfetch",
     kind: "logos",

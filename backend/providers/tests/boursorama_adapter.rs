@@ -1,4 +1,4 @@
-use gripsou_core::dto::InstrumentRef;
+use gripsou_core::dto::{InstrumentRef, Sector};
 use gripsou_core::provider::CompositionProvider;
 use gripsou_providers::boursorama::BoursoramaCompositionProvider;
 use wiremock::matchers::{method, path, query_param};
@@ -57,13 +57,13 @@ async fn fetch_composition_extracts_country_and_sector_from_real_page() {
     let p = BoursoramaCompositionProvider::new(server.uri());
     let comp = p.fetch_composition("1rTPUST").await.unwrap();
 
-    assert_eq!(comp.countries[0].name, "Etats-Unis");
+    let countries: Vec<&str> = comp.countries.iter().map(|c| c.country.as_str()).collect();
+    assert_eq!(countries, ["US", "NL", "CA"]);
     assert!((comp.countries[0].weight - 0.9755).abs() < 1e-9);
-    assert_eq!(comp.sectors[0].name, "Technologie");
+    assert_eq!(comp.sectors[0].sector, Sector::InformationTechnology);
     assert!((comp.sectors[0].weight - 0.5853).abs() < 1e-9);
-    // The "portfolio" chart must not leak into either field.
-    assert!(comp.countries.iter().all(|a| a.name != "Actions"));
-    assert!(comp.sectors.iter().all(|a| a.name != "Actions"));
+    // Every one of the page's ten sector labels is known, so none falls to "other".
+    assert_eq!(comp.sectors.len(), 10);
 }
 
 #[tokio::test]

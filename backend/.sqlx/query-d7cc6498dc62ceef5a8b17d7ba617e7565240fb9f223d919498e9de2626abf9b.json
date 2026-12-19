@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update instrument set kind='etf',\n           meta = jsonb_set('{}'::jsonb, '{composition}',\n             '{\"countries\":[{\"country\":\"US\",\"weight\":0.6}],\"sectors\":[]}'::jsonb)\n           where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d7cc6498dc62ceef5a8b17d7ba617e7565240fb9f223d919498e9de2626abf9b"
+}

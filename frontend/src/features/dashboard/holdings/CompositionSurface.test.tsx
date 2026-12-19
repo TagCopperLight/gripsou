@@ -5,10 +5,10 @@ import type { Composition } from "../../../api/wire";
 
 const COMP: Composition = {
   countries: [
-    { name: "United States", weight: 0.62 },
-    { name: "Japan", weight: 0.14 },
+    { country: "US", weight: 0.62 },
+    { country: "JP", weight: 0.14 },
   ],
-  sectors: [{ name: "Technology", weight: 0.31 }],
+  sectors: [{ sector: "information_technology", weight: 0.31 }],
 };
 
 describe("CompositionSurface", () => {
@@ -28,9 +28,9 @@ describe("CompositionSurface", () => {
   it("puts the rounding leftover into Other so percents total 100", () => {
     const thirds: Composition = {
       countries: [
-        { name: "A", weight: 0.333 },
-        { name: "B", weight: 0.333 },
-        { name: "C", weight: 0.333 },
+        { country: "FR", weight: 0.333 },
+        { country: "DE", weight: 0.333 },
+        { country: "IT", weight: 0.333 },
       ],
       sectors: [],
     };
@@ -42,8 +42,8 @@ describe("CompositionSurface", () => {
 
   it("omits Other when weights already sum to ~100%", () => {
     const full: Composition = {
-      countries: [{ name: "United States", weight: 1 }],
-      sectors: [{ name: "Technology", weight: 0.997 }],
+      countries: [{ country: "US", weight: 1 }],
+      sectors: [{ sector: "information_technology", weight: 0.997 }],
     };
     render(<CompositionSurface composition={full} />);
     expect(screen.queryByText("Other")).not.toBeInTheDocument();
@@ -52,13 +52,13 @@ describe("CompositionSurface", () => {
   it("keeps a 0% slice in the legend but not in the bar", () => {
     const tiny: Composition = {
       countries: [
-        { name: "United States", weight: 0.9 },
-        { name: "Tiny", weight: 0.004 },
+        { country: "US", weight: 0.9 },
+        { country: "MC", weight: 0.004 },
       ],
       sectors: [],
     };
     const { container } = render(<CompositionSurface composition={tiny} />);
-    expect(screen.getByText("Tiny")).toBeInTheDocument();
-    expect(container.querySelector('[data-testid="seg-Tiny"]')).toBeNull();
+    expect(screen.getByText("Monaco")).toBeInTheDocument();
+    expect(container.querySelector('[data-testid="seg-Monaco"]')).toBeNull();
   });
 });
