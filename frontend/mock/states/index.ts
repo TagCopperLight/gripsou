@@ -7,7 +7,7 @@ import * as portfolio from "./portfolio.ts";
 import * as settings from "./settings.ts";
 import { sync } from "./sync.ts";
 
-export const FOCUS: Piece = "Providers";
+export const FOCUS: Piece = "Investments";
 
 /** Applied in this order: a state that empties the household wipes what an earlier one added. */
 export const STATES: MockState[] = [
