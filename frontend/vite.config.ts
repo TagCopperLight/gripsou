@@ -21,9 +21,9 @@ export default defineConfig(async ({ mode }) => ({
   },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}', 'mock/**/*.test.{ts,tsx}'],
+    include: ['tests/**/*.test.{ts,tsx}'],
     globals: true,
-    setupFiles: './src/test/setup.ts',
+    setupFiles: './tests/setup.ts',
     // Vitest empties stylesheets; `lib/theme.ts` reads its tokens from this one's source.
     css: { include: [/index\.css\?raw$/] },
     pool: 'vmThreads',
