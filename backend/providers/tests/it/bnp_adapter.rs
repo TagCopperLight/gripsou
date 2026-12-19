@@ -4,10 +4,10 @@ use gripsou_providers::bnp::BnpCompositionProvider;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-const FUNDSHEET_STOXX600: &str = include_str!("fixtures/bnp/fundsheet_stoxx600.json");
-const FUNDSHEET_UNKNOWN: &str = include_str!("fixtures/bnp/fundsheet_unknown.json");
-const HOLDINGS_STOXX600: &str = include_str!("fixtures/bnp/holdings_stoxx600.json");
-const HOLDINGS_SP500: &str = include_str!("fixtures/bnp/holdings_sp500.json");
+const FUNDSHEET_STOXX600: &str = include_str!("../fixtures/bnp/fundsheet_stoxx600.json");
+const FUNDSHEET_UNKNOWN: &str = include_str!("../fixtures/bnp/fundsheet_unknown.json");
+const HOLDINGS_STOXX600: &str = include_str!("../fixtures/bnp/holdings_stoxx600.json");
+const HOLDINGS_SP500: &str = include_str!("../fixtures/bnp/holdings_sp500.json");
 
 async fn serving(route: &str, status: u16, body: &str) -> (MockServer, BnpCompositionProvider) {
     let server = MockServer::start().await;

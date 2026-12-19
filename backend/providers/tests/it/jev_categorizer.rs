@@ -269,8 +269,10 @@ async fn models_lists_every_model_by_name() {
         .and(header("authorization", "Bearer k"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(
-                serde_json::from_str::<serde_json::Value>(include_str!("fixtures/jev/models.json"))
-                    .unwrap(),
+                serde_json::from_str::<serde_json::Value>(include_str!(
+                    "../fixtures/jev/models.json"
+                ))
+                .unwrap(),
             ),
         )
         .mount(&server)

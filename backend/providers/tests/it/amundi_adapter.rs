@@ -4,8 +4,8 @@ use gripsou_providers::amundi::AmundiCompositionProvider;
 use wiremock::matchers::{body_partial_json, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-const PAASI: &str = include_str!("fixtures/amundi/products_paasi.json");
-const UNKNOWN: &str = include_str!("fixtures/amundi/products_unknown.json");
+const PAASI: &str = include_str!("../fixtures/amundi/products_paasi.json");
+const UNKNOWN: &str = include_str!("../fixtures/amundi/products_unknown.json");
 const ENDPOINT: &str = "/mapi/ProductAPI/getProductsData";
 
 async fn serving(isin: &str, status: u16, body: &str) -> (MockServer, AmundiCompositionProvider) {

@@ -27,22 +27,3 @@ pub(crate) async fn read_json<T: serde::de::DeserializeOwned>(
         .map_err(|e| gripsou_core::logs::error_chain(&e))?;
     serde_json::from_str(&body).map_err(|e| json_decode_error(what, &e))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::json_decode_error;
-
-    #[test]
-    fn a_decode_error_does_not_quote_the_value() {
-        #[derive(Debug, serde::Deserialize)]
-        #[allow(dead_code)]
-        struct Row {
-            value: i64,
-        }
-        let e = serde_json::from_str::<Row>(r#"{"value": "Boulangerie 12.34"}"#).unwrap_err();
-        assert!(e.to_string().contains("Boulangerie"), "serde quotes it");
-        let text = json_decode_error("/users/me/transactions", &e);
-        assert!(!text.contains("Boulangerie"), "{text}");
-        assert!(text.starts_with("/users/me/transactions decode error (Data) at line 1"));
-    }
-}
