@@ -50,20 +50,28 @@ beforeEach(() => {
 });
 
 describe("ProvidersSurface", () => {
-  it("lists each kind's providers in the server's order, and says when a chain is tried in order", async () => {
+  it("lists each kind's providers in the server's order", async () => {
     renderWithApp(<ProvidersSurface />);
     const breakdown = await screen.findByRole("region", { name: "Fund breakdown" });
     const names = within(breakdown).getAllByRole("switch").map((s) => s.getAttribute("aria-label"));
     expect(names).toEqual(["Boursorama", "Amundi"]);
-    expect(within(breakdown).getByText(/Tried in this order/)).toBeVisible();
-    expect(within(screen.getByRole("region", { name: "Prices and exchange rates" })).queryByText(/Tried in this order/)).toBeNull();
+  });
+
+  it("opens a provider's keys in a modal, and offers none for a provider without keys", async () => {
+    renderWithApp(<ProvidersSurface />);
+    expect(await screen.findByRole("switch", { name: "Yahoo Finance" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Set up Yahoo Finance" })).toBeNull();
+    expect(screen.queryByLabelText("Client ID")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Set up Powens" }));
+    const dialog = screen.getByRole("dialog", { name: "Powens" });
+    expect(within(dialog).getByLabelText("Client ID")).toHaveValue("id-1");
+    expect(within(dialog).getByText("https://gripsou.example/connections/callback")).toBeVisible();
   });
 
   it("flags a provider that is on but waits for its keys", async () => {
     renderWithApp(<ProvidersSurface />);
-    const logos = await screen.findByRole("region", { name: "Logos" });
-    expect(within(logos).getByText("Needs its keys")).toBeVisible();
-    expect(within(screen.getByRole("region", { name: "Bank accounts" })).queryByText("Needs its keys")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Set up Brandfetch" })).toHaveAttribute("title", "Needs its keys");
+    expect(screen.getByRole("button", { name: "Set up Powens" })).not.toHaveAttribute("title");
   });
 
   it("PATCHes the provider when its switch is flipped", async () => {
@@ -76,10 +84,15 @@ describe("ProvidersSurface", () => {
   });
 });
 
+async function openPowens() {
+  renderWithApp(<ProvidersSurface />);
+  fireEvent.click(await screen.findByRole("button", { name: "Set up Powens" }));
+}
+
 describe("ProvidersSurface: secret field", () => {
   it("sends nothing when the new key is typed and the field is left", async () => {
-    renderWithApp(<ProvidersSurface />);
-    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    await openPowens();
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     const input = screen.getByLabelText("Client secret");
     fireEvent.change(input, { target: { value: "new-secret" } });
     fireEvent.blur(input);
@@ -87,8 +100,8 @@ describe("ProvidersSurface: secret field", () => {
   });
 
   it("sends nothing when the new key is typed and Escape is pressed", async () => {
-    renderWithApp(<ProvidersSurface />);
-    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    await openPowens();
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     const input = screen.getByLabelText("Client secret");
     fireEvent.change(input, { target: { value: "new-secret" } });
     fireEvent.keyDown(input, { key: "Escape" });
@@ -96,8 +109,8 @@ describe("ProvidersSurface: secret field", () => {
   });
 
   it("sends the trimmed key on Enter", async () => {
-    renderWithApp(<ProvidersSurface />);
-    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    await openPowens();
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     const input = screen.getByLabelText("Client secret");
     fireEvent.change(input, { target: { value: " new-secret " } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -108,13 +121,17 @@ describe("ProvidersSurface: secret field", () => {
 });
 
 describe("ProvidersSurface: plain field", () => {
-  it("removes the value when emptied and left, and sends nothing on Escape", async () => {
-    renderWithApp(<ProvidersSurface />);
-    const input = await screen.findByLabelText("Client ID");
-    fireEvent.change(input, { target: { value: "changed" } });
-    fireEvent.keyDown(input, { key: "Escape" });
+  it("sends nothing when a change is dropped with Escape", async () => {
+    await openPowens();
+    fireEvent.change(screen.getByLabelText("Client ID"), { target: { value: "changed" } });
+    fireEvent.keyDown(screen.getByLabelText("Client ID"), { key: "Escape" });
     await new Promise((r) => requestAnimationFrame(r));
     expect(patches()).toHaveLength(0);
+  });
+
+  it("removes the value when emptied and left", async () => {
+    await openPowens();
+    const input = screen.getByLabelText("Client ID");
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.blur(input);
     await waitFor(() => expect(patches()).toHaveLength(1));

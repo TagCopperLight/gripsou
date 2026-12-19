@@ -1,19 +1,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 
-import { AiServerSurface } from "./AiServerSurface";
+import { AiModelField } from "./AiModelField";
 import { renderWithApp, stubFetch } from "../../../test/kit";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("AiServerSurface", () => {
-  it("points to Providers when no categoriser is on", async () => {
-    stubFetch(async () => Response.json({ provider: null, model: null, defaultModel: null }));
-    renderWithApp(<AiServerSurface />);
-    expect(await screen.findByText(/Turn one on under Providers/)).toBeVisible();
-    expect(screen.queryByLabelText("Model")).toBeNull();
-  });
-
+describe("AiModelField", () => {
   it("lists the provider's models, keeps the saved one, and saves a pick", async () => {
     const patches: unknown[] = [];
     let settings = { provider: "jev", model: "jev-retired", defaultModel: "jev-latest" };
@@ -29,7 +22,7 @@ describe("AiServerSurface", () => {
       }
       return Response.json(settings);
     });
-    renderWithApp(<AiServerSurface />);
+    renderWithApp(<AiModelField />);
     const model = await screen.findByLabelText("Model");
     await waitFor(() => expect(model).toBeEnabled());
     expect(model).toHaveTextContent("jev-retired");
@@ -56,7 +49,7 @@ describe("AiServerSurface", () => {
       }
       return Response.json(settings);
     });
-    renderWithApp(<AiServerSurface />);
+    renderWithApp(<AiModelField />);
     expect(await screen.findByText(/could not be loaded/)).toBeVisible();
     const model = screen.getByLabelText("Model");
     expect(model).toHaveValue("custom-model");
@@ -69,8 +62,7 @@ describe("AiServerSurface", () => {
 
   it("offers a retry instead of vanishing when the settings cannot be loaded", async () => {
     stubFetch(async () => new Response("down", { status: 500 }));
-    renderWithApp(<AiServerSurface />);
-    expect(screen.getByText("AI categorisation")).toBeVisible();
+    renderWithApp(<AiModelField />);
     expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
   });
 });

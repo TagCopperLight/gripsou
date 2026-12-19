@@ -8,7 +8,7 @@ import { RefreshCw, Trash2, ChevronRight, ChevronDown, ExternalLink, CircleAlert
 
 import { HoldingBadge } from "../../ui/HoldingBadge";
 import { useManageConnection, useSyncAllPending, useSyncConnection } from "../../api/connections";
-import { AlertDot } from "./AlertDot";
+import { AlertDot } from "../../ui/AlertDot";
 import {
   connectionAlert,
   connectionIssues,

@@ -27,7 +27,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog
-      large={large}
+      size={large ? "large" : "default"}
       busy={busy ?? false}
       title={title}
       onClose={onClose}

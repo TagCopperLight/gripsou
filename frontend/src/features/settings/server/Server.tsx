@@ -4,7 +4,6 @@ import { SettingsSurface } from "../../../ui/SettingsSurface";
 import { SettingRow } from "../../../ui/SettingRow";
 import { Skeleton, TextBone } from "../../../ui/Skeleton";
 import { ProvidersSurface } from "./ProvidersSurface";
-import { AiServerSurface } from "./AiServerSurface";
 import { AiCostSurface } from "./AiCostSurface";
 import { useHealth } from "../../../api/health";
 
@@ -27,7 +26,6 @@ export function SettingsServer() {
         </SettingRow>
       </SettingsSurface>
       <ProvidersSurface />
-      <AiServerSurface />
       <AiCostSurface />
     </div>
   );

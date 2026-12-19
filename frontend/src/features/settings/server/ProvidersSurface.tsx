@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SlidersHorizontal } from "lucide-react";
 
 import { SettingsSurface } from "../../../ui/SettingsSurface";
-import { SettingRow } from "../../../ui/SettingRow";
 import { Toggle } from "../../../ui/Toggle";
-import { Tag } from "../../../ui/Tag";
+import { AlertDot } from "../../../ui/AlertDot";
+import { IconButton } from "../../../ui/IconButton";
 import { CardError } from "../../../ui/CardError";
 import { Bone, Skeleton, TextBone } from "../../../ui/Skeleton";
 import { HEAD_TEXT } from "../../../ui/gridTable";
@@ -12,24 +14,25 @@ import { useProviders, useSetProviderEnabled } from "../../../api/admin";
 import type { Provider } from "../../../api/wire";
 import { groupByKind } from "../../../lib/providers";
 import { useErrorToast } from "../../../lib/errorToasts";
-import { KeyFieldList } from "./KeyFields";
-import { useSaveKey, type SaveKey } from "./useSaveKey";
+import { ProviderModal } from "./ProviderModal";
 
 const GROUPS = "flex flex-col gap-6";
-const ROWS = "flex flex-col divide-y divide-surface-2";
-const ROW = "flex flex-col gap-4 py-4 first:pt-0 last:pb-0";
-const HEADING = `mb-3 uppercase ${HEAD_TEXT}`;
+const ROWS = "flex flex-col gap-2";
+// As tall as the set-up button, so every row's switch lines up with its name, button or not.
+const ROW = "flex h-8 items-center justify-between gap-4";
+const HEADING = `mb-2 uppercase ${HEAD_TEXT}`;
 
-/** Every provider, grouped by what it brings in, each with its switch and its keys. */
+/** Every provider, grouped by what it brings in, each with its switch. Its keys open in a modal. */
 export function ProvidersSurface() {
   const { t } = useTranslation();
   const query = useProviders();
   const setEnabled = useSetProviderEnabled();
-  const saveKey = useSaveKey();
+  const [open, setOpen] = useState<string | null>(null);
   useErrorToast(setEnabled.isError && t("settings.server.providers.switchError"));
+  const opened = query.data?.find((p) => p.key === open);
 
   return (
-    <SettingsSurface title={t("settings.server.providers.title")} hint={t("settings.server.providers.hint")}>
+    <SettingsSurface title={t("settings.server.providers.title")}>
       {query.isError ? (
         <CardError onRetry={() => void query.refetch()} className="h-64" />
       ) : query.isPending ? (
@@ -38,10 +41,7 @@ export function ProvidersSurface() {
             <div key={w}>
               <TextBone text={HEADING} className="w-28" />
               <div className="flex items-center justify-between gap-6">
-                <div className="flex flex-1 flex-col gap-1">
-                  <TextBone text="text-sm" className="w-24" />
-                  <TextBone text="text-xs" style={{ width: `${w}%` }} />
-                </div>
+                <TextBone text="text-sm" style={{ width: `${w / 3}%` }} />
                 <Bone className="h-6 w-11 rounded-full" />
               </div>
             </div>
@@ -52,17 +52,14 @@ export function ProvidersSurface() {
           {groupByKind(query.data).map(({ kind, providers }) => (
             <section key={kind} aria-label={t(`settings.server.providers.kinds.${kind}`)}>
               <h3 className={HEADING}>{t(`settings.server.providers.kinds.${kind}`)}</h3>
-              {providers.length > 1 && (
-                <p className="-mt-2 mb-3 text-xs text-fg-faint">{t(`settings.server.providers.kindHints.${kind}`)}</p>
-              )}
               <div className={ROWS}>
                 {providers.map((p) => (
                   <ProviderRow
                     key={p.key}
                     provider={p}
-                    save={saveKey(p.key)}
                     busy={setEnabled.isPending && setEnabled.variables?.key === p.key}
                     onSwitch={(enabled) => setEnabled.mutate({ key: p.key, enabled })}
+                    onConfigure={() => setOpen(p.key)}
                   />
                 ))}
               </div>
@@ -70,29 +67,43 @@ export function ProvidersSurface() {
           ))}
         </div>
       )}
+      {opened && <ProviderModal provider={opened} onClose={() => setOpen(null)} />}
     </SettingsSurface>
   );
 }
 
-function ProviderRow({ provider, save, busy, onSwitch }: {
+function ProviderRow({ provider, busy, onSwitch, onConfigure }: {
   provider: Provider;
-  save: SaveKey;
   busy: boolean;
   onSwitch: (enabled: boolean) => void;
+  onConfigure: () => void;
 }) {
   const { t } = useTranslation();
-  const label = (
-    <span className="flex flex-wrap items-center gap-2">
-      {provider.displayName}
-      {provider.enabled && !provider.ready && <Tag tone="neutral">{t("settings.server.providers.needsKeys")}</Tag>}
-    </span>
-  );
+  // On but useless until its keys are set: the button that leads to them carries the warning.
+  const needsKeys = provider.enabled && !provider.ready;
   return (
     <div className={ROW}>
-      <SettingRow label={label} hint={provider.description}>
-        <Toggle aria-label={provider.displayName} checked={provider.enabled} disabled={busy} onChange={onSwitch} />
-      </SettingRow>
-      {provider.fields.length > 0 && <KeyFieldList fields={provider.fields} save={save} />}
+      <span className="min-w-0 truncate text-sm font-medium text-fg">{provider.displayName}</span>
+      <div className="flex shrink-0 items-center gap-2">
+        {provider.fields.length > 0 && (
+          <IconButton
+            onClick={onConfigure}
+            aria-label={t("settings.server.providers.configure", { name: provider.displayName })}
+            title={needsKeys ? t("settings.server.providers.needsKeys") : undefined}
+            className={`relative ${needsKeys ? "text-amber" : ""}`}
+          >
+            <SlidersHorizontal className="size-4" />
+            <AlertDot alert={needsKeys ? "warning" : null} className="top-1! right-1! size-2! ring-surface" />
+          </IconButton>
+        )}
+        <Toggle
+          aria-label={provider.displayName}
+          checked={provider.enabled}
+          disabled={busy}
+          onChange={onSwitch}
+          onClassName={needsKeys ? "bg-amber" : undefined}
+        />
+      </div>
     </div>
   );
 }

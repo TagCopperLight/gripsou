@@ -22,7 +22,7 @@ export function SyncModal({ onClose }: SyncModalProps) {
   return (
     <Dialog
       title={t("sync.title")}
-      wide
+      size="wide"
       onClose={onClose}
       footer={
         <>

@@ -537,7 +537,6 @@
       "version": "Version",
       "providers": {
         "title": "Fournisseurs",
-        "hint": "Services auprès desquels gripsou récupère ses données. Un fournisseur qui demande des clés fonctionne dès que ses clés obligatoires sont renseignées.",
         "kinds": {
           "bank": "Comptes bancaires",
           "prices": "Cours et taux de change",
@@ -545,13 +544,7 @@
           "logos": "Logos",
           "categorize": "Catégorisation par IA"
         },
-        "kindHints": {
-          "bank": "Chacun est proposé quand un utilisateur ajoute une banque.",
-          "prices": "Essayés dans cet ordre, jusqu'au premier qui connaît le titre.",
-          "composition": "Essayés dans cet ordre, jusqu'au premier qui a la répartition du fonds.",
-          "logos": "Essayés dans cet ordre, jusqu'au premier qui a le logo.",
-          "categorize": "Un seul peut être activé à la fois."
-        },
+        "configure": "Configurer {{name}}",
         "needsKeys": "Clés à renseigner",
         "replace": "Remplacer",
         "remove": "Supprimer {{name}}",
@@ -562,9 +555,6 @@
         "saveError": "Impossible d'enregistrer la clé",
         "switchError": "Impossible de modifier le fournisseur"
       },
-      "budgetAi": "Catégorisation par IA",
-      "budgetAiHint": "Modèle utilisé pour catégoriser les transactions. Le fournisseur se choisit dans Fournisseurs.",
-      "budgetAiNone": "Aucun fournisseur d'IA n'est activé. Activez-en un dans Fournisseurs.",
       "budgetAiModel": "Modèle",
       "budgetAiModelsError": "Impossible de charger la liste des modèles du fournisseur. Saisissez le nom du modèle.",
       "budgetAiCost": "Coût de la catégorisation par IA",

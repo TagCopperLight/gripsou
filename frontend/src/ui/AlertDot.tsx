@@ -1,4 +1,4 @@
-/** A connection's problem as a dot on its logo's top-right corner (the wrapper must be `relative`). */
+/** A problem as a dot on the top-right corner of what it marks (the wrapper must be `relative`). */
 export function AlertDot({ alert, className = "" }: { alert: "error" | "warning" | null; className?: string }) {
   if (!alert) return null;
   return (

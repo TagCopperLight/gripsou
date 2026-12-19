@@ -537,7 +537,6 @@
       "version": "Version",
       "providers": {
         "title": "Providers",
-        "hint": "Services gripsou gets its data from. A provider that asks for keys works once its required keys are set.",
         "kinds": {
           "bank": "Bank accounts",
           "prices": "Prices and exchange rates",
@@ -545,13 +544,7 @@
           "logos": "Logos",
           "categorize": "AI categorisation"
         },
-        "kindHints": {
-          "bank": "Each one is offered when a user adds a bank.",
-          "prices": "Tried in this order until one knows the security.",
-          "composition": "Tried in this order until one has the fund's breakdown.",
-          "logos": "Tried in this order until one has the logo.",
-          "categorize": "Only one can be on at a time."
-        },
+        "configure": "Set up {{name}}",
         "needsKeys": "Needs its keys",
         "replace": "Replace",
         "remove": "Remove {{name}}",
@@ -562,9 +555,6 @@
         "saveError": "Couldn't save the key",
         "switchError": "Couldn't switch the provider"
       },
-      "budgetAi": "AI categorisation",
-      "budgetAiHint": "Model used to categorise transactions. The provider is chosen under Providers.",
-      "budgetAiNone": "No AI provider is on. Turn one on under Providers.",
       "budgetAiModel": "Model",
       "budgetAiModelsError": "The provider's model list could not be loaded; type the model's name.",
       "budgetAiCost": "AI categorisation cost",

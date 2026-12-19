@@ -47,7 +47,7 @@ export function TagModal({ tag, onClose, onDelete }: TagModalProps) {
 
   return (
     <Dialog
-      large
+      size="large"
       busy={busy}
       title={title}
       heading={<span className="truncate">{trimmed || title}</span>}

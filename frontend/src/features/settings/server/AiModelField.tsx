@@ -40,9 +40,8 @@ export function AiModelField() {
       </div>
     );
   }
-  if (!settings.provider) {
-    return <p className="text-sm text-fg-dim">{t("settings.server.budgetAiNone")}</p>;
-  }
+  // Shown only for the categoriser in use.
+  if (!settings.provider) return null;
   const typed = draft && draft.base === settings.model ? draft.value : null;
   const shownModel = typed ?? settings.model ?? settings.defaultModel ?? "";
 
