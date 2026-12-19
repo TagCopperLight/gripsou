@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use gripsou_core::composition_sync::fetch_composition_for_connection;
-use gripsou_core::dto::{Allocation, Composition, InstrumentRef};
+use gripsou_core::dto::{Composition, CountryWeight, InstrumentRef, Sector, SectorWeight};
 use gripsou_core::provider::{CompositionProvider, ProviderError};
 use gripsou_core::testkit;
 use sqlx::PgPool;
@@ -12,12 +12,12 @@ struct MockComp {
 
 fn nonempty_comp() -> Composition {
     Composition {
-        countries: vec![Allocation {
-            name: "USA".into(),
+        countries: vec![CountryWeight {
+            country: "US".into(),
             weight: 0.6,
         }],
-        sectors: vec![Allocation {
-            name: "Tech".into(),
+        sectors: vec![SectorWeight {
+            sector: Sector::InformationTechnology,
             weight: 0.4,
         }],
     }
@@ -60,7 +60,7 @@ async fn stores_composition_without_touching_the_natural_key(pool: PgPool) {
         .unwrap();
     // `kind` is half the natural key the next sync resolves this row by, so the scrape must not relabel it.
     assert_eq!(row.kind, "equity", "provider kind left intact");
-    assert_eq!(row.meta["composition"]["countries"][0]["name"], "USA");
+    assert_eq!(row.meta["composition"]["countries"][0]["country"], "US");
 
     let again = fetch_composition_for_connection(&pool, conn_id, &provider[..])
         .await

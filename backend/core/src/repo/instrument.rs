@@ -29,18 +29,27 @@ impl InstrumentRow {
             == Some("unresolved")
     }
 
-    /// The order a chain kind's providers are tried in for this instrument: those that found nothing
-    /// for it are left out, and one that already has its symbol goes first, so a provider added ahead
-    /// of it never splices another listing into its series.
+    /// The order a chain kind's providers are tried in for this instrument: registry order, less
+    /// those that found nothing for it.
     pub fn chain<'a, P: ?Sized + 'a>(
         &self,
         providers: impl IntoIterator<Item = &'a P>,
         key: impl Fn(&P) -> &str,
     ) -> Vec<&'a P> {
-        let mut chain: Vec<&P> = providers
+        providers
             .into_iter()
             .filter(|p| !self.unresolved_by(key(p)))
-            .collect();
+            .collect()
+    }
+
+    /// `chain` with the provider that already has the instrument's symbol first, so a price provider
+    /// added ahead of it never splices another listing into its series.
+    pub fn chain_keeping_owner<'a, P: ?Sized + 'a>(
+        &self,
+        providers: impl IntoIterator<Item = &'a P>,
+        key: impl Fn(&P) -> &str,
+    ) -> Vec<&'a P> {
+        let mut chain = self.chain(providers, &key);
         if let Some(i) = chain
             .iter()
             .position(|p| self.provider_symbol(key(p)).is_some())

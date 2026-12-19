@@ -15,7 +15,7 @@ const BASE: Holding = {
   priceCurrency: "EUR", accountCurrency: "EUR",
   invested: "800", investedNative: "800", value: "1000", gl: "200", glPct: "0.25",
   valueNative: "1000", fxMissing: false, spark: null,
-  composition: { countries: [{ name: "United States", weight: 0.62 }], sectors: [] },
+  composition: { countries: [{ country: "US", weight: 0.62 }], sectors: [] },
   unexplainedQty: "0",
   meanPrice: "80",
 };

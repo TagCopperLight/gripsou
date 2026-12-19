@@ -3,7 +3,8 @@ import { ACCOUNT_PALETTE } from "../../../lib/palette";
 import { STRIPE_CSS } from "../../exposure/exposureColors";
 import { localizeCountry, localizeSector } from "../../../lib/composition-i18n";
 import { allocationPercents } from "../../../lib/composition";
-import type { Allocation, Composition } from "../../../api/wire";
+import type { Composition } from "../../../api/wire";
+import type { Weight } from "../../../lib/composition";
 import { ColorSquare } from "../../../ui/ColorSquare";
 import { usePhone } from "../../../ui/usePhone";
 
@@ -15,7 +16,7 @@ type Slice = { name: string; percent: number; color: string };
 /** A phone folds the small slices into "Other": their labels would fill the screen. */
 const PHONE_MIN_PERCENT = 5;
 
-function buildSlices(items: Allocation[], otherLabel: string, minPercent: number): Slice[] {
+function buildSlices(items: Weight[], otherLabel: string, minPercent: number): Slice[] {
   const { listed: all, other: rest } = allocationPercents(items);
   const listed = all.filter((s) => s.percent >= minPercent);
   const other = rest + all.reduce((sum, s) => (s.percent < minPercent ? sum + s.percent : sum), 0);
@@ -30,7 +31,7 @@ function AllocationBar({
   minPercent,
 }: {
   title: string;
-  items: Allocation[];
+  items: Weight[];
   otherLabel: string;
   minPercent: number;
 }) {
@@ -67,14 +68,8 @@ export function CompositionSurface({ composition }: { composition: Composition }
   const { t, i18n } = useTranslation();
   const minPercent = usePhone() ? PHONE_MIN_PERCENT : 0;
   const otherLabel = t("dashboard.assetModal.otherAllocation");
-  const countries = composition.countries.map((a) => ({
-    ...a,
-    name: localizeCountry(a.name, i18n.language),
-  }));
-  const sectors = composition.sectors.map((a) => ({
-    ...a,
-    name: localizeSector(a.name, t),
-  }));
+  const countries = composition.countries.map((c) => ({ name: localizeCountry(c.country, i18n.language), weight: c.weight }));
+  const sectors = composition.sectors.map((s) => ({ name: localizeSector(s.sector, t), weight: s.weight }));
   return (
     <div className="bg-surface-2 rounded-2xl p-5 flex flex-col gap-6">
       <AllocationBar

@@ -1,4 +1,4 @@
-use gripsou_core::dto::{Allocation, Composition, InstrumentRef};
+use gripsou_core::dto::{Composition, CountryWeight, InstrumentRef};
 use gripsou_core::repo::instrument::{
     mark_unresolved, resolve_instrument, set_composition, set_symbol,
 };
@@ -94,8 +94,8 @@ async fn symbol_only_instrument_survives_resolution_and_composition(pool: PgPool
         &mut conn,
         first,
         &Composition {
-            countries: vec![Allocation {
-                name: "USA".into(),
+            countries: vec![CountryWeight {
+                country: "US".into(),
                 weight: 1.0,
             }],
             sectors: vec![],

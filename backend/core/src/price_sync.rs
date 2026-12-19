@@ -139,7 +139,7 @@ async fn fetch_instrument(
     summary: &mut PriceSyncSummary,
 ) -> Result<(), CoreError> {
     let iref = row.instrument_ref();
-    let chain = row.chain(
+    let chain = row.chain_keeping_owner(
         providers
             .iter()
             .map(|p| p.as_ref())

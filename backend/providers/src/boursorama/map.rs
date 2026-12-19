@@ -3,8 +3,10 @@
 //! where `value` is already a percentage and `id` is `"regional"` (country) or `"sector"`.
 //! Recheck those `id` anchors and the search redirect shape if Boursorama changes its pages.
 
-use gripsou_core::dto::Allocation;
+use gripsou_core::dto::Sector;
 use serde::Deserialize;
+
+use crate::composition::{Label, Vocabulary};
 
 pub(crate) fn bare_ticker(symbol: &str) -> String {
     symbol.split('.').next().unwrap_or(symbol).to_string()
@@ -25,10 +27,10 @@ struct AmPoint {
     value: f64,
 }
 
-/// Weights are ratios in 0..1. `Ok(empty)` when the page has no such chart (not a tracker, or no
+/// Labels with weights as ratios in 0..1. `Ok(empty)` when the page has no such chart (not a tracker, or no
 /// breakdown). `Err` when the anchor is there but its data can't be read: the layout changed, and
 /// that must not be mistaken for "no composition".
-pub(crate) fn parse_amchart_data(html: &str, id: &str) -> Result<Vec<Allocation>, String> {
+pub(crate) fn parse_amchart_data(html: &str, id: &str) -> Result<Vec<(String, f64)>, String> {
     // Anchor on the full `valueField`+`id` pair: a stray `"id":"sector"` elsewhere must not match.
     let anchor = format!("\"valueField\":\"value\",\"id\":\"{id}\"");
     let Some(start) = html.find(&anchor) else {
@@ -63,31 +65,100 @@ pub(crate) fn parse_amchart_data(html: &str, id: &str) -> Result<Vec<Allocation>
         .map_err(|e| format!("{id} chart unreadable: {e}"))?;
     Ok(points
         .into_iter()
-        .map(|p| Allocation {
-            name: p.name,
-            weight: p.value / 100.0,
-        })
+        .map(|p| (p.name, p.value / 100.0))
         .collect())
 }
 
-/// Folds lines that share a name into the first, adding weights; returns the repeated names.
-/// Boursorama's sector chart sends two different sectors under one label with nothing to tell them
-/// apart; one line per name keeps the total right and avoids double rows when summing across funds.
-pub(crate) fn merge_same_names(items: Vec<Allocation>) -> (Vec<Allocation>, Vec<String>) {
-    let mut merged: Vec<Allocation> = Vec::with_capacity(items.len());
-    let mut repeated: Vec<String> = Vec::new();
-    for item in items {
-        match merged.iter_mut().find(|m| m.name == item.name) {
-            Some(m) => {
-                m.weight += item.weight;
-                if !repeated.contains(&item.name) {
-                    repeated.push(item.name);
-                }
-            }
-            None => merged.push(item),
+/// Boursorama shows Morningstar's sectors, in French, under more than one spelling.
+pub(crate) const VOCABULARY: Vocabulary = Vocabulary {
+    provider: "boursorama",
+    country,
+    sector,
+};
+
+fn country(label: &str) -> Option<Label<&'static str>> {
+    let code = match label {
+        "Autres" => return Some(Label::Rest),
+        "Afrique du Sud" => "ZA",
+        "Allemagne" => "DE",
+        "Arabie Saoudite" => "SA",
+        "Argentine" => "AR",
+        "Australie" => "AU",
+        "Autriche" => "AT",
+        "Belgique" => "BE",
+        "Bermudes" => "BM",
+        "Brésil" => "BR",
+        "Canada" => "CA",
+        "Chili" => "CL",
+        "Chine" => "CN",
+        "Colombie" => "CO",
+        "Corée du Sud" => "KR",
+        "Danemark" => "DK",
+        "Egypte" | "Égypte" => "EG",
+        "Emirats Arabes Unis" | "Émirats Arabes Unis" => "AE",
+        "Espagne" => "ES",
+        "Etats-Unis" | "États-Unis" => "US",
+        "Finlande" => "FI",
+        "France" => "FR",
+        "Grèce" => "GR",
+        "Hong Kong" => "HK",
+        "Hongrie" => "HU",
+        "Iles Caïmans" | "Îles Caïmans" => "KY",
+        "Inde" => "IN",
+        "Indonésie" => "ID",
+        "Irlande" => "IE",
+        "Israël" => "IL",
+        "Italie" => "IT",
+        "Japon" => "JP",
+        "Jersey" => "JE",
+        "Koweït" => "KW",
+        "Luxembourg" => "LU",
+        "Macao" => "MO",
+        "Malaisie" => "MY",
+        "Mexique" => "MX",
+        "Norvège" => "NO",
+        "Nouvelle-Zélande" => "NZ",
+        "Pays-Bas" => "NL",
+        "Pérou" => "PE",
+        "Philippines" => "PH",
+        "Pologne" => "PL",
+        "Portugal" => "PT",
+        "Qatar" => "QA",
+        "République tchèque" => "CZ",
+        "Royaume-Uni" => "GB",
+        "Singapour" => "SG",
+        "Suède" => "SE",
+        "Suisse" => "CH",
+        "Taiwan" | "Taïwan" => "TW",
+        "Thaïlande" => "TH",
+        "Turquie" => "TR",
+        "Uruguay" => "UY",
+        _ => return None,
+    };
+    Some(Label::Known(code))
+}
+
+fn sector(label: &str) -> Option<Label<Sector>> {
+    let sector = match label {
+        "Autres" => return Some(Label::Rest),
+        "Technologie" => Sector::InformationTechnology,
+        "Services de communication" | "Télécommunications" => Sector::CommunicationServices,
+        "Biens de consommation cyclique" | "Biens de consommation cycliques" => {
+            Sector::ConsumerDiscretionary
         }
-    }
-    (merged, repeated)
+        "Biens de consommation défensif"
+        | "Biens de consommation défensifs"
+        | "Biens de consommation défensive" => Sector::ConsumerStaples,
+        "Santé" => Sector::HealthCare,
+        "Industriels" | "Produits industriels" => Sector::Industrials,
+        "Services publics" => Sector::Utilities,
+        "Matières premières de base" | "Matières non énergétiques" => Sector::Materials,
+        "Énergie" => Sector::Energy,
+        "Finance" | "Services financiers" => Sector::Financials,
+        "Immobilier" => Sector::RealEstate,
+        _ => return None,
+    };
+    Some(Label::Known(sector))
 }
 
 #[cfg(test)]
@@ -124,31 +195,39 @@ mod tests {
     fn parse_amchart_data_reads_regional_with_ratio_weights() {
         let a = parse_amchart_data(SAMPLE, "regional").unwrap();
         assert_eq!(a.len(), 2);
-        assert_eq!(a[0].name, "Etats-Unis");
-        assert!((a[0].weight - 0.9755).abs() < 1e-9);
-        assert!((a[1].weight - 0.0084).abs() < 1e-9);
+        assert_eq!(a[0].0, "Etats-Unis");
+        assert!((a[0].1 - 0.9755).abs() < 1e-9);
+        assert!((a[1].1 - 0.0084).abs() < 1e-9);
     }
 
     #[test]
     fn parse_amchart_data_reads_sector_and_decodes_unicode() {
         let a = parse_amchart_data(SAMPLE, "sector").unwrap();
         assert_eq!(a.len(), 2);
-        assert_eq!(a[0].name, "Technologie");
-        assert!((a[0].weight - 0.5853).abs() < 1e-9);
-        assert_eq!(a[1].name, "Biens de consommation défensive");
+        assert_eq!(a[0].0, "Technologie");
+        assert!((a[0].1 - 0.5853).abs() < 1e-9);
+        assert_eq!(a[1].0, "Biens de consommation défensive");
     }
 
     #[test]
-    fn merge_same_names_adds_up_a_repeated_sector_once() {
-        let html = r#""valueField":"value","id":"sector"},"amChartData":[{"name":"Technologie","value":60.23},{"name":"Biens de consommation cycliques","value":10.05},{"name":"Biens de consommation cycliques","value":5.55},{"name":"Finance","value":0.19}]"#;
-        let (merged, repeated) = merge_same_names(parse_amchart_data(html, "sector").unwrap());
-        let names: Vec<&str> = merged.iter().map(|a| a.name.as_str()).collect();
+    fn a_sector_label_sent_twice_is_left_to_other_and_two_spellings_add_up() {
+        // PUST's chart, November 2026: its second "cycliques" line is consumer staples.
+        let html = r#""valueField":"value","id":"sector"},"amChartData":[{"name":"Technologie","value":54.15},{"name":"Biens de consommation cycliques","value":12.12},{"name":"Biens de consommation cycliques","value":7.4},{"name":"Industriels","value":3.0},{"name":"Produits industriels","value":5.56}]"#;
+        let c =
+            VOCABULARY.composition("X", Vec::new(), parse_amchart_data(html, "sector").unwrap());
+        let sectors: Vec<Sector> = c.sectors.iter().map(|s| s.sector).collect();
         assert_eq!(
-            names,
-            ["Technologie", "Biens de consommation cycliques", "Finance"]
+            sectors,
+            [Sector::InformationTechnology, Sector::Industrials]
         );
-        assert!((merged[1].weight - 0.156).abs() < 1e-9);
-        assert_eq!(repeated, ["Biens de consommation cycliques"]);
+        assert!((c.sectors[1].weight - 0.0856).abs() < 1e-9);
+    }
+
+    #[test]
+    fn both_spellings_of_taiwan_are_taiwan() {
+        for label in ["Taiwan", "Taïwan"] {
+            assert!(matches!(country(label), Some(Label::Known("TW"))));
+        }
     }
 
     #[test]

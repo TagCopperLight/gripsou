@@ -176,6 +176,18 @@ fn constants() -> String {
             buckets.join(", ")
         ),
     );
+    let sectors: Vec<String> = gripsou_core::dto::Sector::ALL
+        .iter()
+        .map(|s| format!("{:?}", s.as_str()))
+        .collect();
+    line(
+        "SECTORS",
+        "Every sector a fund's breakdown can name.",
+        &format!(
+            "[{}] as const satisfies readonly Sector[]",
+            sectors.join(", ")
+        ),
+    );
     let days_back: Vec<String> = wire::Range::ALL
         .iter()
         .map(|r| {

@@ -1,5 +1,7 @@
+pub mod amundi;
 pub mod boursorama;
 pub mod brandfetch;
+pub(crate) mod composition;
 pub mod jev;
 pub mod powens;
 pub mod registry;

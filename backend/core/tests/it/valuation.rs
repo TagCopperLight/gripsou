@@ -680,7 +680,7 @@ async fn holdings_includes_composition_when_present(pool: PgPool) -> anyhow::Res
     sqlx::query!(
         r#"update instrument set kind='etf',
            meta = jsonb_set('{}'::jsonb, '{composition}',
-             '{"countries":[{"name":"USA","weight":0.6}],"sectors":[]}'::jsonb)
+             '{"countries":[{"country":"US","weight":0.6}],"sectors":[]}'::jsonb)
            where id = $1"#,
         instrument_id,
     )
@@ -692,7 +692,7 @@ async fn holdings_includes_composition_when_present(pool: PgPool) -> anyhow::Res
     let rows = valuation::holdings(&pool, user_id).await?;
     let etf = rows.iter().find(|r| r.kind == "etf").unwrap();
     let comp = etf.composition.as_ref().unwrap();
-    assert_eq!(comp.countries[0].name, "USA");
+    assert_eq!(comp.countries[0].country, "US");
     assert!((comp.countries[0].weight - 0.6).abs() < 1e-10);
     assert!(comp.sectors.is_empty());
     Ok(())

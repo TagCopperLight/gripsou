@@ -704,22 +704,17 @@
     "backToConnections": "Back to connections"
   },
   "sectors": {
-    "Technologie": "Technology",
-    "Services de communication": "Communication Services",
-    "Biens de consommation cyclique": "Consumer Cyclical",
-    "Biens de consommation défensif": "Consumer Defensive",
-    "Santé": "Healthcare",
-    "Industriels": "Industrials",
-    "Services publics": "Utilities",
-    "Matières premières de base": "Basic Materials",
-    "Énergie": "Energy",
-    "Services financiers": "Financial Services",
-    "Immobilier": "Real Estate",
-    "Finance": "Financial Services",
-    "Produits industriels": "Industrials",
-    "Télécommunications": "Communication Services",
-    "Biens de consommation cycliques": "Consumer Cyclical",
-    "Matières non énergétiques": "Basic Materials"
+    "communication_services": "Communication Services",
+    "consumer_discretionary": "Consumer Discretionary",
+    "consumer_staples": "Consumer Staples",
+    "energy": "Energy",
+    "financials": "Financials",
+    "health_care": "Health Care",
+    "industrials": "Industrials",
+    "information_technology": "Information Technology",
+    "materials": "Materials",
+    "real_estate": "Real Estate",
+    "utilities": "Utilities"
   },
   "budget": {
     "uncategorized": "Uncategorised",
@@ -1000,6 +995,7 @@
       "indices": "By index",
       "stocks": "Stocks",
       "center": "Value",
+      "leftOut": "Regions and sectors leave out {{names}}: no breakdown by country or sector.",
       "other": "Other"
     },
     "regions": {

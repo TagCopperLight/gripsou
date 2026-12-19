@@ -1,18 +1,19 @@
 import { describe, it, expect } from "vitest";
+import type { Sector } from "../api/wire";
 import { capped, exposure, regionOf, OTHER, STOCKS, type ExposureHolding } from "./exposure";
 
 const fund = (
   key: string,
   value: number,
   countries: [string, number][],
-  sectors: [string, number][],
+  sectors: [Sector, number][],
 ): ExposureHolding => ({
   name: key,
   kind: "etf",
   value,
   composition: {
-    countries: countries.map(([name, weight]) => ({ name, weight })),
-    sectors: sectors.map(([name, weight]) => ({ name, weight })),
+    countries: countries.map(([country, weight]) => ({ country, weight })),
+    sectors: sectors.map(([sector, weight]) => ({ sector, weight })),
   },
 });
 
@@ -21,24 +22,24 @@ const shares = (slices: { key: string; share: number }[]) =>
 
 describe("regionOf", () => {
   it("maps known countries to a geographic region", () => {
-    expect(regionOf("Etats-Unis")).toBe("northAmerica");
-    expect(regionOf("Pays-Bas")).toBe("europe");
-    expect(regionOf("Japon")).toBe("asiaPacific");
+    expect(regionOf("US")).toBe("northAmerica");
+    expect(regionOf("NL")).toBe("europe");
+    expect(regionOf("JP")).toBe("asiaPacific");
   });
 
   it("puts unknown countries, and regions too small to show, in other", () => {
-    expect(regionOf("Atlantide")).toBe(OTHER);
-    expect(regionOf("Brésil")).toBe(OTHER);
+    expect(regionOf("XX")).toBe(OTHER);
+    expect(regionOf("BR")).toBe(OTHER);
   });
 });
 
 describe("capped", () => {
-  const sl = (key: string, share: number) => ({ key, name: key, share });
+  const sl = (key: string, share: number) => ({ key, share });
 
   it("keeps the largest and folds the rest, OTHER included, into OTHER", () => {
     expect(capped([sl("a", 0.5), sl("b", 0.3), sl("c", 0.1), sl(OTHER, 0.1)], 1)).toEqual([
       sl("a", 0.5),
-      { key: OTHER, name: OTHER, share: 0.5 },
+      { key: OTHER, share: 0.5 },
     ]);
   });
 
@@ -51,39 +52,39 @@ describe("capped", () => {
 describe("exposure", () => {
   it("weights each fund's composition by its value", () => {
     const e = exposure([
-      fund("A", 300, [["Etats-Unis", 1]], [["Technologie", 1]]),
-      fund("B", 100, [["France", 1]], [["Santé", 1]]),
+      fund("A", 300, [["US", 1]], [["information_technology", 1]]),
+      fund("B", 100, [["FR", 1]], [["health_care", 1]]),
     ]);
-    expect(shares(e.sectors)).toEqual({ Technologie: 0.75, Santé: 0.25 });
+    expect(shares(e.sectors)).toEqual({ information_technology: 0.75, health_care: 0.25 });
     expect(shares(e.regions)).toEqual({ northAmerica: 0.75, europe: 0.25 });
   });
 
   it("gives a fund's unlisted remainder to other, sorted last", () => {
-    const e = exposure([fund("A", 100, [["Etats-Unis", 0.9]], [["Technologie", 0.02]])]);
-    expect(e.sectors.map((s) => s.key)).toEqual(["Technologie", OTHER]);
+    const e = exposure([fund("A", 100, [["US", 0.9]], [["information_technology", 0.02]])]);
+    expect(e.sectors.map((s) => s.key)).toEqual(["information_technology", OTHER]);
     expect(e.sectors.at(-1)).toMatchObject({ key: OTHER, share: 0.98 });
     expect(e.regions.at(-1)).toMatchObject({ key: OTHER, countries: [] });
     expect(e.regions.at(-1)!.share).toBeCloseTo(0.1);
   });
 
   it("ignores rounding noise around 100%", () => {
-    const e = exposure([fund("A", 100, [["Etats-Unis", 0.9995]], [["Technologie", 1.0004]])]);
+    const e = exposure([fund("A", 100, [["US", 0.9995]], [["information_technology", 1.0004]])]);
     expect(e.regions.map((r) => r.key)).toEqual(["northAmerica"]);
-    expect(e.sectors.map((s) => s.key)).toEqual(["Technologie"]);
+    expect(e.sectors.map((s) => s.key)).toEqual(["information_technology"]);
   });
 
   it("nests countries under their region with shares of the whole", () => {
     const e = exposure([
-      fund("A", 100, [["Etats-Unis", 0.7], ["Canada", 0.1], ["France", 0.2]], [["Technologie", 1]]),
+      fund("A", 100, [["US", 0.7], ["CA", 0.1], ["FR", 0.2]], [["information_technology", 1]]),
     ]);
     const na = e.regions.find((r) => r.key === "northAmerica")!;
     expect(na.share).toBeCloseTo(0.8);
-    expect(shares(na.countries)).toEqual({ "Etats-Unis": 0.7, Canada: 0.1 });
+    expect(shares(na.countries)).toEqual({ US: 0.7, CA: 0.1 });
   });
 
   it("leaves holdings without data out of sectors and regions only", () => {
     const e = exposure([
-      fund("A", 90, [["Etats-Unis", 1]], [["Technologie", 1]]),
+      fund("A", 90, [["US", 1]], [["information_technology", 1]]),
       { name: "Stock", kind: "equity", value: 10, composition: null },
     ]);
     expect(shares(e.regions)).toEqual({ northAmerica: 1 });
@@ -92,13 +93,23 @@ describe("exposure", () => {
     expect(e.total).toBe(100);
   });
 
-  it("groups funds by the index they track, stocks together, the rest as other", () => {
-    const none: [string, number][] = [];
+  it("names the holdings sectors and regions leave out, once each", () => {
     const e = exposure([
-      fund("Example MSCI World", 40, none, none),
-      fund("Other MSCI World", 20, none, none),
-      fund("Example S&P 500", 20, none, none),
-      fund("Example Robotics", 10, none, none),
+      fund("A", 90, [["US", 1]], [["information_technology", 1]]),
+      { name: "Bitcoin note", kind: "etf", value: 5, composition: null },
+      { name: "Bitcoin note", kind: "etf", value: 3, composition: null },
+      fund("Bond fund", 2, [], []),
+      { name: "Sold", kind: "etf", value: 0, composition: null },
+    ]);
+    expect(e.uncovered).toEqual(["Bitcoin note", "Bond fund"]);
+  });
+
+  it("groups funds by the index they track, stocks together, the rest as other", () => {
+    const e = exposure([
+      fund("Example MSCI World", 40, [], []),
+      fund("Other MSCI World", 20, [], []),
+      fund("Example S&P 500", 20, [], []),
+      fund("Example Robotics", 10, [], []),
       { name: "Example Corp", kind: "equity", value: 6, composition: null },
       { name: "Other Corp", kind: "equity", value: 4, composition: null },
     ]);
@@ -108,14 +119,17 @@ describe("exposure", () => {
 
   it("keeps the top sectors and the top countries of each region", () => {
     const countries: [string, number][] = [
-      ["Royaume-Uni", 0.3], ["France", 0.2], ["Suisse", 0.15], ["Allemagne", 0.15],
-      ["Pays-Bas", 0.1], ["Suède", 0.06], ["Danemark", 0.04],
+      ["GB", 0.3], ["FR", 0.2], ["CH", 0.15], ["DE", 0.15],
+      ["NL", 0.1], ["SE", 0.06], ["DK", 0.04],
     ];
-    const sectors: [string, number][] = [
-      ["a", 0.3], ["b", 0.2], ["c", 0.15], ["d", 0.1], ["e", 0.1], ["f", 0.05], ["g", 0.05], ["h", 0.05],
+    const sectors: [Sector, number][] = [
+      ["information_technology", 0.3], ["financials", 0.2], ["industrials", 0.15], ["health_care", 0.1],
+      ["energy", 0.1], ["materials", 0.05], ["utilities", 0.05], ["real_estate", 0.05],
     ];
     const e = exposure([fund("A", 100, countries, sectors)]);
-    expect(e.sectors.map((s) => s.key)).toEqual(["a", "b", "c", "d", "e", "f", OTHER]);
+    expect(e.sectors.map((s) => s.key)).toEqual([
+      "information_technology", "financials", "industrials", "health_care", "energy", "materials", OTHER,
+    ]);
     expect(e.sectors.at(-1)!.share).toBeCloseTo(0.1);
     const europe = e.regions.find((r) => r.key === "europe")!;
     expect(europe.countries).toHaveLength(6);

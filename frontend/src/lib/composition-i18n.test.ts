@@ -1,20 +1,18 @@
 import { describe, it, expect } from "vitest";
-import i18n from "../i18n";
-import { localizeCountry, localizeSector } from "./composition-i18n";
+import en from "../i18n/en.json";
+import fr from "../i18n/fr.json";
+import { SECTORS } from "../api/wire";
+import { localizeCountry } from "./composition-i18n";
 
 describe("composition-i18n", () => {
-  it("localizes mapped countries via Intl", () => {
-    expect(localizeCountry("Etats-Unis", "en")).toBe("United States");
-    expect(localizeCountry("Pays-Bas", "en")).toBe("Netherlands");
-    expect(localizeCountry("Etats-Unis", "fr")).toBe("États-Unis");
+  it("names countries in the reader's language", () => {
+    expect(localizeCountry("KR", "en")).toBe("South Korea");
+    expect(localizeCountry("KR", "fr")).toBe("Corée du Sud");
   });
 
-  it("passes unmapped countries through unchanged", () => {
-    expect(localizeCountry("Atlantide", "en")).toBe("Atlantide");
-  });
-
-  it("translates sectors and falls back to the raw name", () => {
-    expect(localizeSector("Technologie", i18n.t)).toBe("Technology");
-    expect(localizeSector("Inconnu", i18n.t)).toBe("Inconnu");
+  it("names every sector in both languages", () => {
+    for (const names of [en.sectors, fr.sectors]) {
+      expect(Object.keys(names).sort()).toEqual([...SECTORS].sort());
+    }
   });
 });

@@ -704,22 +704,17 @@
     "backToConnections": "Retour aux connexions"
   },
   "sectors": {
-    "Technologie": "Technologie",
-    "Services de communication": "Services de communication",
-    "Biens de consommation cyclique": "Consommation cyclique",
-    "Biens de consommation défensif": "Consommation de base",
-    "Santé": "Santé",
-    "Industriels": "Industrie",
-    "Services publics": "Services publics",
-    "Matières premières de base": "Matériaux de base",
-    "Énergie": "Énergie",
-    "Services financiers": "Services financiers",
-    "Immobilier": "Immobilier",
-    "Finance": "Services financiers",
-    "Produits industriels": "Industrie",
-    "Télécommunications": "Services de communication",
-    "Biens de consommation cycliques": "Consommation cyclique",
-    "Matières non énergétiques": "Matériaux de base"
+    "communication_services": "Services de communication",
+    "consumer_discretionary": "Consommation discrétionnaire",
+    "consumer_staples": "Biens de consommation de base",
+    "energy": "Énergie",
+    "financials": "Finance",
+    "health_care": "Santé",
+    "industrials": "Industrie",
+    "information_technology": "Technologies de l'information",
+    "materials": "Matériaux",
+    "real_estate": "Immobilier",
+    "utilities": "Services aux collectivités"
   },
   "budget": {
     "uncategorized": "Non catégorisé",
@@ -1009,6 +1004,7 @@
       "indices": "Par indice",
       "stocks": "Actions",
       "center": "Valeur",
+      "leftOut": "Les régions et les secteurs ne comptent pas {{names}}, faute de répartition par pays et par secteur.",
       "other": "Autre"
     },
     "regions": {

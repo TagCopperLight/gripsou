@@ -89,6 +89,13 @@ function InvestmentsBody({ data, held = [], excluded = 0 }: { data?: InvestmentR
             />
           </div>
         </div>
+        {e.uncovered.length > 0 && (
+          <p className="text-fg-faint text-xs mt-3 px-1">
+            {t("investments.exposure.leftOut", {
+              names: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(e.uncovered),
+            })}
+          </p>
+        )}
       </section>
     </>
   );
