@@ -44,7 +44,6 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
   beforeLoad: ({ context }) => {
-    // Auth changes re-run the guard, so the redirect needs no imperative navigation.
     if (context.auth.isAuthenticated) {
       throw redirect({ to: "/" });
     }
@@ -52,12 +51,10 @@ const loginRoute = createRoute({
   component: Login,
 });
 
-// Pathless layout for pages that need a session. The bank's return to the callback goes to the welcome screen, query and all.
 const signedInRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "signedIn",
   beforeLoad: ({ context: { auth }, matches }) => {
-    // Pages needing nothing of the user are drawn while a saved session is checked.
     if (auth.isBootstrapping) return;
     if (!auth.isAuthenticated) throw redirect({ to: "/login" });
     const entering = (route: { id: string }) => matches.some((m) => m.routeId === route.id);
@@ -66,7 +63,6 @@ const signedInRoute = createRoute({
     const onWelcome = entering(welcomeRoute);
     if (welcomePending && !onWelcome) {
       if (entering(connectionsCallbackRoute)) {
-        // Byte for byte: the router's parsed search would retype numeric-looking values.
         const callback = window.location.search.replace(/^\?/, "");
         throw redirect({ to: "/welcome", search: { step: "bank", callback } });
       }
@@ -282,7 +278,6 @@ declare module "@tanstack/react-router" {
   }
   interface StaticDataRouteOption {
     adminOnly?: boolean;
-    /** Drawn while a saved session is checked, so the page must read nothing of the user. */
     beforeSession?: boolean;
   }
 }

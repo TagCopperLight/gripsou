@@ -21,15 +21,12 @@ type ValueChartProps = {
   series: ChartSeries[];
   height?: number;
   className?: string;
-  /** Painted into the hollow line-symbol centres so they read as cut-out. Defaults to surface-2. */
   surfaceColor?: string;
   unit?: ChartUnit;
-  /** Has no effect in percent mode. */
   currency?: string;
   percentLabel?: string;
 };
 
-// Callers pass area/solid lines last so they draw on top.
 export function ValueChart({
   series,
   height = 320,
@@ -51,9 +48,7 @@ export function ValueChart({
     grid: AXIS_GRID,
     tooltip: chartTooltip("axis", (params) => {
       const items = params as unknown as TooltipParam[];
-      // The series itemStyle colour is the hollow centre, i.e. the surface: use the line colour.
       const colorByName = new Map(plotted.map((s) => [s.name, lineColor(s)]));
-      // Callers pass the dashed line first for z-order; the tooltip reads better with the value line on top.
       const rows = [...items]
         .reverse()
         .map((it) =>

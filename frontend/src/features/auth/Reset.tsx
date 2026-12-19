@@ -47,7 +47,6 @@ export function Reset() {
       adoptSession(res.token, res.user);
       void navigate({ to: "/" });
     } catch (err) {
-      // 404: the link expired or was used. Anything else must not blame the link.
       if (err instanceof ApiError && err.status === 404) setError({ text: t("auth.resetLinkInvalid"), field: null });
       else showError(t("auth.resetFailed"));
     } finally {
@@ -65,7 +64,6 @@ export function Reset() {
         className="flex flex-col gap-4 rounded-3xl bg-surface p-6"
       >
         <div className="pb-1 text-lg font-semibold text-fg">{t("auth.resetPassword")}</div>
-        {/* The hidden copy tells a password manager which saved login to update. */}
         <div className="truncate rounded-xl bg-surface-2 px-4 py-2.5 text-sm text-fg-dim">
           {guard.status === "valid" ? (
             email

@@ -9,7 +9,6 @@ export type AppSettings = { role: Role; uiLanguage: UserPrefs["uiLanguage"]; cur
 
 export type Saved = { active: string[]; app: AppSettings | null };
 
-/** A real server's round trip, to see how a screen loads. */
 const SLOW_MS = 900;
 
 export type ControlInfo = {
@@ -53,7 +52,6 @@ export function createControl(
     for (const s of states) if (active.has(s.id)) s.apply(store);
   }
 
-  /** States sharing a `group` exclude each other. */
   function setState(id: string, on: boolean): void {
     const group = states.find((s) => s.id === id)?.group;
     if (on && group) for (const s of states) if (s.group === group) active.delete(s.id);
@@ -81,7 +79,6 @@ export function createControl(
     return slow ? SLOW_MS : 0;
   }
 
-  /** The answer, or "hold" while the request is kept loading. */
   function handle(method: string, path: string, query: URLSearchParams, body: unknown): Sent | "hold" {
     seen.add(requestKey(method, path));
     const forced = injected(store.faults, overrides, method, path);

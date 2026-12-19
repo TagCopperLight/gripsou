@@ -3,7 +3,6 @@ import { render, screen, fireEvent } from "@testing-library/react";
 
 import { Popover } from "../../src/ui/Popover";
 
-/** jsdom gives every rect zero size: assert which anchor drives the position and the close behaviour, not pixels. */
 function renderAt(rect: Partial<DOMRect>, onClose = vi.fn()) {
   const anchor = document.createElement("button");
   document.body.appendChild(anchor);

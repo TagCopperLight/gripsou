@@ -1,5 +1,3 @@
-// Keys the API takes. Labels are in i18n under `range.short` and `range.over`.
-
 import type { TFunction } from "i18next";
 import { RANGES, type Range } from "../api/wire";
 

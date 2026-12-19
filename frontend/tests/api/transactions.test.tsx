@@ -144,7 +144,6 @@ describe("transaction mutations", () => {
 });
 
 describe("the list, the counts and select-all-shown read one filter", () => {
-  // `Required` makes a new filter field a type error until it is set here.
   const EVERY_FIELD: Required<TransactionFilterQuery> = {
     search: "leclerc",
     accountId: "acc-1",

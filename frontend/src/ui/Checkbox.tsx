@@ -3,11 +3,9 @@ import { Check } from "lucide-react";
 type CheckboxProps = {
   checked: boolean;
   onChange: () => void;
-  /** These never sit next to a visible `<label>`. */
   label: string;
   "data-testid"?: string;
   className?: string;
-  /** "soft" only tints, for a marker ticked on many rows. */
   tone?: "solid" | "soft";
 };
 
@@ -16,7 +14,6 @@ const TONE = {
   soft: "peer-checked:border-green/40 peer-checked:bg-green-soft peer-checked:text-green",
 } as const;
 
-/** The native input stays in the DOM, transparent over the box, so focus, keyboard and `getByRole` keep working. */
 export function Checkbox({
   checked, onChange, label, className = "", tone = "solid", ...rest
 }: CheckboxProps) {

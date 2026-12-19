@@ -27,7 +27,6 @@ type TrendSurfaceProps =
   | {
     trend: BudgetTrend;
     onSelectMonth: (month: string) => void;
-    /** Private mode: the tooltip's amounts and the axis are hidden; the bars keep their shape. */
     masked?: boolean;
     stale?: boolean;
   }
@@ -49,7 +48,6 @@ export function TrendSurface({ trend, onSelectMonth, masked = false, stale = fal
         ) : (
           <div className={staleClass(stale)}>
             <TrendChart trend={trend} onSelectMonth={onSelectMonth} masked={masked} />
-            {/* Wraps freely: French labels and renamed categories can be any length. */}
             <div className="mt-3 flex flex-wrap gap-2">
               {trend.series.map((s) => (
                 <CategoryChip key={sliceKey(s.slice)} category={sliceChip(t, s.slice)} />
@@ -72,7 +70,6 @@ function TrendChart({ trend, onSelectMonth, masked }: {
   const money = (v: string, opts?: MoneyFormatOptions) => formatMaskedMoney(v, masked, opts);
 
   const language = i18n.language;
-  // Each month has its own order: series are stack positions, not categories.
   const columns = useMemo(
     () => trend.months.map((_, dataIndex) =>
       trend.series
@@ -82,7 +79,6 @@ function TrendChart({ trend, onSelectMonth, masked }: {
     [trend],
   );
 
-  // Memoised: the option holds closures, so a fresh object each render would reset the chart.
   const option = useMemo<EChartsOption>(() => {
     const short = new Intl.DateTimeFormat(language, { month: "short" });
     const axisLabels = trend.months.map((m) => short.format(monthStart(m)));
@@ -92,7 +88,6 @@ function TrendChart({ trend, onSelectMonth, masked }: {
       grid: AXIS_GRID,
       tooltip: chartTooltip("item", (params) => {
         const { dataIndex } = params as TooltipParam;
-        // Item hover still shows the whole month's stack. Read the original decimal strings so the total never sums chart floats.
         const entries = [...columns[dataIndex]]
           .sort((a, b) => Number(a.amount) - Number(b.amount));
         const total = sumDecimals(entries.map((s) => s.amount));
@@ -113,7 +108,6 @@ function TrendChart({ trend, onSelectMonth, masked }: {
         data: columns.map((entries) => Number(entries[rank].amount)),
         itemStyle: {
           color: ({ dataIndex }: TooltipParam) => sliceColor(columns[dataIndex][rank].slice),
-          // A border in the card's colour spaces the blocks, like the donut's slices (half its width: the bars are narrow).
           borderColor: SURFACE,
           borderWidth: 1,
           borderRadius: 4,
@@ -126,7 +120,6 @@ function TrendChart({ trend, onSelectMonth, masked }: {
   }, [trend, columns, language, t, masked, phone]);
 
   const onEvents = useMemo(() => {
-    // Colours only: rebuilding the React option on every hover would reset this notMerge chart.
     const colorMonth = (chart: EChartsType, activeIndex: number | null) => {
       chart.setOption({
         series: trend.series.map((_, rank) => ({
@@ -144,7 +137,6 @@ function TrendChart({ trend, onSelectMonth, masked }: {
     return {
       mouseover: (params: TooltipParam, chart: EChartsType) => colorMonth(chart, params.dataIndex),
       mouseout: (_params: unknown, chart: EChartsType) => {
-        // Clear the tooltip position first, or setOption's preservation can reopen it over empty space.
         chart.dispatchAction({ type: "hideTip" });
         colorMonth(chart, null);
       },

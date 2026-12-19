@@ -4,7 +4,6 @@ import { Check, Copy, Download } from "lucide-react";
 import { Button } from "../../../ui/Button";
 import { useCopy } from "../../../lib/useCopy";
 
-/** Shown once: the server only keeps their hashes. */
 export function BackupCodes({ codes }: { codes: string[] }) {
   const { t } = useTranslation();
   const { copied, copy } = useCopy();
@@ -16,7 +15,6 @@ export function BackupCodes({ codes }: { codes: string[] }) {
     a.href = url;
     a.download = "gripsou-backup-codes.txt";
     a.click();
-    // Revoke later: some browsers start the download after click() returns.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 

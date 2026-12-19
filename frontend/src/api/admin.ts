@@ -49,7 +49,6 @@ export function useProviders() {
   });
 }
 
-/** Answers every provider: switching on an AI categoriser switches the others off. */
 export function useSetProviderEnabled() {
   const qc = useQueryClient();
   return useMutation({

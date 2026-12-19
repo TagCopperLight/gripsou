@@ -1,5 +1,3 @@
-// Signs in on the first visit only, so signing out (to review the login screen) sticks across reloads.
-
 import { setAuthToken } from "../../src/api/client.ts";
 
 const STARTED_KEY = "gripsou.mock.started";

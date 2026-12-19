@@ -12,7 +12,6 @@ type MoneyHintProps = {
   children: ReactNode;
 };
 
-/** CSS-only hover bubble (no state), so a long list pays no re-render. */
 export function MoneyHint(props: MoneyHintProps) {
   if (props.readerCurrency !== undefined) {
     return renderMoneyHint(props, props.readerCurrency);

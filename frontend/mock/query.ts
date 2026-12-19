@@ -1,6 +1,3 @@
-// Each route's query string, read as the server's `Query` extractor reads it. A route whose query type
-// gains a field fails to type-check here until it is read.
-
 import type { Key, Query } from "../src/api/route.ts";
 import { RANGES, type RangeParams, type SummaryParams, type TransactionParams, type TrendParams, type TypeBucket } from "../src/api/wire.ts";
 
@@ -65,7 +62,6 @@ const range = read<RangeParams>({ range: oneOf(RANGES) });
 const transactions = read<TransactionParams>({
   search: text,
   accountId: text,
-  // Any text: the server checks the bucket itself (`parseTransactionFilter`).
   bucket: (q, name) => text(q, name) as TypeBucket | undefined,
   from: date,
   to: date,

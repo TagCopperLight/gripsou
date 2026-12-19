@@ -4,7 +4,6 @@ import { STATES } from "../../../mock/states/index.ts";
 
 describe("review states", () => {
   it("give every row its own id, with every state that adds rows on at once", () => {
-    // The option kept on in groups whose other options empty what the rest add to.
     const kept: Record<string, string> = { Data: "dashboard-loss", Started: "investments-months", Connections: "sync-every-status" };
     const emptying = new Set(["transactions-none", "welcome-new"]);
     const c = createControl(STATES);

@@ -4,13 +4,11 @@ import { getPrefs } from "./prefs";
 
 const PATTERN_TOKEN = /YYYY|YY|MM|DD/g;
 
-/** Replaces each token of a date pattern. */
 export function fillPattern(pattern: string, token: (name: string) => string): string {
   return pattern.replace(PATTERN_TOKEN, token);
 }
 
 export type DateFormatOptions = {
-  /** Tokens YYYY, YY, MM, DD. */
   pattern?: string;
   timeZone?: string;
   prefs?: UserPrefs;
@@ -34,7 +32,6 @@ export function formatDate(
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Typed text in `pattern` to an ISO day, or null when it doesn't match or isn't a real date. */
 export function parseDate(text: string, pattern: string): string | null {
   const order: string[] = [];
   const source = pattern
@@ -61,7 +58,6 @@ export function parseDate(text: string, pattern: string): string | null {
   return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso ? null : iso;
 }
 
-/** null → "Never synced". Past two weeks, an absolute date. */
 export function formatRelative(
   value: number | null,
   options: DateFormatOptions = {},
@@ -101,7 +97,6 @@ export function zonedDay(value: Date | number | string = new Date(), timeZone = 
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-/** UTC-midnight epoch ms: labels, not instants to shift into the viewer's timezone. */
 export function calendarDay(value: number): string {
   return new Date(value).toISOString().slice(0, 10);
 }

@@ -16,7 +16,6 @@ export function DistributionCard({ className = "" }: DistributionCardProps) {
   const accounts = data ?? [];
   const hasFxMissing = accounts.some((a) => a.fxMissing);
   const excluded = useFxExcludedCount(undefined, hasFxMissing);
-  // The middle shows net worth with overdrafts; the ring shows how what is owned is spread.
   const total = accounts.reduce((sum, a) => sum + Number(a.value), 0);
   const items = distribution(accounts).map(({ account: a, share }) => ({
     key: a.id,

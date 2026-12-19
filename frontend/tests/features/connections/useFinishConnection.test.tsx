@@ -19,7 +19,6 @@ function finish(query: string | undefined, { strict = false, onDone = vi.fn() } 
 
 const completes = () => requestsTo(fetchMock, "/connections/complete").map((r) => r.body);
 
-/** A mutation reaches fetch a few ticks after the effect: wait, so "nothing" means nothing. */
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
 
 describe("finishing a connection from the provider's callback", () => {

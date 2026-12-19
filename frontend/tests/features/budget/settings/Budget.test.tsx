@@ -35,7 +35,6 @@ function jsonRes(body: unknown, status = 200) {
 
 let nextId = 100;
 
-// An in-memory backend that mutates like the real API, so a refetch after a write reflects what it did.
 function makeServer(initial: ServerState) {
   const state: ServerState = structuredClone(initial);
 
@@ -240,7 +239,6 @@ describe("SettingsBudget page", () => {
 
   describe("in French", () => {
     afterEach(async () => {
-            // The page is still mounted (this hook runs before testing-library's unmount), so reverting the language must be inside act().
       await act(async () => {
         await i18n.changeLanguage("en");
       });

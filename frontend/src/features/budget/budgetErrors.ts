@@ -13,7 +13,6 @@ export function budgetErrorKey(err: unknown): BudgetErrorKey {
   return "saveError";
 }
 
-/** `inline` is the failure the screen shows beside its field instead. */
 export function useBudgetErrorToast(
   failure: BudgetErrorKey | null,
   namespace: string,

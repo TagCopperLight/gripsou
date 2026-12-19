@@ -9,7 +9,6 @@ export function useSaveKey(): (provider: string) => SaveKey {
   const { t } = useTranslation();
   const save = useSetProviderField();
   useErrorToast(save.isError && t("settings.server.providers.saveError"));
-  // Not mutate's onSuccess: it only fires for the latest call, and two fields can be saving at once.
   return (provider) => (field, value, onSaved) =>
     save.mutateAsync({ provider, field, value }).then(onSaved, () => {});
 }

@@ -49,11 +49,9 @@ export function TransactionsMode() {
   const patch = usePatchTransaction();
   const applyToDescription = useApplyToDescription();
   const bulk = useBulkTransactions();
-  // Stable references keep the row callbacks' identity across renders.
   const { fetchNextPage, refetch } = list;
   const { mutate: patchRow } = patch;
 
-  // Choosers hold the row id, not a snapshot: a stale row would make a second tag toggle undo the first.
   const chooser = usePopover<`category:${string}` | `tags:${string}`>();
   const [chooserKind, chooserId] = chooser.key?.split(":") ?? [];
   const [applyOffer, setApplyOffer] = useState<{ id: string; categoryId: string | null; count: number } | null>(null);
@@ -62,12 +60,10 @@ export function TransactionsMode() {
 
   const rows = useMemo(() => list.data?.pages.flat() ?? [], [list.data]);
   const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
-  // An id, not a snapshot: the sheet follows the row through its edits.
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = detailId ? (rowById.get(detailId) ?? null) : null;
   const onOpenDetail = useCallback((tx: Transaction) => setDetailId(tx.id), []);
 
-  // "All shown" is totalled by the server; an explicit selection is summed here.
   const { selectionTotal, selectionFxMissing } = useMemo(() => {
     if (selection.mode === "allShown") {
       return {
@@ -106,11 +102,9 @@ export function TransactionsMode() {
     );
   };
 
-  // Must be the debounced `query` the list and counts read, so "all shown" writes the set on screen.
   const bulkTarget = () =>
     selection.mode === "allShown" ? { filter: query } : { ids: [...selection.ids] };
 
-  // Lot rows carry no budget, so "select all shown" is not offered for the lots bucket.
   const lotsBucketSelected = filters.bucket === "lots";
 
   const runApplyToDescription = (id: string, categoryId: string | null) => {
@@ -121,7 +115,6 @@ export function TransactionsMode() {
   };
 
   const runBulk = (body: Pick<BulkBody, "categoryId" | "addTagIds" | "checked">) => {
-    // Captured once so the confirmation re-sends the set the user saw.
     const target = bulkTarget();
     writes.write<WriteResult>(
       (confirm, callbacks) => bulk.mutate({ ...target, ...body, confirmBreakPairs: confirm }, callbacks),
@@ -256,7 +249,6 @@ export function TransactionsMode() {
         <TagChooser
           selectedIds={tagsFor.tags.map((tag) => tag.id)}
           onToggle={(id) => {
-            // `tagIds` is a full replace server-side: read the live row so a rapid second toggle builds on the first.
             const has = tagsFor.tags.some((tag) => tag.id === id);
             const current = tagsFor.tags.map((tag) => tag.id);
             const next = has ? current.filter((x) => x !== id) : [...current, id];

@@ -58,7 +58,6 @@ function AdminWelcome() {
   return <AdminWelcomeLoading />;
 }
 
-/** While the server's keys load, the first screen shows off. The bank screen can't render yet (it finishes a connection once), so its shape stands in: the bank's row if back from a bank, else the guide. */
 function AdminWelcomeLoading() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -270,7 +269,6 @@ function WelcomeFlow({ server }: { server: Server | null }) {
   );
 }
 
-/** A failed save is rolled back by AuthProvider, so the rejection is swallowed. */
 function useSavePrefs() {
   const { updatePrefs } = useAuth();
   return (patch: PrefsPatch) => {
@@ -278,7 +276,6 @@ function useSavePrefs() {
   };
 }
 
-/** Fills language and time zone from the browser once, when the flow starts, so a later pick stays. */
 function usePrefillFromBrowser(starting: boolean) {
   const { prefs } = useAuth();
   const save = useSavePrefs();

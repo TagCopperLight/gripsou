@@ -12,7 +12,6 @@ export type TotpState =
   | { step: "code"; setup: TotpSetup }
   | { step: "codes"; recoveryCodes: string[] };
 
-/** `state` is null until `begin`, and again after the setup expires (10 minutes) and `onExpired` runs. */
 export function useTotpEnrolment(onExpired: () => void) {
   const { t } = useTranslation();
   const start = useTotpSetup();
@@ -44,7 +43,6 @@ export function useTotpEnrolment(onExpired: () => void) {
         onExpired();
         return;
       }
-      // Throttled or wrong code: shown by the field. Anything else failed server-side. The boxes are emptied for the next code.
       const shown =
         throttledError(t, err) ?? (err instanceof ApiError && err.status === 400 ? t("twoFactor.wrongCode") : null);
       if (shown) setError(shown);

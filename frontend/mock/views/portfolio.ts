@@ -1,5 +1,3 @@
-// Everything is EUR; FX states are forced per screen.
-
 import type { Account, AccountSeries, BasisPreview, Holding, InvestmentReturns, Lot, LotEntry, NetWorthResponse, PricePoint, ProviderGroup, Range, ReturnFigures, SaveLotsReq } from "../../src/api/wire.ts";
 import { LOT_DECIMAL_PLACES, LOT_MAX_INTEGER_DIGITS } from "../../src/api/wire.ts";
 import { canonicalDecimal } from "../../src/lib/decimal.ts";
@@ -12,7 +10,6 @@ import { explainedQty, lotBasis, meanBuyPrice } from "./basis.ts";
 import { inUse } from "./providers.ts";
 
 export function lotsOf(store: Store, holdingId: string): Lot[] {
-  // The ledger's buys stand for lots the user recorded: in production every lot is manual (Powens sends none).
   const fromLedger: Lot[] = store.txns
     .filter((x) => x.source === "lot" && x.holdingId === holdingId && !store.deletedLots.includes(x.id))
     .map((x) => ({
@@ -31,7 +28,6 @@ function toLot(r: LotEntry, id: string): Lot {
   return { id, t: Date.parse(`${r.date}T00:00:00Z`), side: r.type, qty: r.quantity, price: r.unitPrice, fee: r.fee ?? "0", manual: true };
 }
 
-/** The mock stores no provider cost: the bank's is what is held at the mean price (90 % of today's price with no buy). */
 function securityBasis(store: Store, s: SecurityRow, lots = lotsOf(store, s.id), asOf = Infinity) {
   const held = s.reportedQty ?? explainedQty(lots);
   const providerBasis = held * (meanBuyPrice(lots) ?? s.closes[HISTORY_DAYS - 1] * 0.9);
@@ -62,7 +58,6 @@ function qtyDaily(store: Store, s: SecurityRow): number[] {
   return deltas.map((d) => (q += d));
 }
 
-/** Counted from the first lot (today with none), as on the server. */
 function investedDaily(store: Store, s: SecurityRow): number[] {
   const lots = lotsOf(store, s.id);
   const from = lots.length === 0 ? HISTORY_DAYS - 1 : Math.max(0, dayIndex(lots[0].t));
@@ -81,7 +76,6 @@ function accountDaily(store: Store): { value: Daily; invested: Daily } {
     if (store.fx.missing.includes(s.id)) continue;
     const q = qtyDaily(store, s);
     const c = investedDaily(store, s);
-    // The provider's quantity, even when the lots don't explain it.
     if (s.reportedQty !== undefined) q[HISTORY_DAYS - 1] = s.reportedQty;
     for (let i = 0; i < HISTORY_DAYS; i++) {
       value[s.accountId][i] += q[i] * s.closes[i];
@@ -247,7 +241,6 @@ export function holdings(store: Store): Holding[] {
       kind: "etf",
       qty: String(qty),
       price: money(price),
-      // A missing rate stands for a listing quoted in dollars.
       currency: missingFx ? "USD" : "EUR",
       priceCurrency: missingFx ? "USD" : "EUR",
       invested: money(invested),
@@ -286,7 +279,6 @@ export function prices(store: Store, holdingId: string, range: Range): PricePoin
   return out;
 }
 
-/** As the server's `xirr`; null when there is no solution. */
 function xirr(flows: [number, number][]): number | null {
   if (flows.length < 2 || flows.every(([d]) => d === flows[0][0])) return null;
   const npv = (r: number) => flows.reduce((s, [d, a]) => s + a * Math.pow(1 + r, -d / 365), 0);
@@ -303,8 +295,6 @@ function xirr(flows: [number, number][]): number | null {
 
 export function returns(store: Store): InvestmentReturns {
   const hs = holdings(store).filter((h) => h.kind !== "cash");
-  // As the server: only holdings whose lots explain the quantity and that have a rate count; the
-  // others are counted by reason. The mock has no dividends.
   const figures = (rows: Holding[]): ReturnFigures => {
     const complete = rows.filter((h) => Number(h.unexplainedQty) === 0 && !h.fxMissing);
     const value = complete.reduce((s, h) => s + Number(h.value), 0);
@@ -356,7 +346,6 @@ const LOT_REFUSALS: Record<Exclude<LotValidationError, "invalidNumber">, string>
   tooLarge: `quantity, unitPrice and fee must be below 10^${LOT_MAX_INTEGER_DIGITS}`,
 };
 
-/** The server's message (`NewLot::parse`) for the first refused lot, or null. */
 export function refusedLot(adds: LotEntry[]): string | null {
   for (const a of adds) {
     const figures = { quantity: a.quantity, unitPrice: a.unitPrice, fee: a.fee ?? "0" };

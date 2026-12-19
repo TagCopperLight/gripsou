@@ -15,7 +15,6 @@ export function SettingsServer() {
     <div className="flex flex-col gap-4 pb-8">
       <SettingsSurface className="md:mt-13" title={t("settings.server.about")}>
         <SettingRow label={t("settings.server.version")}>
-          {/* select-all so it is one click to paste into a bug report */}
           {health.isPending ? (
             <Skeleton>
               <TextBone text="text-sm" className="w-12" />

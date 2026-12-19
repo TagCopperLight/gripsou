@@ -8,7 +8,6 @@ import { PHONE_SHEET } from "./sheet";
 
 type DialogProps = {
   title: string;
-  /** Shown when it differs from the accessible name, e.g. a live preview that must not rename the dialog. */
   heading?: ReactNode;
   subtitle?: ReactNode;
   onClose: () => void;
@@ -29,7 +28,6 @@ const WIDTHS: Record<DialogSize, string> = {
   wide: "w-170",
 };
 
-/** Behaviour (focus trap, Escape, `busy`) is [`Modal`](./Modal.tsx)'s. While `busy`, every control is off too. */
 export function Dialog({
   title, heading, subtitle, onClose, children, footer, icon, busy = false, size = "default", aside,
 }: DialogProps) {

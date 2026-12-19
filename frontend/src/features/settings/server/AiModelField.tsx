@@ -12,7 +12,6 @@ import {
   useSetBudgetAiSettings,
 } from "../../../api/budget";
 
-/** The model of the categoriser switched on under Providers: picked from its list, or typed when that list can't be had. */
 const FIELD = "flex flex-wrap items-center gap-3 text-sm text-fg max-md:w-full";
 
 export function AiModelField() {
@@ -22,7 +21,6 @@ export function AiModelField() {
   const save = useSetBudgetAiSettings();
   const models = useBudgetAiModels(settings?.provider ?? null);
   const modelId = useId();
-  // Draft tied to the server value it started from: once a save moves the server value, the draft is spent.
   const [draft, setDraft] = useState<{ base: string | null; value: string } | null>(null);
 
   useErrorToast(save.isError && t("settings.server.budgetAiSaveError"));
@@ -40,14 +38,12 @@ export function AiModelField() {
       </div>
     );
   }
-  // Shown only for the categoriser in use.
   if (!settings.provider) return null;
   const typed = draft && draft.base === settings.model ? draft.value : null;
   const shownModel = typed ?? settings.model ?? settings.defaultModel ?? "";
 
   const commitModel = () => {
     if (typed === null) return;
-    // Blank means the provider's default, which the server stores as no model.
     const next = typed.trim() || null;
     if (next === settings.model) {
       setDraft(null);
@@ -79,7 +75,6 @@ export function AiModelField() {
           onChange={(m) => {
             if (m !== shownModel) save.mutate({ model: m });
           }}
-          // The saved model stays listed even when the provider doesn't offer it, so the control never shows a blank.
           options={[...new Set([shownModel, ...(models.data ?? [])])]
             .filter(Boolean)
             .sort()

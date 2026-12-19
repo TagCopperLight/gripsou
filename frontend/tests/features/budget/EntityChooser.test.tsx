@@ -158,7 +158,6 @@ describe("CategoryChooser", () => {
   it("keeps focus in the search field across keyboard toggles, even as the parent re-renders", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    // Every toggle hands the chooser a new close handler, as the filter panel does (the React Compiler only reuses closures with unchanged inputs).
     function Harness() {
       const [picked, setPicked] = useState<string[]>([]);
       const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -189,7 +188,6 @@ describe("CategoryChooser", () => {
     expect(screen.getByTestId("picked").textContent).toBe("gro");
     expect(search).toHaveFocus();
 
-    // Still in the field, so a second Enter toggles the line off rather than pressing the trigger behind.
     await user.keyboard("{Enter}");
     expect(screen.getByTestId("picked").textContent).toBe("");
     expect(search).toHaveFocus();

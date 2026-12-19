@@ -26,7 +26,6 @@ const navItems: NavItem[] = [
   { to: "/budget", labelKey: "nav.budget", icon: ReceiptEuro },
 ];
 
-/** On a phone each link is an equal-width tab of the bottom bar. */
 const PHONE_TAB = "max-md:min-w-0 max-md:flex-1 max-md:justify-center max-md:px-0 max-md:py-2.5";
 
 const navLinkClassName =

@@ -5,8 +5,6 @@ import { TransactionsTable } from "../../../../src/features/budget/transactions/
 import { TransactionRow } from "../../../../src/features/budget/transactions/TransactionRow";
 import type { Transaction } from "../../../../src/api/wire";
 
-// Counts component renders: the table and every row call `useTranslation` once per render.
-// A child such as the avatar would not do, since the React Compiler caches a row's child elements.
 const translations = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("react-i18next", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-i18next")>();
@@ -31,7 +29,6 @@ function tx(over: Partial<Transaction>): Transaction {
   };
 }
 
-/** jsdom has no IntersectionObserver; the tests drive the button fallback. */
 class NoopObserver {
   observe() {}
   unobserve() {}

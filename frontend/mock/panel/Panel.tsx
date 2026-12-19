@@ -1,5 +1,3 @@
-// A dev tool: English only, styled on its own (inline styles).
-
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { getAuthToken, setAuthToken } from "../../src/api/client.ts";
 import { CURRENCIES } from "../../src/lib/currency.ts";
@@ -27,7 +25,6 @@ async function patchPrefs(patch: Record<string, unknown>): Promise<void> {
   });
 }
 
-/** Every change reloads: React Query's cache would keep showing the data from before. */
 const reload = () => location.reload();
 
 const s = {

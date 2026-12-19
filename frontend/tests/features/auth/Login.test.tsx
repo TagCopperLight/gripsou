@@ -24,7 +24,6 @@ beforeEach(() => {
   stubFetch();
 });
 
-// Login navigates only to set up a fresh server; otherwise the /login route guard redirects (see router.test.tsx).
 describe("Login", () => {
   it("sends to the setup page while the server has no account", async () => {
     stubAll(() => jsonResponse({ needed: true }));

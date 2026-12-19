@@ -38,7 +38,6 @@ export function SettingsUsers() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
-  // An id, not a copy: the modal shows the user as the list refreshes, after a role change too.
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = users.find((u) => u.id === detailId) ?? null;
 
@@ -47,7 +46,6 @@ export function SettingsUsers() {
     invite.mutate();
   };
 
-  // Never on your own row (the server refuses it too), and never the last admin.
   const setRole = useSetUserRole();
   const roleOf = (u: User): Role => u.role;
   const toggleRole = (u: User) => setRole.mutate({ id: u.id, role: u.role === "admin" ? "user" : "admin" });

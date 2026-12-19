@@ -160,8 +160,6 @@ export const server: MockState[] = [
   },
 ];
 
-// Log out to reach /login; /invite/any, /reset/any, /invite/expired;
-// /connections/callback?state=x (add &error=1 for a failure).
 export const signIn: MockState[] = [
   {
     id: "setup-needed",

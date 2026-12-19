@@ -28,7 +28,6 @@ function renderSurface() {
   return renderWithApp(<CategoriesSurface />);
 }
 
-/** Waits for the write and its invalidation refetch, so no state update lands after the test returns (a leaked act() warning in the next test). */
 async function waitForFullSettle(client: QueryClient) {
   await waitFor(() => expect(client.isFetching()).toBe(0));
   await waitFor(() => expect(client.isMutating()).toBe(0));
@@ -87,7 +86,6 @@ describe("CategoriesSurface", () => {
     });
 
     it("moves the row on screen before the server answers", async () => {
-            // The PUT hangs, so the screen can only show the optimistic order.
       let answer: (r: Response) => void = () => {};
       stubFetch(async (_url: string, init?: RequestInit) =>
           init?.method === "PUT"
@@ -127,7 +125,6 @@ describe("CategoriesSurface", () => {
       expect(screen.getByRole("button", { name: "Move Gamma down" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Move Beta up" })).toBeEnabled();
       expect(screen.getByRole("button", { name: "Move Beta down" })).toBeEnabled();
-            // Salary is alone in its kind, so it cannot move: a row never crosses into another kind's block.
       expect(screen.getByRole("button", { name: "Move Salary up" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Move Salary down" })).toBeDisabled();
     });
@@ -141,8 +138,6 @@ describe("CategoriesSurface", () => {
       const { client } = renderSurface();
       await screen.findByText("Gamma");
       fireEvent.click(screen.getByRole("button", { name: "Move Gamma up" }));
-      // Gamma passes Alpha, the row it can actually see; Hidden is carried
-      // along rather than being the thing Gamma swaps with.
       await waitFor(() => expect(putBody()).toEqual({ ids: ["c", "a", "hid"] }));
       await waitForFullSettle(client);
     });
@@ -208,7 +203,6 @@ describe("CategoriesSurface", () => {
 
   describe("in French, where the displayed label diverges from the stored name", () => {
     afterEach(async () => {
-            // The surface is still mounted (this hook runs before testing-library's unmount), so reverting the language must be inside act().
       await act(async () => {
         await i18n.changeLanguage("en");
       });

@@ -6,7 +6,6 @@ import { AuthPage } from "../../ui/AuthPage";
 import { Button } from "../../ui/Button";
 import { useFinishConnection } from "./useFinishConnection";
 
-/** Mid-setup the router sends this visit to the welcome screen, which finishes the connection. */
 export function ConnectionCallback() {
   const { t } = useTranslation();
   const navigate = useNavigate();

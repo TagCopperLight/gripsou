@@ -3,7 +3,6 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 
-// `--mode mock` runs the app on the in-memory fake API of mock/. Only that mode loads it.
 export default defineConfig(async ({ mode }) => ({
   plugins: [
     react(),
@@ -24,7 +23,6 @@ export default defineConfig(async ({ mode }) => ({
     include: ['tests/**/*.test.{ts,tsx}'],
     globals: true,
     setupFiles: './tests/setup.ts',
-    // Vitest empties stylesheets; `lib/theme.ts` reads its tokens from this one's source.
     css: { include: [/index\.css\?raw$/] },
     pool: 'vmThreads',
   },

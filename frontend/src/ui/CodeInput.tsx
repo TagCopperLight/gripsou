@@ -11,7 +11,6 @@ type CodeInputProps = {
   invalid?: boolean;
 };
 
-/** One real input laid invisibly over the boxes, so typing, pasting, autofill and screen readers see one field. */
 export function CodeInput({ value, onChange, ariaLabel, autoFocus, invalid = false }: CodeInputProps) {
   const [focused, setFocused] = useState(false);
   const active = Math.min(value.length, TOTP_DIGITS - 1);
@@ -36,10 +35,8 @@ export function CodeInput({ value, onChange, ariaLabel, autoFocus, invalid = fal
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus={autoFocus}
-        // No maxLength: the browser would cut a pasted "123 456" to "123 45" before codeDigits drops the space.
         value={value}
         onChange={(e) => onChange(codeDigits(e.target.value))}
-        // The caret is pinned to the end, so a pasted whole code would otherwise be appended and cut off.
         onPaste={(e) => {
           const pasted = codeDigits(e.clipboardData.getData("text"));
           if (pasted.length === TOTP_DIGITS) {

@@ -4,23 +4,17 @@ import { currencySymbol } from "./currency";
 import { sumDecimals } from "./decimal";
 import { ACCOUNT_PALETTE } from "./palette";
 
-/** Kinds this build has no label for show as sent. */
 export function kindLabel(t: TFunction, kind: string): string {
   return t(`holdingKind.${kind}`, { defaultValue: kind });
 }
 
-/** One holding, or one currency's cash merged across accounts. */
 export type HoldingLine = {
   key: string;
-  /** All of the same instrument; instrument fields are read off the first. */
   holdings: [Holding, ...Holding[]];
   value: string;
-  /** Null when any holding has no price at all. */
   valueNative: string | null;
   fxMissing: boolean;
-  /** The account the line is in; null when it spans several. */
   account: { name: string; color: string } | null;
-  /** The account type its accounts share; null when they differ. */
   accountType: string | null;
 };
 
@@ -70,14 +64,12 @@ export function holdingLines(holdings: Holding[]): HoldingLine[] {
 export type HoldingSortKey = "asset" | "qty" | "value" | "pnl";
 export type HoldingSort = { key: HoldingSortKey; dir: "asc" | "desc" };
 
-// A new column starts A→Z for names, largest first for figures.
 export function toggleHoldingSort(prev: HoldingSort | null, key: HoldingSortKey): HoldingSort {
   return prev?.key === key
     ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
     : { key, dir: key === "asset" ? "asc" : "desc" };
 }
 
-// Cash has no meaningful quantity or P/L; those lines always sort to the bottom.
 function sortable(l: HoldingLine, key: "qty" | "pnl"): number | null {
   const h = l.holdings[0];
   if (h.kind === "cash") return null;
@@ -102,7 +94,6 @@ function compare(a: HoldingLine, b: HoldingLine, sort: HoldingSort): number {
   }
 }
 
-/** Holdings a converted total leaves out for want of a rate (worth zero in it). */
 export function fxExcludedCount(holdings: Holding[]): number {
   return holdings.filter((h) => h.fxMissing).length;
 }
@@ -112,12 +103,10 @@ export function holdingAccountTypes(holdings: Holding[]): string[] {
 }
 
 export type HoldingFilter = {
-  /** Null for every type. */
   accountType: string | null;
   query: string;
 };
 
-/** Filtering comes before the cash merge, so a filtered list's cash line is that type's cash only. */
 export function shownHoldingLines(holdings: Holding[], filter: HoldingFilter, sort: HoldingSort | null): HoldingLine[] {
   const q = filter.query.trim().toLowerCase();
   const lines = holdingLines(

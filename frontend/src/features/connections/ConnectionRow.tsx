@@ -49,7 +49,6 @@ export function ConnectionRow({
   }, []);
   const openManage = async () => {
     setManageError(null);
-    // Opened synchronously during the click so browsers don't block the tab.
     const tab = window.open("about:blank", "_blank");
     if (!tab) { setManageError(t("powens.manageBlocked")); return; }
     tab.opener = null;
@@ -61,7 +60,6 @@ export function ConnectionRow({
       if (returnListener.current) window.removeEventListener("focus", returnListener.current);
       const onReturn = () => {
         returnListener.current = null;
-        // Import whatever the user refreshed in Powens when they return.
         sync.mutate(conn.id);
       };
       returnListener.current = onReturn;
@@ -75,14 +73,12 @@ export function ConnectionRow({
   const problems = connectionProblems(conn, issues, t);
 
   const isAwaiting = conn.status === "awaiting";
-  // A phone still opens the row: its panel holds the actions the header has no room for.
   const expandable = conn.status !== "pending" && (conn.accounts.length > 0 || problems.length > 0);
   const toggle = () => {
     if (!expandable && !isPhone()) return;
     setOpen((o) => !o);
   };
   const syncing = isSyncing(conn.status);
-  // The icon spins from the click on, not only once the server says so.
   const syncSpins = syncing || sync.isPending || syncAllPending;
   const isError = conn.status === "error";
   const paused = !conn.providerOn;
@@ -209,7 +205,6 @@ export function ConnectionRow({
                       {p.accounts.length > 0 && (
                         <>
                           <span className="min-w-0 truncate font-medium text-fg">{p.accounts.join(", ")}</span>
-                          {/* Outside the cut name so it survives the cut. */}
                           <span className="shrink-0 whitespace-pre font-medium text-fg">{t("settings.connections.problemSeparator")}</span>
                         </>
                       )}

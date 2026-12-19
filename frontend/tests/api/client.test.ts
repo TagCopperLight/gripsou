@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, test, vi } from "vitest";
 import { ApiError, api, getAuthToken, setAuthToken, setUnauthorizedHandler } from "../../src/api/client";
 import { stubFetch } from "../kit";

@@ -110,7 +110,6 @@ describe("BudgetProvider", () => {
     expect(screen.getByTestId("accountId")).toHaveTextContent("acc-1");
   });
 
-  // With the plain-object form both calls read the same pre-batch `filters.categoryIds`, so the second discards the first.
   it("two updater-form patchFilters calls in the same tick both survive", () => {
     renderProbe();
     fireEvent.click(screen.getByText("double-updater-patch"));
@@ -144,7 +143,6 @@ describe("period", () => {
   });
 
   it("leaves the selection alone, since a period is not a transactions filter", () => {
-    // The period does not touch the transactions query, so it must not clear the selection.
     function Probe() {
       const { setPeriod, toggleRow, anySelected } = useBudget();
       return (

@@ -37,7 +37,6 @@ export function AccountsChartCard({ highlight = null, onHover, className = "" }:
   const loading = nw.isPending || series.isPending;
   const isError = !ready && !loading;
   const stale = staleClass(nw.isPlaceholderData || series.isPlaceholderData);
-  // No accounts: the dashboard chart's stand-in, not a 0 € headline.
   const empty = ready && nw.data.points.length === 0;
 
   const accounts = series.data ? bySize(series.data) : [];
@@ -46,7 +45,6 @@ export function AccountsChartCard({ highlight = null, onHover, className = "" }:
     key: a.id,
     name: a.name,
     color: a.color,
-    // Absent: nothing held that day. Null: no rate that day.
     data: points.map((p) => [p.t, numberOrNull(p.values[a.id] ?? "0")] as [number, number | null]),
   }));
   const legend = legendAccounts(series.data ?? { accounts: [], points: [] });
@@ -57,7 +55,6 @@ export function AccountsChartCard({ highlight = null, onHover, className = "" }:
       : []),
   ];
 
-  // A phone shows the legend only when it fits on one line: the account list below names every colour.
   const legendBox = useRef<HTMLDivElement>(null);
   const [legendFits, setLegendFits] = useState(true);
   const legendKey = legendItems.map((i) => i.label).join("\n");

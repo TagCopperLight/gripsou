@@ -7,7 +7,6 @@ import { TREND_MONTHS_DEFAULT, type SummaryParams } from "./wire";
 import { currentMonth, periodBounds, type Period } from "../lib/period";
 
 function summaryParams(period: Period): SummaryParams {
-  // Either `month` or `from`+`to`, never both and never neither: the server answers 400.
   if (period.mode === "month") return { month: period.month };
   const { from, to } = periodBounds(period);
   return { from, to };
@@ -19,13 +18,10 @@ export function useBudgetSummary(period: Period | undefined) {
     queryFn: period === undefined
       ? skipToken
       : ({ signal }) => api("GET /budget/summary", { query: summaryParams(period), signal }),
-    // Keeps the old numbers on screen while stepping months instead of flashing loading states.
     placeholderData: keepPreviousData,
   });
 }
 
-/** The window ends at and includes `anchor`, unlike a figure's `avg12` (the twelve months before
- *  the selected one). The overlap is intended. */
 export function useBudgetTrend(anchor: string | undefined) {
   return useQuery({
     queryKey: keys.budgetTrend(anchor),
@@ -36,8 +32,6 @@ export function useBudgetTrend(anchor: string | undefined) {
   });
 }
 
-/** Capped at the current month; `null` when there are no transactions. Paired transfers are left
- *  out, as in the summary. */
 export function useLatestDataMonth() {
   return useQuery({
     queryKey: keys.budgetLatestMonth(),

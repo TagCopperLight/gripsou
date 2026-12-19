@@ -16,7 +16,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isBootstrapping, setIsBootstrapping] = useState(() => getAuthToken() !== null);
-  // Readable by two saves made in the same tick.
   const shown = useRef<SessionUser | null>(null);
   const prefsSaves = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -42,7 +41,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const u = await authApi.me();
         if (active) applyUser(u);
       } catch (err: unknown) {
-        // Only a rejected token is cleared: network errors or 50x shouldn't log the user out.
         if (err instanceof ApiError && err.status === 401) {
           setAuthToken(null);
         }
@@ -112,7 +110,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    // Clear locally at once: a slow or failed request must not keep another user's cache alive.
     const request = authApi.logout();
     setAuthToken(null);
     resetSession();
@@ -121,11 +118,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await request;
     } catch {
-      // The token may already be invalid; sign out locally anyway.
     }
   }, [resetSession]);
 
-  // The profile response carries stored prefs; keep the shown ones, which may include a save on its way.
   const updateUser = useCallback(
     (next: SessionUser) => {
       if (shown.current) applyUser({ ...next, prefs: shown.current.prefs });
@@ -138,7 +133,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const stored = await authApi.me();
       if (shown.current) applyUser({ ...shown.current, prefs: stored.prefs });
     } catch {
-      // Offline or signed out: the next load shows the stored prefs.
     }
   }, [applyUser]);
 
@@ -146,7 +140,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (patch: PrefsPatch) => {
       const u = shown.current;
       if (!u) return;
-      // A new currency waits for the server, which may refuse it: shown early, its symbol would sit on figures still in the old one.
       const waits = "currency" in patch;
       if (!waits) applyUser({ ...u, prefs: withPatch(u.prefs, patch) });
       const save = prefsSaves.current.then(() => authApi.savePrefs(patch));
@@ -154,7 +147,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await save;
       } catch (err) {
-        // A refused currency is explained next to its field instead.
         const refused = waits && isCurrencyRefused(err);
         prefsSaves.current = prefsSaves.current.then(showStoredPrefs).then(() => {
           if (!refused) showError(i18n.t("settings.prefSaveFailed"));

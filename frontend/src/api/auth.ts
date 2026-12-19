@@ -49,7 +49,6 @@ export function useUpdateProfile() {
       api("PATCH /auth/me", { body: { name, email } }),
     onSuccess: (updated) => {
       updateUser(updated);
-      // The admin user list shows the current user's name and email too.
       void afterUserChange(qc);
     },
   });
@@ -61,7 +60,6 @@ export function useChangePassword() {
     mutationFn: ({ currentPassword, newPassword }: ChangePasswordReq) =>
       api("POST /auth/change-password", { body: { currentPassword, newPassword } }),
     onSuccess: () => {
-      // Other sessions are revoked server-side.
       afterSessionChange(qc);
     },
   });
@@ -110,7 +108,6 @@ export function useReauth() {
   });
 }
 
-/** No password check (`reauth`) during the welcome flow. */
 export function useTotpSetup() {
   return useMutation({
     mutationFn: (reauth: string | undefined) =>
@@ -145,7 +142,6 @@ export function useRegenerateRecovery() {
   });
 }
 
-/** The token is checked, not spent, so a cancelled browser window can be retried. No password check during the welcome flow. */
 export function usePasskeyRegisterOptions() {
   return useMutation({
     mutationFn: (reauth: string | undefined) =>

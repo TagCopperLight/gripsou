@@ -7,14 +7,12 @@ import { fillPattern, formatDate, parseDate } from "../lib/date";
 import { TextInput } from "./TextInput";
 
 type DateInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
-  /** An ISO day, or "" when empty or unreadable. */
   value: string;
   onChange: (value: string) => void;
   invalid?: boolean;
   tone?: "default" | "sunken";
 };
 
-/** Shows and reads the day in the user's date pattern; the calendar button opens the browser's picker. */
 export function DateInput({ value, onChange, className = "", onBlur, ...props }: DateInputProps) {
   const { t } = useTranslation();
   const { dateFormat } = usePrefs();

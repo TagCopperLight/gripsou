@@ -19,12 +19,10 @@ export type TxnRow = {
   categoryConfidence: string | null;
   needsReview: boolean;
   checked: boolean;
-  /** A `pair`-filed row with none lost its partner: an orphaned transfer. */
   pairId: string | null;
   tagIds: string[];
 };
 
-/** `seedKey` survives a rename (unlike `defaultKey`); the server never sends it. */
 export type CategoryRow = Omit<BudgetCategory, "txCount"> & { sortOrder: number; seedKey: string | null };
 export type TagRow = Omit<BudgetTag, "txCount">;
 
@@ -38,7 +36,6 @@ export type SecurityRow = {
   closes: number[];
   composition: Composition | null;
   reportedQty?: number;
-  /** Day index of the first price (a fund launched inside the history): none is served before it. */
   listedFrom?: number;
 };
 

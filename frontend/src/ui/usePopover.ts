@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 type Open<K> = { key: K; anchor: HTMLElement } | null;
 
-/** A panel lets a press on its own anchor through, so the trigger toggles it. `onClose` runs whenever it goes away. `toggle` and `close` keep their identity, for memoised rows. */
 export function usePopover<K extends string = "open">(onClose?: () => void) {
   const [open, setOpen] = useState<Open<K>>(null);
   const openRef = useRef<Open<K>>(open);

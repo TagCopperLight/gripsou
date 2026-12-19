@@ -61,7 +61,6 @@ export function SecurityScreen({
     setPasskey("waiting");
     const outcome = await creation.create(undefined);
     if (outcome.kind === "cancelled") return;
-    // The welcome flow needs no password check, so a refusal here is a passkey that wasn't added.
     setPasskey(outcome.kind === "added" ? "idle" : outcome.kind === "alreadyAdded" ? "alreadyAdded" : "notAdded");
   };
 

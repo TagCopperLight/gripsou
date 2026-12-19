@@ -13,7 +13,6 @@ type TagChooserProps = {
   footer?: ReactNode;
 };
 
-/** Always multi-select; several tags in a filter are AND'd server-side. */
 export function TagChooser({ selectedIds, onToggle, onClose, anchor, footer }: TagChooserProps) {
   const { t } = useTranslation();
   const tags = useBudgetTags().data ?? [];

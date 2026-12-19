@@ -132,7 +132,6 @@ describe("refreshing as an AI run moves on", () => {
     await poll({});
     const before = [reads("/budget/summary"), reads("/transactions")];
 
-    // An accept moves the queue count; its own mutation already refreshed.
     await poll({ reviewCount: 2 });
     expect([reads("/budget/summary"), reads("/transactions")]).toEqual(before);
   });

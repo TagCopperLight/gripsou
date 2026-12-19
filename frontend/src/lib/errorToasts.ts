@@ -1,6 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-/** `detail` is the line under the title: "Try again in a moment." when undefined, none when null. */
 export type ErrorToast = { id: number; title: string; detail?: string | null; done?: boolean };
 
 let toasts: ErrorToast[] = [];
@@ -46,7 +45,6 @@ export function useErrorToasts(): ErrorToast[] {
   );
 }
 
-/** The component going away doesn't close the message, so a window's failure outlives the window. */
 export function useErrorToast(message: string | null | false | undefined, detail?: string | null): void {
   const shown = useRef<number | null>(null);
   useEffect(() => {

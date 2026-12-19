@@ -30,15 +30,12 @@ type TransactionsTableProps = {
   renderRow: (tx: Transaction) => ReactNode;
 };
 
-/** No column tracks content except the amount, so a filter change shifts nothing. Overflow is handled inside each cell. */
-
 export function TransactionsTable(props: TransactionsTableProps) {
   const { t } = useTranslation();
   const {
     rows, showChecked, anySelected = false, counts, filtered, loading, stale, error, onRetry,
     hasNextPage, fetchingNextPage, onLoadMore, onClearFilters, onConnect, renderRow,
   } = props;
-  // Infinite scroll; the button stays as the accessible fallback.
   const sentinel = useLoadOnScroll(hasNextPage, fetchingNextPage, onLoadMore);
 
   if (error) {
@@ -118,7 +115,6 @@ export function TransactionsTable(props: TransactionsTableProps) {
   }
 
   if (rows.length === 0) {
-    // The counts decide whether the ledger is empty: `filtered` can be a transient empty page while the two queries settle.
     const nothingAtAll = counts ? counts.total === 0 : !filtered;
     return (
       <div className={staleClass(stale)}>
@@ -151,8 +147,6 @@ export function TransactionsTable(props: TransactionsTableProps) {
 
   return (
     <div className="group/ledger flex flex-col" data-selecting={anySelected || undefined}>
-      {/* The tracks have floors, so a narrow viewport scrolls the table.
-          The sentinel stays outside it: `overflow-x` would make it the sentinel's scroll parent and undo the preloading margin. */}
       <GridTable tracks={gridTracks(showChecked)} head={head} stale={stale}>
         {rows.map(renderRow)}
       </GridTable>

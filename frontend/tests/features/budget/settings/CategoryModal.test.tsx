@@ -110,7 +110,6 @@ describe("CategoryModal: edit", () => {
   it("a language switch with the draft open is not a rename", async () => {
     stubFetch(async () => jsonResponse(GROCERIES));
     renderModal({ category: GROCERIES });
-        // Edit something unrelated first so Save is enabled: a bare language switch is a no-op.
     fireEvent.change(screen.getByLabelText("Hint for the AI"), { target: { value: "Supermarkets" } });
     await act(async () => { await i18n.changeLanguage("fr"); });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
@@ -122,8 +121,6 @@ describe("CategoryModal: edit", () => {
   });
 
   it("a language switch mid-draft, then manually retyping the now-current translated label, is still not a rename", async () => {
-        // The modal opens in English, then the language flips to French. Typing the French label ("Courses") must not
-        // count as a rename: it would send the literal "Courses" and un-seed the row.
     stubFetch(async () => jsonResponse(GROCERIES));
     renderModal({ category: GROCERIES });
     expect(screen.getByLabelText("Name")).toHaveValue("Groceries");

@@ -8,12 +8,10 @@ import type { Weight } from "../../../lib/composition";
 import { ColorSquare } from "../../../ui/ColorSquare";
 import { usePhone } from "../../../ui/usePhone";
 
-// "Other" is striped like the leftover slice of the Investments donuts.
 const OTHER_COLOR = STRIPE_CSS;
 
 type Slice = { name: string; percent: number; color: string };
 
-/** A phone folds the small slices into "Other": their labels would fill the screen. */
 const PHONE_MIN_PERCENT = 5;
 
 function buildSlices(items: Weight[], otherLabel: string, minPercent: number): Slice[] {
@@ -41,7 +39,6 @@ function AllocationBar({
     <div className="flex flex-col gap-2">
       <span className="text-fg font-semibold text-sm pb-1">{title}</span>
       <div className="flex h-3 gap-1">
-        {/* Each slice is its own pill, so a 0% slice would leave a stray gap. */}
         {slices.filter((s) => s.percent > 0).map((s) => (
           <span
             key={s.name}

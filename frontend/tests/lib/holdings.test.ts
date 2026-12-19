@@ -55,7 +55,7 @@ describe("holdingLines", () => {
     const usd: Holding = { ...cash("c3", "USD acct", "50"), ticker: "USD", name: "Dollar" };
     const lines = cashLines([cash("c1", "A", "100"), cash("c2", "B", "200"), usd]);
 
-    expect(lines).toHaveLength(2); // EUR merged + USD lone
+    expect(lines).toHaveLength(2);
     expect(lines.find((l) => l.holdings[0].ticker === "EUR")!.value).toBe("300");
     expect(lines.find((l) => l.holdings[0].ticker === "USD")!.value).toBe("50");
   });

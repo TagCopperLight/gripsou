@@ -86,7 +86,6 @@ describe("SelectionBar", () => {
       fireEvent.click(screen.getByLabelText("Add tags"));
       fireEvent.click(await screen.findByTestId("chooser-option-t1"));
       fireEvent.click(await screen.findByTestId("chooser-option-t2"));
-      // The chooser is a popover, not a modal: Escape is how it closes.
       fireEvent.keyDown(document, { key: "Escape" });
 
       expect(handlers.onAddTags).not.toHaveBeenCalled();

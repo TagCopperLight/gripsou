@@ -6,8 +6,6 @@ import { useConnections } from "../../api/connections";
 import { anySyncing, overallAlert } from "../../lib/connectionState";
 import { SyncModal } from "./SyncModal";
 
-// Placed top-right on every page, centred in the band above the first surface (`pt-6` + 32px title + 24px gap), hence `top-6`.
-// Size and inset are CSS variables (index.css) so `clear-sync-button` can keep right-aligned headers clear of it.
 export function SyncButton() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);

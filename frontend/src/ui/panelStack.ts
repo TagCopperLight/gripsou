@@ -1,4 +1,3 @@
-// Open floating panels, oldest first: Escape closes only the newest.
 const open: number[] = [];
 let next = 0;
 

@@ -13,7 +13,6 @@ import { DEFAULT_PREFS } from "../src/api/wire";
 import { MAIN_SCROLL_SELECTOR, scrollRestorationOptions } from "../src/lib/scroll";
 import { authValue, signedOut, testUser, renderWithApp, jsonResponse, stubFetch } from "./kit";
 
-// ECharts cards don't render in jsdom: stub the dashboard.
 vi.mock("../src/features/dashboard/Dashboard", () => ({
   Dashboard: () => <div>dashboard-page</div>,
 }));
@@ -29,7 +28,6 @@ function renderAt(path: string, auth: AuthValue) {
   return router;
 }
 
-// Lazy routes load on demand, which can exceed the 1 s default under parallel test load.
 beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
 afterAll(() => configure({ asyncUtilTimeout: 1000 }));
 
@@ -87,7 +85,6 @@ describe("login redirect", () => {
     vi.restoreAllMocks();
   });
 
-  // Regression: a successful login must land on the dashboard despite a stale auth context in the route guard.
   it("sends the user to the dashboard after a successful login", async () => {
     stubFetch(async (url: string) =>
         url.includes("/auth/login")
@@ -121,7 +118,6 @@ describe("scroll reset on navigation", () => {
     stubFetch(async () => jsonResponse([]));
   });
 
-  // Regression: `<main>` survives navigation, so the router must restore its scrollTop.
   it("scrolls the main container back to the top when navigating to a new page", async () => {
     const router = renderAt("/settings/budget", authedUser);
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/budget"));

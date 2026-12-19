@@ -13,7 +13,6 @@ import { renderWithApp, stubFetch } from "../../../kit";
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 
-// jsdom has no canvas 2D context, and tearing two charts down in one act() batch throws from zrender (`null.clearRect`).
 vi.mock("../../../../src/ui/EChart", () => ({
   default: () => <div data-testid="chart-stub" />,
 }));
@@ -203,7 +202,6 @@ describe("BudgetOverview", () => {
     expect(navigate).toHaveBeenCalledWith({ to: "/budget/transactions" });
     const filters = JSON.parse(screen.getByTestId("filters").textContent!);
     expect(filters.categoryIds).toEqual(["c1"]);
-    // The period itself, not a label: the chip is worded at render time.
     expect(filters.period).toEqual({ mode: "month", month: currentMonth() });
     expect(filters.from).toBe(`${currentMonth()}-01`);
     expect(filters.timeFrame).toBe("custom");
@@ -221,7 +219,6 @@ describe("BudgetOverview", () => {
   });
 
   it("writes the flag and the outflow bucket for the uncategorised row", async () => {
-    // `bucket: "out"` is needed too: the flag alone would also match uncategorised income.
     stubApi({
       ...SUMMARY,
       breakdown: [{ slice: { kind: "uncategorised" }, amount: "180.00", txnCount: 9 }],
@@ -238,7 +235,6 @@ describe("BudgetOverview", () => {
   });
 
   it("does not let a stale slice filter from an earlier deep link survive a later one", async () => {
-    // Without a reset, patchFilters' merge would leave both set, which the backend ANDs into an empty list.
     stubApi({
       ...SUMMARY,
       breakdown: [

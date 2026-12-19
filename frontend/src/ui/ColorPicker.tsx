@@ -14,10 +14,8 @@ type ColorPickerProps = {
   onClose: () => void;
 };
 
-/** Ours rather than the system picker: that is a separate window the page can't close. */
 export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerProps) {
   const { t } = useTranslation();
-  // Kept apart from `value`: a grey has no hue, and the slider must not jump to red.
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(HEX6.test(value) ? value : "#000000"));
   const [hex, setHex] = useState(value.replace("#", ""));
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -30,7 +28,6 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
     onChange(color);
   };
 
-  // Canvas: layered CSS gradients leave a thin hue line at the rounded corners.
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;

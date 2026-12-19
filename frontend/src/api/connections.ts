@@ -24,7 +24,6 @@ export function useConnections() {
     queryKey: keys.connections(),
     staleTime: 10_000,
     queryFn: ({ signal }) => api("GET /connections", { signal }),
-    // Idle connections too: scheduled syncs and other tabs may finish unseen.
     refetchInterval: (query) =>
       anySyncing(query.state.data) ? 2000 : 30_000,
   });
@@ -55,7 +54,6 @@ export function useSyncAll() {
   });
 }
 
-/** A "Sync all" request is on its way, from wherever it started. */
 export function useSyncAllPending() {
   return useIsMutating({ mutationKey: SYNC_ALL }) > 0;
 }
@@ -80,7 +78,6 @@ export function useCompleteConnection() {
   return useMutation({
     mutationFn: ({ connectionId, params }: CompleteConnectionReq) =>
       api("POST /connections/complete", { body: { connectionId, params } }),
-    // A completed connect starts an initial sync server-side; the poll from `afterSyncRequested` refreshes the data views.
     onSuccess: () => afterSyncRequested(qc),
     onError: () => afterConnectFailed(qc),
   });
@@ -90,7 +87,6 @@ export function useDeleteConnection() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api("DELETE /connections/:id", { params: { id } }),
-    // Deleting cascades to accounts and holdings, so every dashboard figure changes.
     onSuccess: () => afterConnectionDeleted(qc),
   });
 }

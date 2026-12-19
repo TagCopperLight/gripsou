@@ -18,7 +18,6 @@ import { isPhone } from "../../ui/usePhone";
 
 type Step = "password" | "passwordless" | "code" | "backup";
 
-/** `refused` rings the fields: what was typed is wrong, rather than a throttle, an expiry or a server failure. */
 type LoginError = { text: string; refused: boolean };
 const failed = (text: string): LoginError => ({ text, refused: false });
 
@@ -37,7 +36,6 @@ export function Login() {
   const [error, setError] = useState<LoginError | null>(null);
   const [pending, setPending] = useState(false);
 
-  // A server with no account yet is set up first.
   const setup = useSetupStatus();
   const navigate = useNavigate();
   const setupNeeded = setup.data?.needed === true;
@@ -65,7 +63,6 @@ export function Login() {
         setStep("code");
       }
     } catch (err) {
-      // 401 is a wrong email or password; anything else must not blame what was typed.
       const throttled = throttledError(t, err);
       setError(
         throttled ? failed(throttled)
@@ -77,7 +74,6 @@ export function Login() {
     }
   };
 
-  /** Cancelled, it goes back where it started without a message. */
   const signInWithPasskey = async () => {
     const from = step;
     setPasskeyFrom(from);
@@ -87,7 +83,6 @@ export function Login() {
       await loginWithPasskey(remember);
     } catch (err) {
       setStep(from);
-      // 410: the challenge expired while the browser window was open.
       if (err instanceof ApiError) {
         setError(
           failed(
@@ -106,7 +101,6 @@ export function Login() {
     try {
       await verifyLogin(challenge, secret, remember);
     } catch (err) {
-      // 410: the challenge expired or was used up.
       if (err instanceof ApiError && err.status === 410) {
         backToPassword(failed(t("auth.mfa.expired")));
         return;
@@ -134,7 +128,6 @@ export function Login() {
   const errorLine = error && <FieldError>{error.text}</FieldError>;
   const refused = error?.refused ?? false;
 
-  // Leaving a step is disabled while its code is checked, so the answer can't land on another one.
   const account = (
     <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-2.5">
       <span className="min-w-0 flex-1 truncate text-sm text-fg-dim">{email}</span>

@@ -5,7 +5,6 @@ import { AssetModal } from "../../../../src/features/dashboard/holdings/AssetMod
 import type { Holding } from "../../../../src/api/wire";
 import { renderWithApp, jsonResponse, stubFetch } from "../../../kit";
 
-// Real echarts crashes in jsdom's canvas stub when a mode switch re-renders the chart.
 vi.mock("../../../../src/ui/EChart", () => ({ default: () => <div data-testid="chart" /> }));
 
 const BASE: Holding = {
@@ -21,7 +20,6 @@ const BASE: Holding = {
 };
 
 
-// The instrument is quoted in EUR, its price rows come from a GBP listing and it sits in a USD account: the unit price must read GBP, the mean price per share USD.
 describe("AssetModal currency domains", () => {
   beforeEach(() => {
     stubFetch(async () => jsonResponse([]));
@@ -49,14 +47,12 @@ describe("AssetModal currency domains", () => {
 
   it("never labels anything with the instrument's quote currency", () => {
     renderWithApp(<AssetModal holding={MIXED} netWorth={5000} onClose={() => {}} />);
-    // EUR is also the reporting currency, so it may appear only on reporting-domain figures.
     expect(screen.queryByText("100,00 €")).not.toBeInTheDocument();
     expect(screen.queryByText("80,00 €")).not.toBeInTheDocument();
   });
 });
 
 describe("AssetModal purchases chart", () => {
-  // A GBP quote in a USD account: the purchases chart values the position at the account-currency price.
   it("reads in the account's currency", async () => {
     stubFetch(async (url: string) =>
       jsonResponse(url.includes("/prices") ? [{ t: 1, price: "100", accountPrice: "120", qty: "10", invested: "800" }] : []));
@@ -72,7 +68,6 @@ describe("AssetModal purchases chart", () => {
 });
 
 describe("AssetModal purchases gain", () => {
-  // Five shares on day 1, five more on day 2, flat price: the value doubles only because money went in.
   it("does not count a purchase as a gain", async () => {
     stubFetch(async (url: string) =>
       jsonResponse(url.includes("/prices")

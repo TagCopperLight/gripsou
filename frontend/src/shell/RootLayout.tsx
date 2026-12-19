@@ -6,7 +6,6 @@ import { MAIN_SCROLL_ID } from "../lib/scroll";
 import { useAuth } from "../auth/context";
 
 export function RootLayout() {
-  // The sidebar names the user, so it waits for the session.
   const { user } = useAuth();
   return (
     <Shell sidebar={user ? <Sidebar /> : <SidebarSkeleton />}>

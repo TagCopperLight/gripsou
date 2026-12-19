@@ -106,7 +106,6 @@ describe("useDeleteBudgetCategory", () => {
       "/api/budget/categories/c1",
       expect.objectContaining({ method: "DELETE" }),
     );
-    // No optimistic removal: the list is refetched, never hand-edited.
     expect(client.getQueryData(keys.budgetCategories())).toEqual([GROCERIES]);
     expect(client.getQueryState(keys.budgetCategories())?.isInvalidated).toBe(true);
   });

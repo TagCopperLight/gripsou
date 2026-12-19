@@ -18,32 +18,25 @@ import type { Transaction } from "../../../api/wire";
 type TransactionRowProps = {
   tx: Transaction;
   showChecked: boolean;
-  /** Category and date move into the description and amount cells, their columns being dropped. */
   phone: boolean;
   masked?: boolean;
   readerCurrency?: string;
   selected: boolean;
   onToggleSelect: (id: string) => void;
-  /** The clicked control comes along: the chooser is a popover anchored to it. */
   onOpenCategory: (tx: Transaction, anchor: HTMLElement) => void;
   onOpenTags: (tx: Transaction, anchor: HTMLElement) => void;
   onToggleChecked: (tx: Transaction) => void;
-  /** A phone opens the details on a tap anywhere on the row, outside its own controls. */
   onOpenDetail?: (tx: Transaction) => void;
 };
 
-/** Memoised: a ledger mounts thousands of rows and the page re-renders on every keystroke and selection click. */
 export const TransactionRow = memo(function TransactionRow({
   tx, showChecked, phone, masked = false, readerCurrency, selected,
   onToggleSelect, onOpenCategory, onOpenTags, onToggleChecked, onOpenDetail,
 }: TransactionRowProps) {
   const { t } = useTranslation();
   const isLot = tx.source === "lot";
-  /** Row text, so each row's controls get a distinct accessible name. */
   const name = (isLot ? tx.ticker : tx.description) ?? "";
   const named = (label: string) => (name ? `${label}: ${name}` : label);
-  /** Dims only the content: opacity on the `<tr>` or a `<td>` would also drain the row background
-   *  (hover, selection). Avatar, category chip and tags stay undimmed: their colour carries meaning. */
   const dim = tx.isTransfer ? "opacity-60" : "";
   const categoryButton = (className: string, look?: "text") => (
     <button
@@ -69,17 +62,12 @@ export const TransactionRow = memo(function TransactionRow({
       }`}
     >
       <td role="cell" className={`py-2.25 ${COL_PAD.transaction}`}>
-        {/* A phone puts the category under the description, in a second grid row. */}
         <div className="flex min-w-0 flex-1 items-center gap-3 max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:gap-y-0">
-          {/* Lots are not selectable: the server's bulk endpoints touch only `transaction`. */}
           {isLot ? (
             <span className="inline-flex size-8 shrink-0 items-center justify-center max-md:row-span-2">
               <TransactionAvatar tx={tx} />
             </span>
           ) : (
-            // Both layers stay in the DOM and switch with opacity, not `display`, so keyboard users can Tab to the checkbox.
-            // `:focus-visible`, not focus: a click leaves the checkbox focused and would keep it showing.
-            // Selection visibility is driven by `data-selecting` on the table wrapper so toggling the first row never re-renders siblings.
             <span className="relative inline-flex size-8 shrink-0 items-center justify-center max-md:row-span-2">
               <span className="absolute inset-0 flex items-center justify-center opacity-100 transition-opacity group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 group-data-[selecting]/ledger:pointer-events-none group-data-[selecting]/ledger:opacity-0">
                 <TransactionAvatar tx={tx} />
@@ -111,7 +99,6 @@ export const TransactionRow = memo(function TransactionRow({
                 {t("budget.transactions.autoPaired")}
               </p>
             )}
-            {/* Amber: unlike the note above, it asks for a correction. */}
             {tx.isOrphanTransfer && (
               <p
                 data-testid="tx-orphan-note"
@@ -171,7 +158,6 @@ export const TransactionRow = memo(function TransactionRow({
       )}
 
       <td role="cell" className={`justify-end whitespace-nowrap py-2.25 max-md:flex-col max-md:items-end max-md:justify-center ${COL_PAD.amount}`}>
-        {/* Denominated in the ACCOUNT's own currency, never the reporting one. */}
         <span data-testid="tx-amount" className={dim}>
           <MoneyHint currency={tx.currency} converted={masked ? null : tx.amountReporting} readerCurrency={readerCurrency} signed>
             <MaskedMoney masked={masked} value={tx.amount} currency={tx.currency} signed className="text-fg" />

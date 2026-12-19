@@ -11,7 +11,6 @@ export function isSyncing(status: ConnectionStatus): boolean {
   return status === "syncing" || status === "awaiting";
 }
 
-/** Being set up, or about to be deleted. */
 export function isPending(status: ConnectionStatus): boolean {
   return status === "pending";
 }
@@ -24,7 +23,6 @@ export function anySyncing(groups: ProviderGroup[] | undefined): boolean {
   return flattenConnections(groups).some((c) => isSyncing(c.status));
 }
 
-/** Per connection: one can finish while another runs, or start and finish between two reads. */
 export function syncFinished(prev: ProviderGroup[], next: ProviderGroup[]): boolean {
   const previous = new Map(flattenConnections(prev).map((c) => [c.id, c]));
   return flattenConnections(next).some((c) => {
@@ -34,13 +32,11 @@ export function syncFinished(prev: ProviderGroup[], next: ProviderGroup[]): bool
   });
 }
 
-// Freshness is a heuristic, separate from provider errors. Three calendar days
-// covers weekends and slow bank connectors.
 const STALE_AFTER_DAYS = 3;
 export type HealthIssue = { kind: "error" | "stale" | "unknown"; health: SyncHealth; accounts: string[] };
 
 export function healthIssue(health?: SyncHealth | null, today = zonedDay()): HealthIssue["kind"] | null {
-  if (!health) return null; // Other providers and connections awaiting their first sync.
+  if (!health) return null;
   if (health.state?.trim() || health.errorMessage?.trim()) return "error";
   if (!health.verified || !health.lastUpdatedOn) return "unknown";
   if ((Date.parse(today) - Date.parse(health.lastUpdatedOn)) / 86_400_000 > STALE_AFTER_DAYS) return "stale";
@@ -57,7 +53,6 @@ export function connectionIssues(conn: SyncConnection, today = zonedDay()): Heal
     else issues.push({ kind, health, accounts: account ? [account] : [] });
   };
   for (const account of conn.accounts) add(account.health, account.name);
-  // Account timestamps take precedence over a parent's aggregate timestamp.
   if (conn.health && (healthIssue(conn.health, today) !== "stale" || !conn.accounts.length)) {
     const duplicate = issues.some((i) => i.health.state === conn.health?.state && i.health.errorMessage === conn.health?.errorMessage);
     if (!duplicate) add(conn.health);
@@ -67,7 +62,6 @@ export function connectionIssues(conn: SyncConnection, today = zonedDay()): Heal
 
 export type ConnectionAlert = "error" | "warning";
 
-/** A connection whose provider is off asks nothing of its user: only the admin can turn it back on. */
 export function connectionAlert(conn: SyncConnection, today = zonedDay()): ConnectionAlert | null {
   if (!conn.providerOn) return null;
   if (conn.status === "error") return "error";
@@ -89,11 +83,9 @@ export function issuesSummaryKey(conn: SyncConnection, issues: HealthIssue[]): s
 
 export type ConnectionProblem = {
   severity: ConnectionAlert;
-  /** The accounts it concerns; none when it is about the whole connection. */
   accounts: string[];
   text: string;
   detail?: string;
-  /** `detail` is a raw error (in English, often long). */
   technical?: boolean;
 };
 
@@ -124,7 +116,6 @@ export function connectionProblems(
 
 export type NetWorthEmptyKind = "noConnection" | "syncing" | "nothingCameIn";
 
-/** The server sends no points while the user has no accounts; this reads the connections to say why. */
 export function netWorthEmptyKind(groups: ProviderGroup[]): NetWorthEmptyKind {
   const conns = flattenConnections(groups);
   if (conns.length === 0) return "noConnection";

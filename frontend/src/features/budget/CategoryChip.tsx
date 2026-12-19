@@ -8,9 +8,7 @@ import { CategoryIcon } from "./CategoryIcon";
 type CategoryChipProps = {
   category: CategoryLike | null;
   needsReview?: boolean;
-  /** Inside a parent that removes it on click (`group`): on hover the icon cross-fades into a cross. Stacked, so the width never changes. */
   removable?: boolean;
-  /** `text` is the label alone in its colour, for a row whose avatar already shows the icon. */
   look?: "chip" | "text";
   className?: string;
 };

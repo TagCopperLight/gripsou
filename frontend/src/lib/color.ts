@@ -67,7 +67,6 @@ export function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/** Opaque, so whatever is behind a chip (a hover, a green selection) never bleeds through and shifts its hue. */
 export function tint(hex: string, alpha: number, base = SURFACE): string {
   const c = hexToRgb(hex);
   const b = hexToRgb(base);
@@ -78,7 +77,6 @@ export function tint(hex: string, alpha: number, base = SURFACE): string {
   });
 }
 
-/** A single child keeps the colour as is. */
 export function shade(hex: string, index: number, count: number, spread = 0.22): string {
   if (count <= 1) return hex;
   const hsl = rgbToHsl(hexToRgb(hex));

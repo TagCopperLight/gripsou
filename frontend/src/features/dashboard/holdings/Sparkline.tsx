@@ -14,7 +14,6 @@ export function Sparkline({
   className = "",
 }: SparklineProps) {
   const gradientId = useId();
-  // Colour is the month's own direction (green if it ended above where it started), not the holding's all-time gain.
   const last = data.at(-1) ?? 0;
   const stroke =
     last >= (data[0] ?? 0) ? "var(--color-green)" : "var(--color-red)";

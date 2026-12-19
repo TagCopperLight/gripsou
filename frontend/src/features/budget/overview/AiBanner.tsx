@@ -45,7 +45,6 @@ export function AiBanner() {
   return (
     <Surface className="flex items-center gap-3 px-5 py-4">
       <Sparkles className="size-5 shrink-0 text-amber" strokeWidth={1.5} aria-hidden />
-      {/* On a phone the sentence and the button don't fit one line: the button carries the sentence. */}
       <p className="flex-1 text-sm text-fg max-md:hidden">{t("budget.ai.reviewNeeded", { count: status.reviewCount })}</p>
       <Button
         variant="amber"
@@ -59,7 +58,6 @@ export function AiBanner() {
   );
 }
 
-/** A pill at the end of the month line so the page doesn't move down while the AI works. */
 export function AiRunningPill() {
   const { t } = useTranslation();
   const status = useAiStatus().data;

@@ -19,7 +19,6 @@ import { ListBadge } from "./SettingsList";
 import { ACCOUNT_PALETTE } from "../../../lib/palette";
 import { withAlpha } from "../../../lib/color";
 
-/** The selected icon gets a border, not a ring: a ring is a shadow, which the browser doesn't snap to pixels, so its sides come out unequal at fractional scales. */
 const ICON_SWATCH =
   "size-8 rounded-xl border-[1.5px] flex items-center justify-center cursor-pointer transition-transform duration-140 bg-surface-2";
 
@@ -36,8 +35,6 @@ export function CategoryModal({ category, onClose, onDelete }: CategoryModalProp
   const archive = useUpdateBudgetCategory();
   const mutation = category ? update : create;
 
-    // The label shown when the form opened. A seeded name is unchanged if it matches that or the label in the
-    // current language, so a language switch mid-draft is not a rename.
   const [initialDisplayName] = useState(() => (category ? categoryLabel(t, category) : ""));
   const [name, setName] = useState(initialDisplayName);
   const [kind, setKind] = useState<CategoryKind>(category?.kind ?? "expense");
@@ -55,7 +52,6 @@ export function CategoryModal({ category, onClose, onDelete }: CategoryModalProp
     color,
     icon,
     hint: hint.trim() || null,
-        // The system row's kind is fixed: the select is disabled and the body re-sends what the backend holds.
     kind: category?.systemKey ? category.kind : kind,
   };
   const body: CategoryBody = category ? categoryBody(category, fields) : { ...fields, archived: false };
@@ -75,7 +71,6 @@ export function CategoryModal({ category, onClose, onDelete }: CategoryModalProp
   };
 
   const busy = mutation.isPending || archive.isPending;
-    // The system row stays editable for presentation (name, colour, icon); its kind is fixed and its hint never read.
   const locked = Boolean(category?.systemKey);
   const previewColor = safeBudgetColor(color);
 
@@ -110,7 +105,6 @@ export function CategoryModal({ category, onClose, onDelete }: CategoryModalProp
       }
       onClose={onClose}
       icon={
-                // Proportions mirror the category chip in the table (size-7 square, size-4 icon, 14px label).
         <span
           className="flex size-10 shrink-0 items-center justify-center rounded-xl"
           style={{ backgroundColor: withAlpha(previewColor, 0.22) }}
@@ -143,7 +137,6 @@ export function CategoryModal({ category, onClose, onDelete }: CategoryModalProp
               </Button>
             </span>
           )}
-          {/* On a phone the header's close button is the way out: four actions don't fit one line. */}
           <Button variant="ghost" onClick={onClose} className="max-md:hidden">
             {t("common.cancel")}
           </Button>

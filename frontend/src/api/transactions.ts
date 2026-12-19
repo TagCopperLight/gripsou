@@ -4,7 +4,6 @@ import { TRANSACTIONS_LIMIT_DEFAULT } from "./wire";
 import { transactionFilterFields, type TransactionFilterQuery } from "./filter";
 import { keys } from "./keys";
 
-// A short page is the last one, so this must not exceed the server's `TRANSACTIONS_LIMIT_MAX`.
 const TRANSACTIONS_PAGE_SIZE = TRANSACTIONS_LIMIT_DEFAULT;
 
 export function useTransactions(q: TransactionFilterQuery) {
@@ -24,7 +23,6 @@ export function useTransactions(q: TransactionFilterQuery) {
   });
 }
 
-/** Separate from the list so paging does not refetch it. */
 export function useTransactionCounts(q: TransactionFilterQuery) {
   return useQuery({
     queryKey: keys.transactionCounts(q),

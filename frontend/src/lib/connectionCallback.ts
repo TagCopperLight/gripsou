@@ -1,4 +1,3 @@
-/** `state` is the connection id we sent; the rest is for `/connections/complete`. */
 export function parseCallbackParams(search: string): {
   connectionId: string | null;
   rest: Record<string, string>;

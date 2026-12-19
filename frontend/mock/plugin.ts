@@ -30,7 +30,6 @@ function sendText(res: ServerResponse, status: number, text: string): void {
 
 type Held = { request: string; release: () => void };
 
-// Vite restarts the server on any change under mock/: active states and App settings are kept here.
 const CACHE_DIR = "node_modules/.cache";
 const SAVED_FILE = `${CACHE_DIR}/gripsou-mock-states.json`;
 

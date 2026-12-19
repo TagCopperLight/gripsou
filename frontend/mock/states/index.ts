@@ -1,5 +1,3 @@
-// Several states can be on at once unless they share a `group`; Reset re-applies them on fresh data.
-
 import * as budget from "./budget.ts";
 import { errors } from "./errors.ts";
 import type { MockState, Piece } from "./pieces.ts";
@@ -9,7 +7,6 @@ import { sync } from "./sync.ts";
 
 export const FOCUS: Piece = "Investments";
 
-/** Applied in this order: a state that empties the household wipes what an earlier one added. */
 export const STATES: MockState[] = [
   ...settings.providers,
   ...portfolio.distribution,

@@ -22,7 +22,6 @@ type ColKey = BreakdownSortKey | "share" | "avg12";
 
 type LoadedProps = {
   rows: BreakdownRow[];
-  /** SHARE is computed here from this total, so it can't round differently from the column beside it. */
   expensesTotal: string;
   onOpen: (slice: Slice) => void;
   masked?: boolean;
@@ -33,8 +32,6 @@ type BreakdownSurfaceProps =
   | LoadedProps
   | { rows?: undefined; expensesTotal?: undefined; onOpen?: undefined; masked?: undefined; stale?: undefined };
 
-// CATEGORY and SHARE grow, the figures have floors, so sorting never moves a column. SHARE and the 12-month column don't sort.
-// A phone keeps the category and its amount, with the share under the amount.
 const COLUMNS: { key: ColKey; labelKey: string; right: boolean; track: Track; pad: string; sort?: BreakdownSortKey }[] = [
   { key: "category", labelKey: "category", right: false, track: { min: "180px", max: "2fr", phone: { min: "0px", max: "1fr" } }, pad: "pl-3 pr-4", sort: "category" },
   { key: "amount", labelKey: "amount", right: true, track: { min: "7rem", max: "max-content", phone: { min: "max-content" } }, pad: "pr-4 max-md:pr-2", sort: "amount" },
@@ -135,7 +132,6 @@ function LoadedRows({ rows, expensesTotal, onOpen, masked = false, sort }: Loade
   return sortBreakdown(t, rows, sort).map((row) => {
     const linkable = row.slice.kind !== "other";
     const share = total === 0 ? 0 : Number(row.amount) / total;
-    // Absent on `other`, whose membership changes month to month.
     const vsAvg =
       row.avg12 === undefined ? undefined : compareToBaseline(row.amount, row.avg12, "down");
     return (
@@ -166,7 +162,6 @@ function LoadedRows({ rows, expensesTotal, onOpen, masked = false, sort }: Loade
                 }}
               />
             </span>
-            {/* One decimal whatever the percentDecimals pref, so 61.86 % doesn't read as 62 %. */}
             <span data-testid="share" className="text-xs text-fg-faint">
               <Percent value={share} fractionDigits={1} />
             </span>
@@ -194,7 +189,6 @@ function LoadedRows({ rows, expensesTotal, onOpen, masked = false, sort }: Loade
               type="button"
               data-testid="row-caret"
               aria-label={t("budget.overview.breakdown.open")}
-              // The row isn't focusable; this button is the keyboard way in. Stopping propagation keeps `onOpen` to one call per click.
               onClick={(e) => {
                 e.stopPropagation();
                 onOpen(row.slice);

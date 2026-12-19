@@ -105,9 +105,6 @@ describe("budgetFilters", () => {
   });
 
   it("clears a stale Overview period when a new time frame is picked", () => {
-    // Without this, `activeFilters` hides the time-frame chip (it only shows
-    // when `period` is unset) while the picked range silently applies, and the
-    // "Selected period" chip keeps showing the OLD Overview period.
     const withPeriod = { ...EMPTY_FILTERS, period: { mode: "month" as const, month: "2026-09" } };
     const next = withTimeFrame(withPeriod, "thisMonth", new Date(2026, 8, 21));
     expect(next.period).toBeUndefined();

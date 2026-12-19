@@ -52,7 +52,6 @@ let pendingPairBreaks = 0;
 let patchPendingPairBreaks = 0;
 let patchShouldFail = false;
 let bulkShouldFail = false;
-// Tags the stub keeps in step with accepted PATCHes, so a refetch returns what the server holds.
 let serverRowsState: Transaction[] = [];
 
 function errorJson(status = 500) {
@@ -307,7 +306,6 @@ describe("TransactionsMode", () => {
   });
 
   it("wires the selection bar's total to the exact sum of the id-selected rows", async () => {
-    // Selected rows sum exactly, not the server's matchingTotal.
     const client = renderMode();
     await screen.findByText("ALDI");
     fireEvent.click(screen.getAllByTestId("tx-select")[0]);
@@ -332,8 +330,6 @@ describe("TransactionsMode", () => {
   });
 
   it("accumulates every toggle against the live row, not a frozen snapshot", async () => {
-    // Each toggle must patch against the current tags, including the previous optimistic one.
-    // A regression silently destroys tags.
     const client = renderMode();
     await screen.findByText("ALDI");
     fireEvent.click(screen.getAllByTestId("tx-add-tag")[0]);

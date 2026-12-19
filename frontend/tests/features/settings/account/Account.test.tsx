@@ -288,7 +288,6 @@ describe("SettingsAccount delete account", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
 
-    // RTL's `waitFor`, not `vi.waitFor`: only RTL's wraps the wait in act(...).
     await waitFor(() => expect(logoutSpy).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/account",

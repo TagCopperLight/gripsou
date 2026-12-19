@@ -37,7 +37,6 @@ export function EditAccountModal({ account, onClose }: EditAccountModalProps) {
   const dirty =
     trimmed !== account.name || typeKey !== account.typeKey || color !== account.color;
   const busy = update.isPending;
-  // The current type may not be among the types yet.
   const canSave = dirty && trimmed !== "" && !typesLoading;
   const previewColor = safeBudgetColor(color);
 
@@ -57,7 +56,6 @@ export function EditAccountModal({ account, onClose }: EditAccountModalProps) {
       busy={busy}
       title={t("account.edit.title")}
       heading={
-        // Two accounts can share a name at different banks.
         <span className="flex min-w-0 flex-col">
           <span data-testid="account-preview" className="truncate">
             {trimmed || t("account.edit.title")}

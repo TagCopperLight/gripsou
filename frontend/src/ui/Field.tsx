@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import { FieldError } from "./FieldError";
 
-/** The error sits outside the label so it isn't read as part of the name. Clicking the name does nothing: it is a heading. */
 export function Field({
   label,
   htmlFor,

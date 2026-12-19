@@ -13,7 +13,6 @@ function regionNames(lang: string): Intl.DisplayNames {
   return dn;
 }
 
-/** A country's ISO code in the reader's language. */
 export function localizeCountry(code: string, lang: string): string {
   return regionNames(lang).of(code) ?? code;
 }

@@ -18,11 +18,9 @@ import { ProviderModal } from "./ProviderModal";
 
 const GROUPS = "flex flex-col gap-6";
 const ROWS = "flex flex-col gap-2";
-// As tall as the set-up button, so every row's switch lines up with its name, button or not.
 const ROW = "flex h-8 items-center justify-between gap-4";
 const HEADING = `mb-2 uppercase ${HEAD_TEXT}`;
 
-/** Every provider, grouped by what it brings in, each with its switch. Its keys open in a modal. */
 export function ProvidersSurface() {
   const { t } = useTranslation();
   const query = useProviders();
@@ -79,7 +77,6 @@ function ProviderRow({ provider, busy, onSwitch, onConfigure }: {
   onConfigure: () => void;
 }) {
   const { t } = useTranslation();
-  // On but useless until its keys are set: the button that leads to them carries the warning.
   const needsKeys = provider.enabled && !provider.ready;
   return (
     <div className={ROW}>

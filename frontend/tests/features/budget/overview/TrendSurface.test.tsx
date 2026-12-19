@@ -5,14 +5,12 @@ import type { EChartsOption } from "echarts";
 import { TrendSurface } from "../../../../src/features/budget/overview/TrendSurface";
 import type { BudgetTrend } from "../../../../src/api/wire";
 
-// The raw option (functions included, which `JSON.stringify` drops) so the tooltip test can call the formatter.
 let capturedOption: EChartsOption | undefined;
 type ChartSeries = { data: number[]; itemStyle: { color: (p: { dataIndex: number }) => string } };
 
 let capturedEvents: Record<string, (...args: unknown[]) => void> | undefined;
 
 vi.mock("../../../../src/ui/EChart", () => ({
-    // Capture the chart option and handlers: the tooltip formatter runs as the real component builds it.
   default: (props: { option: EChartsOption; onEvents?: Record<string, (...args: unknown[]) => void> }) => {
     capturedOption = props.option;
     capturedEvents = props.onEvents;
@@ -114,8 +112,6 @@ describe("TrendSurface", () => {
     const formatter = (Array.isArray(tooltip) ? tooltip[0] : tooltip)!.formatter as (
       params: unknown,
     ) => string;
-        // ECharts hands the formatter its own `number`s, deliberately wrong here (999), to prove amounts come from
-        // `trend.series[*].values`, never `String(it.value)`.
     const html = formatter({ dataIndex: 0, seriesName: "other", value: 999 });
     expect(html).toContain("1 340,00");
     expect(html).toContain("1 200,00");

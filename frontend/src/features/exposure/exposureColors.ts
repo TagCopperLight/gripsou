@@ -12,7 +12,6 @@ const OTHER_COLOR = STRIPES.light;
 export type DonutItem = {
   key: string;
   label: string;
-  /** Null: no slice, no % (an overdrawn account). */
   share: number | null;
   color: string;
   other?: boolean;
@@ -21,7 +20,6 @@ export type DonutItem = {
   children?: DonutItem[];
 };
 
-// Past the palette's end, a darker pass keeps neighbours from sharing a colour.
 const colorAt = (i: number) => {
   const base = ACCOUNT_PALETTE[i % ACCOUNT_PALETTE.length];
   return i < ACCOUNT_PALETTE.length ? base : shade(base, 1, 2, 0.3);
@@ -60,7 +58,6 @@ export function regionItems(regions: RegionSlice[], t: TFunction, lang: string):
         key: c.key,
         label: c.key === OTHER ? t("investments.exposure.other") : localizeCountry(c.key, lang),
         share: c.share,
-        // A region's own leftover keeps the family's shades: stripes mark leftovers of the whole breakdown only.
         color: shade(color, j, r.countries.length),
       })),
     };
@@ -71,7 +68,6 @@ export const STRIPE_CSS = `repeating-linear-gradient(45deg, ${STRIPES.light} 0 2
 
 let pattern: HTMLCanvasElement | null = null;
 
-/** A 6px tile repeats seamlessly at 45°, drawn at the screen's pixel density. */
 export function stripePattern() {
   let tile = pattern;
   if (!tile) {

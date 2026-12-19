@@ -33,11 +33,9 @@ function filters(): Record<string, unknown> {
   return JSON.parse(screen.getByTestId("filters").textContent ?? "{}");
 }
 
-/** `Select` is a custom dropdown, not a native <select>: click the trigger, then the option. */
 function pickTimeFrame(label: string) {
   const control = within(screen.getByTestId("time-frame"));
   fireEvent.click(control.getByRole("button"));
-  // The menu is portalled to the body, outside the control.
   fireEvent.click(screen.getByRole("button", { name: label }));
 }
 

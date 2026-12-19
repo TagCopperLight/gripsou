@@ -41,7 +41,6 @@ import type {
   UndoReviewReq,
 } from "./wire";
 
-/** The server has no partial update: every write re-sends the whole row. */
 export function categoryBody(c: CategoryBody, patch: Partial<CategoryBody> = {}): CategoryBody {
   return { name: c.name, color: c.color, icon: c.icon, hint: c.hint, kind: c.kind, archived: c.archived, ...patch };
 }
@@ -71,19 +70,16 @@ export function useUpdateBudgetCategory() {
   });
 }
 
-/** The cache moves at once and rolls back if the write fails. */
 export function useReorderBudgetCategories() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (ids: string[]) => api("PUT /budget/categories/order", { body: { ids } }),
     onMutate: async (ids: string[]) => {
-      // An in-flight refetch would land on the optimistic order and bounce the row back.
       await qc.cancelQueries({ queryKey: keys.budgetCategories() });
       const previous = qc.getQueryData<BudgetCategory[]>(keys.budgetCategories());
       if (previous) {
         const byId = new Map(previous.map((c) => [c.id, c]));
         const next = ids.map((id) => byId.get(id)).filter((c): c is BudgetCategory => !!c);
-        // A list that lost a row means the cache moved under us: leave it to the refetch.
         if (next.length === previous.length) qc.setQueryData(keys.budgetCategories(), next);
       }
       return { previous };
@@ -146,13 +142,11 @@ function onlyChecked(body: Pick<BulkBody, "categoryId" | "addTagIds" | "checked"
   return body.checked != null && body.categoryId === undefined && body.tagIds == null && body.addTagIds == null;
 }
 
-/** Unknown tags sort after every known one. */
 function catalogRank(catalog: { id: string }[], id: string): number {
   const i = catalog.findIndex((tag) => tag.id === id);
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
 }
 
-/** The row as the server holds it after `body`. The other half of a broken pair is unknown here and arrives with the refetch. */
 function rowAfter(row: Transaction, body: TransactionPatch, qc: QueryClient): Transaction {
   const next = { ...row };
   if (body.categoryId !== undefined) {
@@ -173,7 +167,6 @@ function rowAfter(row: Transaction, body: TransactionPatch, qc: QueryClient): Tr
   }
   if (body.tagIds) {
     const catalog = qc.getQueryData<BudgetTag[]>(keys.budgetTags()) ?? [];
-    // The catalog's order, as the server sends tags back, so a new tag doesn't jump when the response lands.
     next.tags = body.tagIds
       .map(
         (id) =>
@@ -193,7 +186,6 @@ export function usePatchTransaction() {
       api("PATCH /transactions/:id", { params: { id }, body: withConfirm(body) }),
     onMutate: async ({ id, body, optimistic }) => {
       if (!optimistic) return { previous: [] as [readonly unknown[], unknown][] };
-      // Every cached filter combination may hold this row.
       await qc.cancelQueries({ queryKey: keys.transactions() });
       const previous = qc.getQueriesData({ queryKey: keys.transactions() });
       qc.setQueriesData<InfiniteData<Transaction[]>>({ queryKey: keys.transactions() }, (data) =>
@@ -229,7 +221,6 @@ export function useApplyToDescription() {
   });
 }
 
-/** "Select all shown" with no filter is 3.5 years of rows, too many to enumerate, so it sends the filter, encoded as the list does. */
 export function useBulkTransactions() {
   const qc = useQueryClient();
   return useMutation({
@@ -247,7 +238,6 @@ export function useBulkTransactions() {
 
 export type BudgetAiPrices = Record<string, BudgetAiPriceReq>;
 
-/** A durable timestamp lets a short run missed between polls still refresh its queries. */
 function onAiStatusChange(qc: QueryClient) {
   return (prev: AiStatus, next: AiStatus) => {
     const completed = next.lastRun !== null && next.lastRun.startedAt !== prev.lastRun?.startedAt;
@@ -257,7 +247,6 @@ function onAiStatusChange(qc: QueryClient) {
   };
 }
 
-/** Fast polls while running; idle checks find automatic or short runs. */
 export function useAiStatus() {
   const qc = useQueryClient();
   useEffect(() => watchQuery(qc, keys.budgetAiStatus(), onAiStatusChange(qc)), [qc]);
@@ -311,7 +300,6 @@ export function useSetBudgetAiSettings() {
   });
 }
 
-/** Not retried: a failure falls back to typing the name. */
 export function useBudgetAiModels(provider: string | null) {
   return useQuery({
     queryKey: keys.budgetAiModels(provider ?? ""),

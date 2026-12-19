@@ -14,7 +14,6 @@ let suggestionsFailed = false;
 let saveFails = false;
 let lotsGate: Promise<void> | null = null;
 
-// Sentinel answers, not the basis formula, which only the backend computes.
 const PREVIEW_RESULTS: BasisPreview[] = [
   { meanPrice: "25", invested: "375", realised: "0", unrealised: "12", reporting: null },
   { meanPrice: "30", invested: "400", realised: "5", unrealised: "20", reporting: null },
@@ -109,8 +108,6 @@ describe("RecordLotsModal", () => {
     heldResolvers = [];
     stubServer();
   });
-  // Runs while the modal is mounted (afterEach hooks unwind in reverse, so RTL's cleanup goes last);
-  // `changeLanguage` re-renders mounted consumers and must be wrapped in act.
   afterEach(async () => {
     await act(async () => {
       await i18n.changeLanguage("en");
@@ -292,7 +289,6 @@ describe("RecordLotsModal", () => {
     );
   });
 
-  // The server rejects an empty date (400), so Save must not offer such a batch.
   it("keeps Save disabled and the bar unmoved when a row's date is empty", async () => {
     const user = userEvent.setup();
     txns = [lot("a", "buy", "10", "20")];
@@ -418,7 +414,6 @@ describe("RecordLotsModal", () => {
     expect(saves()).toHaveLength(0);
   });
 
-  // The server picks its own decimal scale ("16.030" vs a retyped "16.03"): that is not an edit.
   it("does not treat a retyped equivalent decimal as a change", async () => {
     const user = userEvent.setup();
     txns = [lot("a", "buy", "10.00", "16.030")];

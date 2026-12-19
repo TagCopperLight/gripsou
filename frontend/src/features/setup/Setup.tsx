@@ -65,7 +65,6 @@ export function Setup() {
       void navigate({ to: "/" });
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 404) {
-        // Someone finished it first: the sign-in page must not send back here.
         qc.setQueryData<SetupStatus>(keys.setupStatus(), { needed: false });
         return;
       }

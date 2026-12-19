@@ -27,9 +27,6 @@ import { TextInput } from "../../../ui/TextInput";
 import { DateInput } from "../../../ui/DateInput";
 import { HEAD_TEXT } from "../../../ui/gridTable";
 
-// Amounts here are in `holding.accountCurrency`, never `holding.currency` (the instrument's quote currency).
-// Derived figures come from the preview endpoint, never computed here.
-
 const PREVIEW_DEBOUNCE_MS = 300;
 
 const ADD_ROW_BUTTON =
@@ -60,18 +57,14 @@ export function RecordLotsModal({
   const [rows, setRows] = useState<LotRow[] | null>(null);
   const [found, setFound] = useState<FoundLot[]>([]);
   const [dismissed, setDismissed] = useState(false);
-  // Edited saved rows get their delete half at save time, so a row both edited and binned is deleted once.
   const [queuedDeletes, setQueuedDeletes] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
-  // Until the first edit the table mirrors the server; mid-edit a refetch must not reseed it.
   const [dirty, setDirty] = useState(false);
   const [seededFrom, setSeededFrom] = useState<{ lots: typeof data; suggested: typeof suggestions.data }>({
     lots: undefined,
     suggested: undefined,
   });
 
-  // Seeds from the server during render. Waits for the suggestions to settle so pre-filled rows don't pop in;
-  // the first seed always happens so rows added after a failed load join the retried lots.
   const suggestionsSettled = !suggestions.isPending;
   const seeded = seededFrom.lots !== undefined;
   if (
@@ -92,7 +85,6 @@ export function RecordLotsModal({
     setRows((rs) => (rs ?? []).map((r, j) => (j === i ? { ...r, ...patch } : r)));
   };
 
-  /** Called once a date is settled, so a row never jumps away from the field being typed in. */
   const sortRows = () => setRows((rs) => (rs === null ? rs : byDate(rs)));
 
   const addRow = () => {
@@ -125,13 +117,11 @@ export function RecordLotsModal({
   const recorded = recordedQuantity(list, language);
   const bar = accounted(recorded, holding.qty);
 
-  // A mutation's `data` resets to undefined while pending, so the last answer is held here.
   const [lastPreview, setLastPreview] = useState<BasisPreview | null>(null);
   useEffect(() => {
     if (rows === null) return;
     let current = true;
     const request = () => preview.mutate(parsed, {
-      // A slower response for an earlier edit must not replace newer figures.
       onSuccess: (result) => { if (current) setLastPreview(result); },
     });
     const id = dirty ? setTimeout(request, PREVIEW_DEBOUNCE_MS) : undefined;
@@ -143,14 +133,12 @@ export function RecordLotsModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(parsed), holding.id, dirty, rows === null]);
 
-  // Nothing to compute from: no figure, rather than the server's all-zero answer.
   const computable = list.some((r) => lotEntry(r, language) !== null);
   const figures = computable ? lastPreview : null;
   const figuresLoading = loading || (computable && lastPreview === null && !preview.isError);
   const figuresStale = staleClass(computable && lastPreview !== null && preview.isPending);
 
   const { adds, deletes, pending, anyInvalid } = lotChanges(list, queuedDeletes, language);
-  // Over-recording (red bar) doesn't block Save: a sale may be entered before its buy.
   const canSave = pending > 0 && !anyInvalid;
 
   const save = async () => {
@@ -159,7 +147,6 @@ export function RecordLotsModal({
       await saveLots.mutateAsync({ adds, deletes });
       onClose();
     } catch {
-      // One DB transaction: a failure means nothing was written.
       setFailed(true);
     }
   };
@@ -462,7 +449,6 @@ function SignedFigure({
 }) {
   return (
     <FigureSlot label={label} loading={loading}>
-      {/* `Money` doesn't forward props, so the test hook goes on a wrapper. */}
       <MoneyHint side="right" currency={currency} converted={converted} signed>
         <span data-testid={testId}>
           {value === null ? (
@@ -555,7 +541,6 @@ function FoundPanel({ found, currency, onAdd, onDismiss }: {
   );
 }
 
-/** The table body can't hold a `Skeleton`, so each row pulses on its own, hidden from screen readers. */
 function LotRowsSkeleton() {
   const cell = "py-1.5 pr-2 border-t border-surface-2";
   const field = <Bone className="h-9.5 rounded-xl" />;

@@ -15,7 +15,6 @@ const MODE_PATHS = {
 
 type Mode = keyof typeof MODE_PATHS;
 
-/** The one Budget page. Modes live in the URL; filters and selection live in the provider. */
 export function Budget() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -46,8 +45,6 @@ export function Budget() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("nav.budget")}>
-        {/* `clear-sync-button` keeps the control clear of the global SyncButton pinned top-right. A phone has no
-            room beside the title: the control takes its own full-width line. */}
         <SegmentedControl<Mode>
           className="clear-sync-button max-md:mr-0! max-md:flex max-md:w-full max-md:[&>button]:flex-1"
           value={mode}

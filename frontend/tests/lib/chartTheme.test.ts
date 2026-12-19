@@ -15,7 +15,6 @@ describe("escapeHtml", () => {
 
 describe("tooltipRow", () => {
   it("escapes an attacker-controlled label instead of injecting it into the tooltip's HTML", () => {
-    // ECharts renders a tooltip formatter's result as innerHTML, and category and tag names are user text.
     const row = tooltipRow("#e0605f", `<img src=x onerror=alert(1)>`, "12,00 €");
     expect(row).toContain("&lt;img");
     expect(row).not.toContain("<img");

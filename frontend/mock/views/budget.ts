@@ -1,5 +1,3 @@
-// A simplified copy of the server's rules (core/src/budget/overview/calc.rs), close enough to review the screens.
-
 import { TRANSACTIONS_LIMIT_DEFAULT, TRANSACTIONS_LIMIT_MAX, TYPE_BUCKETS, type TypeBucket, type BreakdownRow, type BudgetCategory, type BudgetSummary, type BudgetTag, type BudgetTrend, type CategoryRef, type Figure, type Slice, type SliceAmount, type Transaction, type TransactionCounts, type TransactionParams } from "../../src/api/wire.ts";
 import type { TransactionFilterQuery } from "../../src/api/filter.ts";
 import {
@@ -42,7 +40,6 @@ export function tags(store: Store): BudgetTag[] {
   return store.tags.map((t) => ({ ...t, txCount: store.txns.filter((x) => x.tagIds.includes(t.id)).length }));
 }
 
-/** Null for a foreign row when the budget has no rate. */
 function reporting(store: Store, x: TxnRow): number | null {
   const currency = store.accounts.find((a) => a.id === x.accountId)?.currency ?? "EUR";
   if (currency === "EUR") return x.amount;
@@ -89,7 +86,6 @@ export function transactionView(store: Store, x: TxnRow): Transaction {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A filter the server can't honour is a 400, never a wider selection. */
 class BadFilter extends Error {}
 
 function ids(raw: string | undefined): string[] | undefined {
@@ -106,7 +102,6 @@ function bucket(raw: string | undefined): TypeBucket | undefined {
   return raw as TypeBucket;
 }
 
-/** The server's 400 text on a bad filter. Names each field `transactionFilterFields` writes, so a new filter field fails to type-check until the mock reads it. */
 export function parseTransactionFilter(p: TransactionParams): TransactionFilterQuery | string {
   try {
     return {
@@ -127,7 +122,6 @@ export function parseTransactionFilter(p: TransactionParams): TransactionFilterQ
   }
 }
 
-/** Hidden unless asked for, paired or not. */
 function isInternalTransfer(store: Store, x: TxnRow): boolean {
   return x.categoryId !== null && store.categories.find((c) => c.id === x.categoryId)?.systemKey === "internal_transfer";
 }
@@ -185,7 +179,6 @@ function ref(c: CategoryRow): CategoryRef {
   return { id: c.id, name: c.name, defaultKey: c.defaultKey, color: c.color, icon: c.icon };
 }
 
-/** Cash only (a lot is not spending), no neutral category; a row with no rate counts for nothing. */
 function budgetRows(store: Store): (TxnRow & { cat: CategoryRow | null })[] {
   return store.txns
     .filter((x) => x.source === "cash")
@@ -259,7 +252,6 @@ export function summary(store: Store, period: Period): BudgetSummary {
   const income = sum(inc);
   const expenses = sum(exp);
 
-  // Comparisons only for a month with enough full months of history before it.
   const firstMonth = all.length ? monthOf(Math.min(...all.map((x) => x.t))) : null;
   const history = month && firstMonth
     ? Array.from({ length: BASELINE_MONTHS }, (_, i) => addMonths(month, i - BASELINE_MONTHS)).filter((m) => m >= firstMonth)
@@ -273,7 +265,6 @@ export function summary(store: Store, period: Period): BudgetSummary {
   const incomeOf = (r: Row[]) => sum(incomeSide(r));
   const expensesOf = (r: Row[]) => sum(expenseSide(r));
 
-  // In cents, so a month that nets to zero reads exactly zero.
   const remainder = Math.round((income - expenses) * 100) / 100;
   const breakdownEntries = sorted(exp);
   const breakdown: BreakdownRow[] = breakdownEntries.slice(0, BREAKDOWN_KEEP).map(([k, v]) => {

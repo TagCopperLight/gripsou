@@ -1,9 +1,5 @@
-// Copied from the backend: what the server seeds or declares that the mock answers with too.
-// Each block names its source; keep them in step.
-
 import type { BudgetCategory, Provider, ProviderKind } from "../../src/api/wire.ts";
 
-/** `seed_budget_categories` (backend/migrations/0059_budget_category_hints.sql). */
 export const CATEGORY_SEED: [string, string, string, string, BudgetCategory["kind"], string | null, string][] = [
   ["Housing", "housing", "#f18c80", "house", "expense", null, "Rent, mortgage payments, service charges and property tax."],
   ["Utilities", "utilities", "#ea945e", "zap", "expense", null, "Electricity, gas, water and heating bills."],
@@ -43,7 +39,6 @@ type Declared = Pick<Provider, "key" | "kind" | "displayName" | "description" | 
   fields: { key: string; label: string; secret: boolean; required: boolean }[];
 };
 
-/** Every provider, in the registry's order (backend/providers/src/registry.rs). */
 export const REGISTRY: Declared[] = [
   {
     key: "powens",
@@ -80,18 +75,15 @@ export const REGISTRY: Declared[] = [
   },
 ];
 
-/** A provider with no saved choice follows its kind: the AI categoriser waits for the admin (`ProviderKind::on_by_default`). */
 export function onByDefault(kind: ProviderKind): boolean {
   return kind !== "categorize";
 }
 
-/** `Provider.ready` and `inUse` (backend/api/src/admin/dto.rs), after a field or switch changed. */
 export function settle(p: Provider): Provider {
   const ready = p.fields.every((f) => !f.required || (f.secret ? f.set : f.value !== null));
   return Object.assign(p, { ready, inUse: p.enabled && ready });
 }
 
-// The Overview's rules (backend/core/src/budget/overview/calc.rs).
 export const SANKEY_MIN_SHARE = 0.02;
 export const SANKEY_MAX_SLICES = 8;
 export const BREAKDOWN_KEEP = 7;
@@ -99,5 +91,4 @@ export const MIN_BASELINE_MONTHS = 3;
 export const BASELINE_MONTHS = 12;
 export const TREND_KEEP = SANKEY_MAX_SLICES;
 export const TREND_ANCHOR_KEEP = 3;
-/** The seed key of the category the trend folds into Other (`SeedKey`, backend/core/src/budget/vocab.rs). */
 export const TREND_FOLD_KEY = "other_expense";

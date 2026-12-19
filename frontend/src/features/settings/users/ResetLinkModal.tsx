@@ -11,7 +11,6 @@ import { useReauthStep } from "../../../auth/useReauthStep";
 import { useCreateResetLink } from "../../../api/admin";
 import type { User } from "../../../api/wire";
 
-/** Redeeming the link clears the user's second factors, hence the admin's password first. */
 export function ResetLinkModal({ user, onClose }: { user: User; onClose: () => void }) {
   const { t } = useTranslation();
   const { password, setPassword, error, checking, check } = useReauthStep();

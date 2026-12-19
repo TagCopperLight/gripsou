@@ -26,7 +26,6 @@ type Server = {
   pending: unknown[];
   calls: { url: string; body: unknown }[];
   same?: number;
-  /** Rows apply-to-description writes; `breaks` makes the first call refuse. */
   applied?: string[];
   breaks?: number;
   paired?: boolean;

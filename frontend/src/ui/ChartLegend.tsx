@@ -1,6 +1,5 @@
 type LegendItem = {
   label: string;
-  /** Any CSS color. None: no marker (a "+3 others"). */
   color?: string;
   dashed?: boolean;
   key?: string;

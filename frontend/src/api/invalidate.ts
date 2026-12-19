@@ -6,13 +6,11 @@ import type { PrefsPatch } from "../lib/prefsPatch";
 
 function invalidateAll(qc: QueryClient, groups: readonly (readonly unknown[])[]) {
   return Promise.all(groups.map(async (queryKey) => {
-    // invalidateQueries alone reuses an initial fetch whose response can predate this write.
     await qc.cancelQueries({ queryKey });
     await qc.invalidateQueries({ queryKey });
   }));
 }
 
-// Never cancels an in-flight fetch: that would waste its work.
 function invalidateQuietly(
   qc: QueryClient,
   groups: readonly (readonly unknown[])[],
@@ -42,7 +40,6 @@ export function afterSyncFinished(qc: QueryClient) {
   ]);
 }
 
-// If the first status read already says idle, the watcher has no earlier snapshot to compare, so refresh the data too.
 export async function afterSyncRequested(qc: QueryClient) {
   const before = qc.getQueryData<ProviderGroup[]>(keys.connections());
   await invalidateAll(qc, [keys.connections()]);
@@ -88,7 +85,6 @@ export function afterSessionChange(qc: QueryClient) {
   return invalidateAll(qc, [keys.sessions()]);
 }
 
-// Confirming a setup signs the user's other sessions out.
 export function afterMfaChange(qc: QueryClient) {
   return invalidateAll(qc, [keys.mfaStatus(), keys.sessions()]);
 }
@@ -158,7 +154,6 @@ export function afterCategorizeRequested(qc: QueryClient) {
   return invalidateAll(qc, [keys.budgetAiStatus()]);
 }
 
-// Transactions are only marked stale: refetching every loaded page on each poll would reshuffle rows under the cursor.
 export function afterAiRunProgress(qc: QueryClient) {
   invalidateQuietly(qc, [keys.budgetSummary(), keys.budgetTrend(), keys.budgetAiUsage()]);
   invalidateQuietly(qc, [keys.transactions(), keys.transactionCounts()], "none");
@@ -184,7 +179,6 @@ export function afterBudgetAiPricesChange(qc: QueryClient) {
   return invalidateAll(qc, [keys.budgetAiUsage()]);
 }
 
-/** A provider switched or set up changes what is offered, which connections sync, and every logo. */
 export function afterProviderChange(qc: QueryClient) {
   return invalidateAll(qc, [
     keys.providers(),
@@ -198,7 +192,6 @@ export function afterProviderChange(qc: QueryClient) {
   ]);
 }
 
-// Currency and time zone change server-converted figures, so they refetch everything; formatting prefs apply in the browser.
 const PREF_EFFECTS: { [K in keyof PrefsPatch]?: "everything" | readonly (readonly unknown[])[] } = {
   currency: "everything",
   timeZone: "everything",

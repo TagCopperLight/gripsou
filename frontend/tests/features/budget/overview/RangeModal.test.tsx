@@ -12,7 +12,6 @@ function renderModal() {
 
 describe("RangeModal", () => {
   beforeEach(() => {
-    // Only `Date` is faked: the dialog's timers must keep running.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 8, 21, 12));
   });

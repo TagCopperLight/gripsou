@@ -9,7 +9,6 @@ const TAGS = [
   { id: "3", name: "Shared", color: "#d08a5a" },
 ];
 
-/** jsdom reports every box as 0x0, so widths are injected per node. */
 function stubLayout(itemWidth: number, lineWidth: number) {
   const offset = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(itemWidth);
   const client = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(lineWidth);
@@ -54,14 +53,12 @@ describe("TagCell", () => {
   it("shows every tag and no counter when the line is wide enough", () => {
     const restore = stubLayout(40, 1000);
     render(<TagCell tags={TAGS} label="Add tags" onOpen={vi.fn()} />);
-    expect(screen.getAllByTestId("tag-chip")).toHaveLength(TAGS.length * 2); // + the measuring twin
+    expect(screen.getAllByTestId("tag-chip")).toHaveLength(TAGS.length * 2);
     expect(screen.queryByTestId("tx-tags-overflow")).toBeNull();
     restore();
   });
 
   it("counts the tags it had to drop, between the last chip and the add button", () => {
-    // 130px of line, less the 40px button and its gap, leaves 86px: one 40px
-    // chip plus the gap and the counter (84px), so the other two become "+2".
     const restore = stubLayout(40, 130);
     render(<TagCell tags={TAGS} label="Add tags" onOpen={vi.fn()} />);
     const counter = screen.getByTestId("tx-tags-overflow");

@@ -6,7 +6,6 @@ import { SankeySurface } from "../../../../src/features/budget/overview/SankeySu
 import { sankeyGraph } from "../../../../src/lib/sankeyGraph";
 import type { Sankey } from "../../../../src/api/wire";
 
-// Stands in for the chart so tests can read its option; jsdom cannot draw it.
 const rendered: { option?: EChartsOption } = {};
 vi.mock("../../../../src/ui/EChart", () => ({
   default: (props: { option: EChartsOption }) => {
@@ -90,7 +89,6 @@ function sankeySeries() {
 
 describe("SankeySurface's node labels", () => {
   it("labels the remainder nodes by their own name, not a category's label", () => {
-    // A category named "notSpent" must render its own name, not the synthetic node's copy.
     const notSpentCategory = {
       slice: {
         kind: "category" as const,
@@ -125,7 +123,6 @@ describe("SankeySurface's node labels", () => {
     );
     const { node, tooltip } = sankeySeries();
     expect(node("hub").show).toBe(false);
-    // 0.1 + 0.2 in floats is 0.30000000000000004; the hub shows the decimal sum.
     expect(tooltip({ dataType: "node", name: "hub", data: {} })).toMatch(/0,30/);
     const edge = tooltip({ dataType: "edge", name: "", data: { source: "hub", target: "out:cat:e1" } });
     expect(edge).toContain("Rent");

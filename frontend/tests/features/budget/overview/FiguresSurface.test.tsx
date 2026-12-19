@@ -21,7 +21,6 @@ function summary(over: Partial<BudgetSummary["figures"]> = {}): BudgetSummary {
   };
 }
 
-// The figures' privacy mask reads `useAuth()`.
 function renderSurface(sum: BudgetSummary, prefs: UserPrefs = DEFAULT_PREFS) {
   return renderWithApp(<FiguresSurface summary={sum} />, { prefs });
 }
@@ -38,7 +37,6 @@ describe("FiguresSurface", () => {
   });
 
   it("hides both comparisons when the server sends no baseline", () => {
-    // A date range or too little history: the server omits both keys.
     renderSurface(
       summary({
         income: { amount: "3200.00" },

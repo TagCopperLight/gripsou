@@ -13,7 +13,6 @@ type SessionDetailModalProps = {
   onClose: () => void;
 };
 
-// The phone list shows one summary line per session; the detail lives here so rows keep the same height.
 export function SessionDetailModal({
   session,
   onRevoke,

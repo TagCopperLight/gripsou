@@ -9,9 +9,7 @@ import { showDone } from "../../../lib/errorToasts";
 import type { ProviderField } from "../../../api/wire";
 import type { SaveKey } from "./useSaveKey";
 
-// A text field drawn as dots, not a password field: password managers offer to save anything typed in one and draw its placeholder in another font.
 const MASKED = "[-webkit-text-security:disc] text-base tracking-[0.2em]";
-// Asks the usual password managers to leave a field alone.
 const NO_PASSWORD_MANAGER = {
   autoComplete: "off",
   "data-1p-ignore": "",
@@ -43,7 +41,6 @@ export function KeyFieldList({ fields, save }: { fields: ProviderField[]; save: 
 
 function PlainField({ label, value, save }: { label: string; value: string | null; save: Save }) {
   const id = useId();
-  // Draft tied to the saved value it started from: once a save moves the value, the field shows the server again.
   const [draft, setDraft] = useState<{ base: string | null; text: string } | null>(null);
   const typed = draft && draft.base === value ? draft.text : null;
 
@@ -67,7 +64,6 @@ function PlainField({ label, value, save }: { label: string; value: string | nul
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") {
             setDraft(null);
-            // Blurs after the reset lands, so nothing is committed.
             requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
           }
         }}
@@ -81,7 +77,6 @@ function SecretField({ label, isSet, save }: { label: string; isSet: boolean; sa
   const id = useId();
   const [replacing, setReplacing] = useState(false);
   const [text, setText] = useState("");
-  // Two fields' saves share one mutation, so its `isPending` can't tell their buttons apart.
   const [running, setRunning] = useState<"save" | "remove" | null>(null);
   const run = (kind: "save" | "remove", value: string | null, onSaved: () => void) => {
     setRunning(kind);
@@ -104,7 +99,6 @@ function SecretField({ label, isSet, save }: { label: string; isSet: boolean; sa
 
   if (isSet && !replacing) {
     return (
-      // Keyed apart from the editing field: React would reuse its input for the dots and focus would stay on it.
       <Field key="saved" label={label}>
         <div className="flex items-center gap-1">
           <TextInput
@@ -142,7 +136,6 @@ function SecretField({ label, isSet, save }: { label: string; isSet: boolean; sa
           autoFocus={replacing}
           {...NO_PASSWORD_MANAGER}
           spellCheck={false}
-          // Dots only once something is typed, so the placeholder reads.
           className={`pr-20 ${text ? MASKED : ""}`}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

@@ -14,12 +14,10 @@ type CategoryChooserProps = {
   | {
       mode: "pick";
       onPick: (id: string | null) => void;
-      /** Defaults to true. The bulk path passes false: with "all shown" and no filters that line would clear every category in one click. */
       allowNone?: boolean;
     }
 );
 
-/** Archived categories never appear. */
 export function CategoryChooser(props: CategoryChooserProps) {
   const { selectedIds, onClose, anchor } = props;
   const { t } = useTranslation();

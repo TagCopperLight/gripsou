@@ -6,7 +6,6 @@ import { router } from "../../mock/routes/index.ts";
 import { createStore } from "../../mock/store.ts";
 
 const NOT_MOCKED: readonly Route[] = [
-  // Providers call it, not the app.
   "POST /webhooks/:provider",
 ];
 

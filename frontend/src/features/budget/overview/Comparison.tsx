@@ -7,11 +7,8 @@ import { TONE_CLASS, compareToBaseline } from "../../../lib/comparison";
 type ComparisonProps = {
   label: string;
   current: string;
-  /** Undefined: no such comparison for this figure, nothing renders. */
   baseline?: string;
-  /** Fixed per figure so a cell never changes shape between months. */
   format: "percent" | "absolute";
-  /** `down` for expenses, where spending less is the improvement. */
   goodWhen: "up" | "down";
   testId: string;
   masked?: boolean;
@@ -27,7 +24,6 @@ export function Comparison({
   const asPercent = format === "percent" && ratio !== undefined;
 
   return (
-    // `contents`: delta and label are cells of the parent's grid, so every "vs" label starts at the same x.
     <span data-testid={testId} data-tone={tone} className="contents text-xs">
       <span className={`flex items-center gap-0.5 ${TONE_CLASS[tone]}`}>
         <Icon className="size-3.5 shrink-0" />

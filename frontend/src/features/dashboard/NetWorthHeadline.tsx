@@ -9,7 +9,6 @@ import type { Range } from "../../api/wire";
 
 const FIGURE = "text-[32px] md:text-[40px]";
 
-/** Asterisked when holdings are left out for want of a rate; the card's footnote says how many. Without a `summary`, bones where the figures go. */
 export function NetWorthHeadline({ summary, range, masked }: { summary?: NetWorthSummary; range: Range; masked: boolean }) {
   const { t } = useTranslation();
   const over = <p className="text-fg-faint text-sm">{t(`range.over.${range}`)}</p>;
@@ -20,7 +19,6 @@ export function NetWorthHeadline({ summary, range, masked }: { summary?: NetWort
           <TextBone text={FIGURE} className="w-56 md:w-72" />
         </Skeleton>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {/* The pill's own height: a text-sm line and its py-1. */}
           <Skeleton>
             <Bone className="h-7 w-48 rounded-lg" />
           </Skeleton>

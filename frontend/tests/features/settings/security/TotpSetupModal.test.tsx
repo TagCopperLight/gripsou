@@ -54,7 +54,6 @@ describe("TotpSetupModal", () => {
     const fetchMock = stubApi({ ...OK });
     const writeText = vi.fn().mockResolvedValue(undefined);
     const { onClose, user } = renderModal();
-    // userEvent.setup() installs its own clipboard; replace it after.
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 
     expect(screen.getByRole("img", { name: "Step 1 of 4" })).toBeInTheDocument();

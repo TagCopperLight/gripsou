@@ -119,7 +119,6 @@ export function PasskeysModal({ onClose, onAdd }: { onClose: () => void; onAdd: 
                   </Button>
                 </div>
               ) : (
-                // Shown on hover, or on keyboard focus (not just focused: the window focuses the first row's pencil on open); always on a phone.
                 <div className={`flex shrink-0 items-center gap-0.5 transition-opacity duration-140 has-focus-visible:opacity-100 md:group-hover:opacity-100 ${renaming === p.id ? "" : "md:opacity-0"}`}>
                   <button
                     type="button"

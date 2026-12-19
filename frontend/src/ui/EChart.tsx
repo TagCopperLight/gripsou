@@ -14,7 +14,6 @@ type EChartProps = {
   className?: string;
 };
 
-/** Direct ECharts wrapper sized via ResizeObserver. */
 export default function EChart({
   option,
   notMerge = false,

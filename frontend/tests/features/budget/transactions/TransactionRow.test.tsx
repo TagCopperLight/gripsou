@@ -94,7 +94,6 @@ describe("TransactionRow", () => {
   });
 
   it("keeps the selection checkbox reachable by keyboard even before anything is selected", () => {
-    // jsdom ignores Tailwind: this proves the checkbox is in the DOM, not `hidden`, and clickable without hover.
     const h = renderRow({}, { selected: false });
     const box = screen.getByRole("checkbox", { name: "Select this transaction: ALDI SARL 1234" });
     expect(box).toBe(screen.getByTestId("tx-select"));
@@ -104,7 +103,6 @@ describe("TransactionRow", () => {
   });
 
   it("keeps the add-tag button reachable by keyboard, and still absent on a lot row", () => {
-    // Same guard for the add-tag button.
     const h = renderRow({ tags: [{ id: "g1", name: "holiday", color: "#f0b952" }] });
     const addTag = screen.getByRole("button", { name: "Add tags: ALDI SARL 1234" });
     expect(addTag).toBe(screen.getByTestId("tx-add-tag"));

@@ -19,7 +19,6 @@ type AvatarProps = {
   className?: string;
 };
 
-// Sized from the circle's width (cqw) so proportions hold at every size.
 export function Avatar({ name, color, src, className = "size-9" }: AvatarProps) {
   if (src) {
     return (

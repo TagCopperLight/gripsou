@@ -1,8 +1,6 @@
 import type { TransactionFilterQuery } from "./filter";
 import type { Period } from "../lib/period";
 
-// The one definition of every react-query key. Parameters are optional: omitting one yields the family
-// prefix that invalidations use (`keys.netWorth()` matches every cached range).
 export const keys = {
   health: () => ["health"] as const,
   setupStatus: () => ["setup-status"] as const,
@@ -17,14 +15,12 @@ export const keys = {
   accountTypes: () => ["account-types"] as const,
 
   holdings: () => ["holdings"] as const,
-  // `range` needs an `id`; the id-only form is the prefix for one holding's price history.
   holdingPrices: (id?: string, range?: string) =>
     (id === undefined ? ["holding-prices"] : range === undefined
       ? ["holding-prices", id]
       : ["holding-prices", id, range]) as readonly unknown[],
   holdingLots: (id?: string) =>
     (id === undefined ? ["holding-lots"] : ["holding-lots", id]) as readonly unknown[],
-  // Under the `holding-lots` prefix so `afterLotsSaved` refetches these too.
   holdingLotSuggestions: (id: string) => ["holding-lots", id, "suggestions"] as const,
   investmentReturns: () => ["investment-returns"] as const,
 

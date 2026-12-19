@@ -1,10 +1,6 @@
-// Imports only wire constants and decimal.ts, so the mock server can use it.
-
 import { LOT_DECIMAL_PLACES, LOT_MAX_INTEGER_DIGITS, type LotSide } from "../api/wire.ts";
 import { canonicalDecimal, compareDecimals, multiplyDecimals, negateDecimal, subtractDecimals, sumDecimals } from "./decimal.ts";
 
-/** The backend's `lot_cash_amount` SQL is the same rule, both checked against
- *  `shared/lot-cases.json`. Every screen showing a lot's amount must use this. */
 export function lotCashAmount(side: LotSide, qty: string, price: string, fee?: string | null): string {
   const gross = multiplyDecimals(qty, price);
   fee ??= "0";
@@ -21,7 +17,6 @@ export type LotValidationError =
 
 const LOT_MAX_MAGNITUDE = `1${"0".repeat(LOT_MAX_INTEGER_DIGITS)}`;
 
-/** The server's `NewLot::parse` rules, so a malformed row is flagged while typed. Inputs are normalised. */
 export function validateLot(quantity: string, unitPrice: string, fee = "0"): LotValidationError | null {
   const figures = [quantity, unitPrice, fee].map(canonicalDecimal);
   if (figures.some((f) => f === null)) return "invalidNumber";
