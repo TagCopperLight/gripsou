@@ -41,7 +41,7 @@ scripts/build-image.sh
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-The backend binary serves both the built SPA and the JSON API, with Postgres alongside. It publishes no port: it joins the external Docker network `web` (`docker network create web`), where a reverse proxy forwards to `backend:8080`. `scripts/build-image.sh` stamps the image with `git describe` of your checkout, the version shown in the app; a plain `docker compose build` labels it `dev`.
+The backend binary serves both the built SPA and the JSON API, with Postgres alongside. It publishes no port: it joins the external Docker network `web` (`docker network create web`), where a reverse proxy forwards to `backend:8080`. The proxy must set `X-Forwarded-For` and `X-Forwarded-Proto` (Caddy does by default): the per-IP login limit reads the first, and HSTS is sent only when the second says `https`. `scripts/build-image.sh` stamps the image with `git describe` of your checkout, the version shown in the app; a plain `docker compose build` labels it `dev`.
 
 ### First start
 
