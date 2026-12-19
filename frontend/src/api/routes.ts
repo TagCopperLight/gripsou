@@ -5,7 +5,6 @@ import type {
   Account,
   AccountSeries,
   AiStatus,
-  ApiKeyProvider,
   ApplyToDescriptionBody,
   BasisPreview,
   BudgetAiPriceReq,
@@ -60,8 +59,8 @@ import type {
   Session,
   SessionResponse,
   SessionUser,
-  SetApiKeyReq,
   SetBudgetAiSettingsReq,
+  SetProviderFieldReq,
   SetProviderReq,
   SetRoleReq,
   SetupReq,
@@ -152,9 +151,8 @@ export const ROUTES = [
   "POST /invites",
   "GET /providers",
   "PATCH /providers/:key",
+  "PATCH /providers/:key/fields",
   "GET /providers/enabled",
-  "GET /settings/api-keys",
-  "PATCH /settings/api-keys/:provider",
   "GET /settings/budget-ai",
   "PATCH /settings/budget-ai",
   "GET /settings/budget-ai/models/:provider",
@@ -244,10 +242,9 @@ export type Api = {
   "GET /investments/returns": { res: InvestmentReturns };
   "POST /invites": { res: InviteLinkResp };
   "GET /providers": { res: Array<Provider> };
-  "PATCH /providers/:key": { body: SetProviderReq; res: Provider };
+  "PATCH /providers/:key": { body: SetProviderReq; res: Array<Provider> };
+  "PATCH /providers/:key/fields": { body: SetProviderFieldReq; res: Provider };
   "GET /providers/enabled": { res: Array<EnabledProvider> };
-  "GET /settings/api-keys": { res: Array<ApiKeyProvider> };
-  "PATCH /settings/api-keys/:provider": { body: SetApiKeyReq; res: ApiKeyProvider };
   "GET /settings/budget-ai": { res: BudgetAiSettings };
   "PATCH /settings/budget-ai": { body: SetBudgetAiSettingsReq; res: void };
   "GET /settings/budget-ai/models/:provider": { res: Array<string> };

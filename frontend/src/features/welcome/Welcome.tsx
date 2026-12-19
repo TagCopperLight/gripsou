@@ -15,9 +15,9 @@ import { useAuth } from "../../auth/context";
 import { useCurrencyChange } from "../../auth/useCurrencyChange";
 import { CurrencyChangeHint } from "../../auth/CurrencyChangeHint";
 import { authApi } from "../../api/auth";
-import { useApiKeys, useProviders } from "../../api/admin";
+import { useProviders } from "../../api/admin";
 import { useAiStatus } from "../../api/budget";
-import type { ApiKeyProvider, KeyGroup, Provider } from "../../api/wire";
+import type { Provider, ProviderKind } from "../../api/wire";
 import { CURRENCIES } from "../../lib/currency";
 import { timeZoneOptions } from "../../lib/timeZoneList";
 import { prefillFromBrowser } from "../../lib/welcome";
@@ -27,13 +27,13 @@ import { SecurityScreen } from "./SecurityScreen";
 import { BankScreen } from "./BankScreen";
 import { ConnectionGuide } from "../connections/ConnectionGuide";
 import { WelcomeFooter, WelcomeSkip } from "./WelcomeFooter";
-import { groupState, realtimeSet, serverGroups, serverParts, type ServerPart } from "./serverSetup";
+import { groupState, realtimeSet, serverKinds, serverParts, type ServerPart } from "./serverSetup";
 
 type Section = "profile" | "security" | "server" | "bank" | "ai";
 
-type Screen = { section: "server"; group: KeyGroup; part: ServerPart } | { section: Exclude<Section, "server"> };
+type Screen = { section: "server"; kind: ProviderKind; part: ServerPart } | { section: Exclude<Section, "server"> };
 
-type Server = { keys: ApiKeyProvider[]; providers: Provider[] };
+type Server = { providers: Provider[] };
 
 export function Welcome() {
   const { user } = useAuth();
@@ -41,15 +41,13 @@ export function Welcome() {
 }
 
 function AdminWelcome() {
-  const keys = useApiKeys();
   const providers = useProviders();
-  if (keys.data && providers.data) return <WelcomeFlow server={{ keys: keys.data, providers: providers.data }} />;
-  if (keys.isError || providers.isError) {
+  if (providers.data) return <WelcomeFlow server={{ providers: providers.data }} />;
+  if (providers.isError) {
     return (
       <WelcomeShell>
         <CardError
           onRetry={() => {
-            void keys.refetch();
             void providers.refetch();
           }}
           className="h-64"
@@ -145,8 +143,8 @@ function WelcomeFlow({ server }: { server: Server | null }) {
     { section: "profile" },
     { section: "security" },
     ...(server
-      ? serverGroups(server.keys).flatMap((group) =>
-          serverParts(group, server.keys).map((part) => ({ section: "server" as const, group, part })),
+      ? serverKinds(server.providers).flatMap((kind) =>
+          serverParts(kind, server.providers).map((part) => ({ section: "server" as const, kind, part })),
         )
       : []),
     { section: "bank" },
@@ -181,37 +179,37 @@ function WelcomeFlow({ server }: { server: Server | null }) {
   let tag;
   let body;
   if (screen.section === "server" && server) {
-    const { group, part } = screen;
-    const state = groupState(group, server.keys, server.providers);
-    const skipGroup = () => {
-      const after = screens.findIndex((s, i) => i > index && !(s.section === "server" && s.group === group));
+    const { kind, part } = screen;
+    const state = groupState(kind, server.providers);
+    const skipKind = () => {
+      const after = screens.findIndex((s, i) => i > index && !(s.section === "server" && s.kind === kind));
       setIndex(after);
     };
     if (part === "keys") {
-      title = t(`welcome.server.${group}.title`);
+      title = t(`welcome.server.${kind}.title`);
       tag = <ServerTag state={state} />;
     } else {
       title = t("welcome.server.realtime");
     }
     body = (
       <>
-        <ServerScreen group={group} part={part} keys={server.keys} providers={server.providers} />
+        <ServerScreen kind={kind} part={part} providers={server.providers} />
         <WelcomeFooter onBack={back}>
           {part === "keys" ? (
             <>
               {state === "notSetUp" && (
-                <WelcomeSkip onClick={skipGroup} />
+                <WelcomeSkip onClick={skipKind} />
               )}
-              <Button onClick={state === "off" ? skipGroup : next} disabled={state === "notSetUp"}>
+              <Button onClick={state === "off" ? skipKind : next} disabled={state === "notSetUp"}>
                 {t("common.next")}
               </Button>
             </>
           ) : (
             <>
-              {!realtimeSet(group, server.keys) && (
+              {!realtimeSet(kind, server.providers) && (
                 <WelcomeSkip onClick={next} />
               )}
-              <Button onClick={next} disabled={!realtimeSet(group, server.keys)}>{t("common.next")}</Button>
+              <Button onClick={next} disabled={!realtimeSet(kind, server.providers)}>{t("common.next")}</Button>
             </>
           )}
         </WelcomeFooter>
@@ -227,12 +225,12 @@ function WelcomeFlow({ server }: { server: Server | null }) {
     title = t("welcome.bank.title");
     body = (
       <BankScreen
-        keysMissing={server !== null && groupState("bank", server.keys, server.providers) !== "ready"}
+        keysMissing={server !== null && groupState("bank", server.providers) !== "ready"}
         last={last}
         finishing={finishing}
         onBack={back}
         onNext={afterBank}
-        onSetUpKeys={() => setIndex(screens.findIndex((s) => s.section === "server" && s.group === "bank"))}
+        onSetUpKeys={() => setIndex(screens.findIndex((s) => s.section === "server" && s.kind === "bank"))}
       />
     );
   } else {

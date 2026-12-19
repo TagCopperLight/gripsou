@@ -461,8 +461,8 @@ pub async fn categorize_status(
     State(jobs): State<std::sync::Arc<gripsou_jobs::Deps>>,
     AuthUser { user_id, .. }: AuthUser,
 ) -> Result<Json<dto::AiStatusDto>, ApiError> {
-    let (configured, last, remaining, review_count) = tokio::try_join!(
-        gripsou_jobs::ai_configured(&pool, &jobs),
+    let configured = gripsou_jobs::ai_configured(&jobs);
+    let (last, remaining, review_count) = tokio::try_join!(
         ai_repo::last_run(&pool, user_id),
         ai_repo::remaining(&pool, user_id),
         async {

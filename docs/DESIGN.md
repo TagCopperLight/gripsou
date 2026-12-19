@@ -18,6 +18,19 @@ How gripsou behaves for its users, and why. Code comments say how; this file say
 - **Welcome.** Only invited users are told the server owner can see their data. The admin goes through every welcome step, since they set the server up.
 - **Security headers are set by the app,** not the reverse proxy, so they hold whatever sits in front. The login token lives in browser storage, and `script-src 'self'` keeps an injected script from reading it.
 
+## Providers
+
+- **One switch per provider.** The admin turns any provider on or off in Settings → Server, whatever it brings in: bank accounts, prices and exchange rates, fund breakdowns, logos or AI categorisation. A provider is in use only when it is on and its required keys are set.
+- **On unless chosen.** A provider the admin never switched is on, so a provider added by a later release works without a step. AI categorisation is the exception: it sends transactions to an outside service and costs money, so its provider starts off until the admin picks it.
+- **What several providers of a kind do:**
+  - Every bank provider in use is offered when a user adds a bank.
+  - Prices, fund breakdowns and logos are tried in a fixed order until one has the data. A provider that finds nothing for a security is not asked about it again, and the next one is.
+  - A provider that fails, rather than finding nothing, keeps the security until the next sync. A provider having a bad day never hands it over for good.
+  - A security stays with the price provider that already has its symbol, even when one placed ahead of it is turned on later: two listings spliced into one series would show jumps that never happened.
+  - At most one AI categoriser is on: switching one on switches the others off.
+- **Turning a provider off keeps what it produced.** Prices, breakdowns and AI-filed categories stay. A bank provider's connections keep their accounts and history but stop syncing, and show as paused rather than failed. Logos are built when a page loads, so they disappear at once.
+- **A kind with no provider in use** stops fetching that data: values hold at their last price, a currency with no stored rate can't be picked, no breakdown or logo is fetched, and the AI is off.
+
 ## History and valuation
 
 - **One start day per user.** Every connection's history starts the day before the user's earliest evidence, so no bank pops into the chart on its own day and steps net worth up. A lot dated earlier moves that start for all the user's connections.

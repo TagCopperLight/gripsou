@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type { Provider, Role } from "./wire";
 import { keys } from "./keys";
-import { afterApiKeyChange, afterProviderChange, afterUserChange } from "./invalidate";
+import { afterProviderChange, afterUserChange } from "./invalidate";
 
 export function useUsers() {
   return useQuery({
@@ -49,6 +49,7 @@ export function useProviders() {
   });
 }
 
+/** Answers every provider: switching on an AI categoriser switches the others off. */
 export function useSetProviderEnabled() {
   const qc = useQueryClient();
   return useMutation({
@@ -58,10 +59,11 @@ export function useSetProviderEnabled() {
       await qc.cancelQueries({ queryKey: keys.providers() });
       const prev = qc.getQueryData<Provider[]>(keys.providers());
       qc.setQueryData<Provider[]>(keys.providers(), (old) =>
-        old?.map((p) => (p.key === key ? { ...p, enabled } : p)),
+        old?.map((p) => (p.key === key ? { ...p, enabled, inUse: enabled && p.ready } : p)),
       );
       return { prev };
     },
+    onSuccess: (list) => qc.setQueryData(keys.providers(), list),
     onError: (_e, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(keys.providers(), ctx.prev);
     },
@@ -69,18 +71,11 @@ export function useSetProviderEnabled() {
   });
 }
 
-export function useApiKeys() {
-  return useQuery({
-    queryKey: keys.apiKeys(),
-    queryFn: ({ signal }) => api("GET /settings/api-keys", { signal }),
-  });
-}
-
-export function useSetApiKey() {
+export function useSetProviderField() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ provider, field, value }: { provider: string; field: string; value: string | null }) =>
-      api("PATCH /settings/api-keys/:provider", { params: { provider }, body: { field, value } }),
-    onSettled: () => afterApiKeyChange(qc),
+      api("PATCH /providers/:key/fields", { params: { key: provider }, body: { field, value } }),
+    onSettled: () => afterProviderChange(qc),
   });
 }

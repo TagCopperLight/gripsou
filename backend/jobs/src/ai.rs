@@ -5,34 +5,27 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use gripsou_core::budget::ai::RunOutcome;
 use gripsou_core::db::Db;
-use gripsou_core::repo::settings::BudgetAiSettings;
-use gripsou_providers::registry::{self, Providers};
+use gripsou_providers::registry::{Port, Providers};
 use tracing::Instrument;
 use uuid::Uuid;
 
 use crate::Deps;
 
-/// A blank model means the provider's default.
-fn server_choice(
-    settings: &BudgetAiSettings,
-    providers: &Providers,
-) -> Option<(&'static str, String)> {
-    let kind = registry::categorizer_kind(settings.provider.as_deref()?)?;
-    if !(kind.configured)(providers.config()) {
+/// The categoriser in use and the model it drives; a blank model means its default.
+fn server_choice(model: Option<&str>, providers: &Providers) -> Option<(&'static str, String)> {
+    let entry = providers.categorizer_entry()?;
+    let Port::Categorize { default_model, .. } = entry.port else {
         return None;
-    }
-    let model = settings
-        .model
-        .as_deref()
+    };
+    let model = model
         .map(str::trim)
         .filter(|m| !m.is_empty())
-        .unwrap_or(kind.default_model);
-    Some((kind.about.key, model.to_string()))
+        .unwrap_or(default_model);
+    Some((entry.key(), model.to_string()))
 }
 
-pub async fn ai_configured(db: &Db, deps: &Deps) -> Result<bool, gripsou_core::error::CoreError> {
-    let settings = gripsou_core::repo::settings::budget_ai(db).await?;
-    Ok(server_choice(&settings, &deps.providers()).is_some())
+pub fn ai_configured(deps: &Deps) -> bool {
+    deps.providers().categorizer_entry().is_some()
 }
 
 async fn open_gate(
@@ -40,14 +33,15 @@ async fn open_gate(
     providers: &Providers,
     user_id: Uuid,
 ) -> Option<(&'static str, String)> {
-    let settings = match gripsou_core::repo::settings::budget_ai(db).await {
-        Ok(s) => s,
+    providers.categorizer_entry()?;
+    let model = match gripsou_core::repo::settings::budget_ai_model(db).await {
+        Ok(m) => m,
         Err(e) => {
             tracing::error!(error = %gripsou_core::logs::error_chain(&e), "ai settings unreadable");
             return None;
         }
     };
-    let choice = server_choice(&settings, providers)?;
+    let choice = server_choice(model.as_deref(), providers)?;
     match gripsou_core::repo::prefs::budget_ai_enabled(db, user_id).await {
         Ok(true) => Some(choice),
         Ok(false) => None,
@@ -69,7 +63,7 @@ async fn categorize_user(db: Db, deps: Arc<Deps>, user_id: Uuid) {
     let Some((kind, model)) = open_gate(&db, &providers, user_id).await else {
         return;
     };
-    let Some(c) = providers.categorizer(kind, &model) else {
+    let Some(c) = providers.categorizer(Some(&model)) else {
         tracing::error!(provider = %kind, "ai provider key missing");
         return;
     };
@@ -194,60 +188,45 @@ where
 #[cfg(test)]
 mod categorize_gate_tests {
     use super::*;
-    use gripsou_core::provider_config::ProviderConfig;
+    use gripsou_core::provider_config::{ProviderConfig, Switches};
     use gripsou_providers::registry::Context;
     use sqlx::PgPool;
 
-    fn providers(jev_key: bool) -> Providers {
+    fn providers(jev_key: bool, jev_on: bool) -> Providers {
         let mut c = ProviderConfig::default();
         if jev_key {
             c.set("jev", "api_key", Some("k".into()));
         }
+        let mut switches = Switches::default();
+        switches.set("jev", jev_on);
         Providers::build(
             c,
+            switches,
             &Context {
                 public_url: "https://g.example".into(),
+                pivot: "EUR".into(),
             },
         )
     }
 
-    fn s(p: Option<&str>, m: Option<&str>) -> BudgetAiSettings {
-        BudgetAiSettings {
-            provider: p.map(str::to_string),
-            model: m.map(str::to_string),
-        }
-    }
-
     #[test]
-    fn closed_when_the_server_has_no_provider() {
-        assert_eq!(server_choice(&s(None, None), &providers(true)), None);
+    fn closed_when_no_categoriser_is_on() {
+        assert_eq!(server_choice(None, &providers(true, false)), None);
     }
 
     #[test]
     fn closed_when_the_key_is_missing() {
-        assert_eq!(
-            server_choice(&s(Some("jev"), None), &providers(false)),
-            None
-        );
-    }
-
-    /// An unknown provider key (stale setting, typo) keeps the gate shut instead of failing mid-run.
-    #[test]
-    fn closed_when_the_admin_named_an_unknown_provider() {
-        assert_eq!(
-            server_choice(&s(Some("no-such-provider"), None), &providers(true)),
-            None
-        );
+        assert_eq!(server_choice(None, &providers(false, true)), None);
     }
 
     #[test]
     fn open_with_the_default_model_when_none_is_set() {
         assert_eq!(
-            server_choice(&s(Some("jev"), Some("  ")), &providers(true)),
+            server_choice(Some("  "), &providers(true, true)),
             Some(("jev", "jev-latest".to_string()))
         );
         assert_eq!(
-            server_choice(&s(Some("jev"), Some("jev-2")), &providers(true)),
+            server_choice(Some("jev-2"), &providers(true, true)),
             Some(("jev", "jev-2".to_string()))
         );
     }
@@ -268,16 +247,12 @@ mod categorize_gate_tests {
     async fn open_only_for_the_users_who_opted_in(pool: PgPool) {
         let opted_in = seed_user(&pool, true).await;
         let other = seed_user(&pool, false).await;
-        let p = providers(true);
         assert_eq!(
-            open_gate(&pool, &p, opted_in).await,
+            open_gate(&pool, &providers(true, false), opted_in).await,
             None,
             "AI off server-wide"
         );
-        sqlx::query("update app_settings set budget_ai_provider = 'jev' where id = 1")
-            .execute(&pool)
-            .await
-            .unwrap();
+        let p = providers(true, true);
         assert_eq!(
             open_gate(&pool, &p, opted_in).await,
             Some(("jev", "jev-latest".to_string()))

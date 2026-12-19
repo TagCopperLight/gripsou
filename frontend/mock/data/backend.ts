@@ -1,7 +1,7 @@
 // Copied from the backend: what the server seeds or declares that the mock answers with too.
 // Each block names its source; keep them in step.
 
-import type { ApiKeyProvider, BudgetCategory } from "../../src/api/wire.ts";
+import type { BudgetCategory, Provider, ProviderKind } from "../../src/api/wire.ts";
 
 /** `seed_budget_categories` (backend/migrations/0059_budget_category_hints.sql). */
 export const CATEGORY_SEED: [string, string, string, string, BudgetCategory["kind"], string | null, string][] = [
@@ -39,37 +39,54 @@ export const CATEGORY_SEED: [string, string, string, string, BudgetCategory["kin
   ["Ignore", "ignore", "#777471", "eye-off", "neutral", null, "Transactions to leave out of every total: duplicates, corrections, and anything that shouldn't count."],
 ];
 
-/** The providers with API keys, in the registry's order (backend/providers/src/registry.rs).
- *  `optional`: a field the provider works without. */
-export const CONFIG_PROVIDERS: (Pick<ApiKeyProvider, "key" | "displayName" | "group" | "returnAddress"> & {
-  fields: { key: string; label: string; secret: boolean; optional?: true }[];
-})[] = [
+type Declared = Pick<Provider, "key" | "kind" | "displayName" | "description" | "returnAddress"> & {
+  fields: { key: string; label: string; secret: boolean; required: boolean }[];
+};
+
+/** Every provider, in the registry's order (backend/providers/src/registry.rs). */
+export const REGISTRY: Declared[] = [
   {
     key: "powens",
+    kind: "bank",
     displayName: "Powens",
-    group: "bank",
+    description: "European bank & brokerage aggregation. Connects checking, savings, PEA and brokerage accounts.",
     returnAddress: "https://gripsou.example/connections/callback",
     fields: [
-      { key: "client_id", label: "Client ID", secret: false },
-      { key: "domain", label: "Domain", secret: false },
-      { key: "client_secret", label: "Client secret", secret: true },
-      { key: "webhook_secret", label: "Webhook secret", secret: true, optional: true },
+      { key: "client_id", label: "Client ID", secret: false, required: true },
+      { key: "domain", label: "Domain", secret: false, required: true },
+      { key: "client_secret", label: "Client secret", secret: true, required: true },
+      { key: "webhook_secret", label: "Webhook secret", secret: true, required: false },
     ],
   },
-  { key: "jev", displayName: "JEV", group: "categorize", returnAddress: null, fields: [{ key: "api_key", label: "API key", secret: true }] },
+  { key: "yahoo", kind: "prices", displayName: "Yahoo Finance", description: "Daily prices of listed securities, and exchange rates.", returnAddress: null, fields: [] },
+  { key: "boursorama", kind: "composition", displayName: "Boursorama", description: "Country and sector breakdown of funds, from their Boursorama pages.", returnAddress: null, fields: [] },
   {
     key: "brandfetch",
+    kind: "logos",
     displayName: "Brandfetch",
-    group: "logos",
+    description: "Logos of banks, fund issuers and listed companies.",
     returnAddress: null,
-    fields: [{ key: "client_id", label: "Client ID", secret: false }],
+    fields: [{ key: "client_id", label: "Client ID", secret: false, required: true }],
+  },
+  {
+    key: "jev",
+    kind: "categorize",
+    displayName: "JEV",
+    description: "Categorises transactions with TypeSafe's JEV models.",
+    returnAddress: null,
+    fields: [{ key: "api_key", label: "API key", secret: true, required: true }],
   },
 ];
 
-/** `ApiKeyProvider.ready` (backend/api/src/admin/dto.rs): every field the provider needs is set. */
-export function keysReady(p: ApiKeyProvider): boolean {
-  const declared = CONFIG_PROVIDERS.find((c) => c.key === p.key)?.fields ?? [];
-  return p.fields.every((f) => declared.find((d) => d.key === f.key)?.optional || (f.secret ? f.set : f.value !== null));
+/** A provider with no saved choice follows its kind: the AI categoriser waits for the admin (`ProviderKind::on_by_default`). */
+export function onByDefault(kind: ProviderKind): boolean {
+  return kind !== "categorize";
+}
+
+/** `Provider.ready` and `inUse` (backend/api/src/admin/dto.rs), after a field or switch changed. */
+export function settle(p: Provider): Provider {
+  const ready = p.fields.every((f) => !f.required || (f.secret ? f.set : f.value !== null));
+  return Object.assign(p, { ready, inUse: p.enabled && ready });
 }
 
 // The Overview's rules (backend/core/src/budget/overview/calc.rs).

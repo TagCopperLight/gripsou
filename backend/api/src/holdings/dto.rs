@@ -1,5 +1,5 @@
 use chrono::NaiveDate;
-use gripsou_providers::brandfetch::Logos;
+use gripsou_providers::registry::Logos;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 

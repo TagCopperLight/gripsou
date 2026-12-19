@@ -128,3 +128,13 @@ pub trait CompositionProvider: Send + Sync {
 
     async fn fetch_composition(&self, symbol: &str) -> Result<Composition, ProviderError>;
 }
+
+/// Logo URLs are built at read time, so a provider's change reaches every logo at once. `None`
+/// passes to the next provider; the server can't see whether the browser gets an image back.
+pub trait LogoProvider: Send + Sync {
+    /// The brand behind a website, such as a bank's or a fund issuer's.
+    fn domain(&self, domain: &str) -> Option<String>;
+
+    /// A security that isn't cash.
+    fn instrument(&self, name: &str, isin: Option<&str>, symbol: Option<&str>) -> Option<String>;
+}

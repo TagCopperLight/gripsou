@@ -53,7 +53,7 @@ export function EditAccountModal({ account, onClose }: EditAccountModalProps) {
 
   return (
     <Dialog
-      large
+      size="large"
       busy={busy}
       title={t("account.edit.title")}
       heading={

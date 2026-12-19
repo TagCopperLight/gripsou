@@ -193,7 +193,19 @@ async fn handle_webhook_unknown_connection_accepted(pool: PgPool) -> anyhow::Res
 async fn handle_webhook_refuses_a_disabled_provider(pool: PgPool) -> anyhow::Result<()> {
     let user_id = testkit::seed_user(&pool).await;
     let conn_id = seed_connection(&pool, user_id, "55").await;
-    gripsou_core::repo::settings::set_provider_enabled(&pool, "powens", false).await?;
+    let deps = gripsou_jobs::testing::deps();
+    let mut config = gripsou_core::provider_config::ProviderConfig::default();
+    for (f, v) in [
+        ("client_id", "id"),
+        ("domain", "x.biapi.pro"),
+        ("client_secret", "s"),
+        ("webhook_secret", WEBHOOK_SECRET),
+    ] {
+        config.set("powens", f, Some(v.into()));
+    }
+    let mut off = gripsou_core::provider_config::Switches::default();
+    off.set("powens", false);
+    deps.apply(config, off);
 
     let path = "/api/webhooks/powens";
     let date = "2024-01-15T10:00:00.000Z";
@@ -207,7 +219,7 @@ async fn handle_webhook_refuses_a_disabled_provider(pool: PgPool) -> anyhow::Res
 
     let outcome = gripsou_jobs::handle_webhook(
         pool.clone(),
-        &deps(),
+        &Arc::new(deps),
         "powens",
         path,
         headers,

@@ -364,3 +364,26 @@ async fn finishing_writes_need_the_lock_they_release(pool: PgPool) -> anyhow::Re
     assert_eq!(status(&pool, conn).await, "error");
     Ok(())
 }
+
+#[gripsou_core::testkit::db_test]
+async fn the_daily_sync_skips_providers_not_in_use(pool: PgPool) -> anyhow::Result<()> {
+    let conn = seed_connection(&pool).await;
+    sqlx::query("update connection set status = 'ok' where id = $1")
+        .bind(conn)
+        .execute(&pool)
+        .await?;
+    let due = |providers: &'static [&'static str]| {
+        let pool = pool.clone();
+        async move {
+            gripsou_core::repo::connection::connections_needing_sync(&pool, 20, providers)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|c| c.id)
+                .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(due(&["powens"]).await, [conn]);
+    assert!(due(&[]).await.is_empty());
+    Ok(())
+}

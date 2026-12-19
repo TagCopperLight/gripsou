@@ -5,34 +5,33 @@ import { CopyField } from "../../ui/CopyField";
 import { Tag } from "../../ui/Tag";
 import { Toggle } from "../../ui/Toggle";
 import { useSetProviderEnabled } from "../../api/admin";
-import type { ApiKeyProvider, KeyGroup, Provider } from "../../api/wire";
+import type { Provider, ProviderKind } from "../../api/wire";
 import { KeyFieldList } from "../settings/server/KeyFields";
-import { AiProviderFields } from "../settings/server/AiProviderFields";
+import { AiModelField } from "../settings/server/AiModelField";
 import { useSaveKey } from "../settings/server/useSaveKey";
 import { groupState, KEY_GUIDES, realtimeField, type GroupState, type ServerPart } from "./serverSetup";
 
+/** The providers of `kind` that have keys to set: the others need nothing here. */
 export function ServerScreen({
-  group,
+  kind,
   part,
-  keys,
   providers,
 }: {
-  group: KeyGroup;
+  kind: ProviderKind;
   part: ServerPart;
-  keys: ApiKeyProvider[];
   providers: Provider[];
 }) {
   const { t } = useTranslation();
-  const members = keys.filter((k) => k.group === group);
+  const members = providers.filter((p) => p.kind === kind && p.fields.length > 0);
   if (part === "realtime") {
     return members.map((k) => <ProviderRealtime key={k.key} provider={k} />);
   }
   const named = members.length > 1;
   return (
     <>
-      <p className="text-sm leading-relaxed text-fg-dim">{t(`welcome.server.${group}.what`)}</p>
-      {members.map((k) => <ProviderKeys key={k.key} provider={k} named={named} providers={providers} />)}
-      {group === "categorize" && groupState(group, keys, providers) === "ready" && <AiProviderFields />}
+      <p className="text-sm leading-relaxed text-fg-dim">{t(`welcome.server.${kind}.what`)}</p>
+      {members.map((p) => <ProviderKeys key={p.key} provider={p} named={named} />)}
+      {kind === "categorize" && groupState(kind, providers) === "ready" && <AiModelField />}
     </>
   );
 }
@@ -48,28 +47,25 @@ export function ServerTag({ state }: { state: GroupState }) {
   return <Tag tone={TAGS[state].tone}>{t(TAGS[state].label)}</Tag>;
 }
 
-function ProviderKeys({ provider, named, providers }: { provider: ApiKeyProvider; named: boolean; providers: Provider[] }) {
+function ProviderKeys({ provider, named }: { provider: Provider; named: boolean }) {
   const { t } = useTranslation();
   const setEnabled = useSetProviderEnabled();
   const save = useSaveKey()(provider.key);
   const guide = KEY_GUIDES[provider.key];
-  const switchable = providers.find((p) => p.key === provider.key && provider.group === "bank");
   const realtime = realtimeField(provider);
   return (
     <div className="flex flex-col gap-4">
       {named && <span className="text-sm font-medium text-fg">{provider.displayName}</span>}
-      {switchable && (
-        <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-2 px-4 py-3">
-          <span className="text-sm font-medium text-fg">{t("welcome.server.useProvider", { name: provider.displayName })}</span>
-          <Toggle
-            aria-label={t("welcome.server.useProvider", { name: provider.displayName })}
-            checked={switchable.enabled}
-            disabled={setEnabled.isPending}
-            offClassName="bg-surface-3"
-            onChange={(enabled) => setEnabled.mutate({ key: provider.key, enabled })}
-          />
-        </div>
-      )}
+      <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-2 px-4 py-3">
+        <span className="text-sm font-medium text-fg">{t(`welcome.server.use.${provider.kind}`, { name: provider.displayName })}</span>
+        <Toggle
+          aria-label={t(`welcome.server.use.${provider.kind}`, { name: provider.displayName })}
+          checked={provider.enabled}
+          disabled={setEnabled.isPending}
+          offClassName="bg-surface-3"
+          onChange={(enabled) => setEnabled.mutate({ key: provider.key, enabled })}
+        />
+      </div>
       {guide && (
         <div className="flex flex-col gap-3">
           <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed text-fg-dim marker:text-fg-faint">
@@ -89,7 +85,7 @@ function ProviderKeys({ provider, named, providers }: { provider: ApiKeyProvider
   );
 }
 
-function ProviderRealtime({ provider }: { provider: ApiKeyProvider }) {
+function ProviderRealtime({ provider }: { provider: Provider }) {
   const save = useSaveKey()(provider.key);
   const guide = KEY_GUIDES[provider.key]?.realtime;
   const field = realtimeField(provider);

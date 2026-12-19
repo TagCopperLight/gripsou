@@ -85,16 +85,18 @@ async fn sync_all_daily(db: Db, deps: Arc<Deps>) {
     let mut tick = tokio::time::interval(Duration::from_secs(3600));
     loop {
         tick.tick().await;
-        let rows = match connection::connections_needing_sync(&db, DAILY_SYNC_AFTER_HOURS).await {
-            Ok(rows) => rows,
-            Err(e) => {
-                tracing::error!(
-                    error = %error_chain(&e),
-                    "daily sync read failed"
-                );
-                continue;
-            }
-        };
+        let banks: Vec<&str> = deps.providers().banks().map(|e| e.key()).collect();
+        let rows =
+            match connection::connections_needing_sync(&db, DAILY_SYNC_AFTER_HOURS, &banks).await {
+                Ok(rows) => rows,
+                Err(e) => {
+                    tracing::error!(
+                        error = %error_chain(&e),
+                        "daily sync read failed"
+                    );
+                    continue;
+                }
+            };
 
         let due = rows.len();
         let mut started = 0usize;

@@ -29,6 +29,28 @@ impl InstrumentRow {
             == Some("unresolved")
     }
 
+    /// The order a chain kind's providers are tried in for this instrument: those that found nothing
+    /// for it are left out, and one that already has its symbol goes first, so a provider added ahead
+    /// of it never splices another listing into its series.
+    pub fn chain<'a, P: ?Sized + 'a>(
+        &self,
+        providers: impl IntoIterator<Item = &'a P>,
+        key: impl Fn(&P) -> &str,
+    ) -> Vec<&'a P> {
+        let mut chain: Vec<&P> = providers
+            .into_iter()
+            .filter(|p| !self.unresolved_by(key(p)))
+            .collect();
+        if let Some(i) = chain
+            .iter()
+            .position(|p| self.provider_symbol(key(p)).is_some())
+        {
+            let owner = chain.remove(i);
+            chain.insert(0, owner);
+        }
+        chain
+    }
+
     pub fn instrument_ref(&self) -> InstrumentRef {
         InstrumentRef {
             kind: self.kind.clone(),
@@ -172,23 +194,6 @@ pub async fn mark_unresolved(
         "#,
         instrument_id,
         provider_key,
-    )
-    .execute(&mut *conn)
-    .await?;
-    Ok(())
-}
-
-pub async fn mark_composition_none(
-    conn: &mut sqlx::PgConnection,
-    instrument_id: Uuid,
-) -> Result<(), CoreError> {
-    sqlx::query!(
-        r#"
-        update instrument
-        set meta = jsonb_set(coalesce(meta, '{}'::jsonb), '{composition_status}', '"none"')
-        where id = $1
-        "#,
-        instrument_id,
     )
     .execute(&mut *conn)
     .await?;

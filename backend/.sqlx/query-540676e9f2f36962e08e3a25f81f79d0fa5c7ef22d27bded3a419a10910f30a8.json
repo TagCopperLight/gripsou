@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        select distinct\n               i.id       as \"id!\",\n               i.kind     as \"kind!\",\n               i.symbol,\n               i.isin,\n               i.name     as \"name!\",\n               i.currency as \"currency!\",\n               i.meta     as \"meta!\"\n        from holding h\n        join account a    on a.id = h.account_id\n        join instrument i on i.id = h.instrument_id\n        where a.connection_id = $1\n          and i.kind <> 'cash'\n          and h.quantity <> 0\n          and (i.symbol is not null or i.isin is not null)\n          and coalesce(i.meta->>'composition_status', '') <> 'none'\n          and (\n            i.meta->'composition'->>'as_of' is null\n            or (i.meta->'composition'->>'as_of')::date < (now() at time zone 'utc')::date - 30\n          )\n        order by i.name\n        ",
+  "query": "\n        select distinct\n               i.id       as \"id!\",\n               i.kind     as \"kind!\",\n               i.symbol,\n               i.isin,\n               i.name     as \"name!\",\n               i.currency as \"currency!\",\n               i.meta     as \"meta!\"\n        from holding h\n        join account a    on a.id = h.account_id\n        join instrument i on i.id = h.instrument_id\n        where a.connection_id = $1\n          and i.kind <> 'cash'\n          and h.quantity <> 0\n          and (i.symbol is not null or i.isin is not null)\n          and exists (\n            select 1 from unnest($2::text[]) k\n            where i.meta->>(k || '_resolution') is distinct from 'unresolved'\n          )\n          and (\n            i.meta->'composition'->>'as_of' is null\n            or (i.meta->'composition'->>'as_of')::date < (now() at time zone 'utc')::date - 30\n          )\n        order by i.name\n        ",
   "describe": {
     "columns": [
       {
@@ -83,7 +83,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -96,5 +97,5 @@
       false
     ]
   },
-  "hash": "385c4e5f96b6329f23b12cab6793bdb5e1cf75336f739cff6271d332106966f3"
+  "hash": "540676e9f2f36962e08e3a25f81f79d0fa5c7ef22d27bded3a419a10910f30a8"
 }

@@ -184,12 +184,18 @@ export function afterBudgetAiPricesChange(qc: QueryClient) {
   return invalidateAll(qc, [keys.budgetAiUsage()]);
 }
 
+/** A provider switched or set up changes what is offered, which connections sync, and every logo. */
 export function afterProviderChange(qc: QueryClient) {
-  return invalidateAll(qc, [keys.providers(), keys.providersEnabled()]);
-}
-
-export function afterApiKeyChange(qc: QueryClient) {
-  return invalidateAll(qc, [keys.apiKeys(), keys.budgetAiSettings(), keys.budgetAiStatus()]);
+  return invalidateAll(qc, [
+    keys.providers(),
+    keys.providersEnabled(),
+    keys.budgetAiSettings(),
+    keys.budgetAiStatus(),
+    keys.connections(),
+    keys.accounts(),
+    keys.holdings(),
+    keys.transactions(),
+  ]);
 }
 
 // Currency and time zone change server-converted figures, so they refetch everything; formatting prefs apply in the browser.

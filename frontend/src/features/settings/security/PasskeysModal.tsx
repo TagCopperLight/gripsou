@@ -53,7 +53,7 @@ export function PasskeysModal({ onClose, onAdd }: { onClose: () => void; onAdd: 
 
   return (
     <Dialog
-      large
+      size="large"
       title={t("passkeys.title")}
       onClose={onClose}
       busy={remove.isPending}

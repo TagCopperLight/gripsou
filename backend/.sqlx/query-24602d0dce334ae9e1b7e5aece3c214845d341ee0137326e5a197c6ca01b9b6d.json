@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        update app_settings set provider_enabled = provider_enabled || $1\n        where id = 1\n        returning provider_enabled as \"s!: Json<Switches>\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "s!: Json<Switches>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "app_settings",
+            "name": "provider_enabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "24602d0dce334ae9e1b7e5aece3c214845d341ee0137326e5a197c6ca01b9b6d"
+}

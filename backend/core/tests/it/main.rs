@@ -20,6 +20,7 @@ mod lot_cases;
 mod lot_suggest;
 mod price_eligible;
 mod price_sync;
+mod provider_chain;
 mod provider_config;
 mod repo_account;
 mod repo_budget_assign;

@@ -4,9 +4,10 @@ type ToggleProps = {
   disabled?: boolean;
   "aria-label"?: string;
   offClassName?: string;
+  onClassName?: string;
 };
 
-export function Toggle({ checked, onChange, disabled = false, offClassName = "bg-surface-2", ...rest }: ToggleProps) {
+export function Toggle({ checked, onChange, disabled = false, offClassName = "bg-surface-2", onClassName = "bg-green", ...rest }: ToggleProps) {
   return (
     <button
       type="button"
@@ -15,7 +16,7 @@ export function Toggle({ checked, onChange, disabled = false, offClassName = "bg
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition duration-140 cursor-pointer ${
-        checked ? "bg-green" : offClassName
+        checked ? onClassName : offClassName
       }`}
       {...rest}
     >

@@ -16,14 +16,22 @@ type DialogProps = {
   footer?: ReactNode;
   icon?: ReactNode;
   busy?: boolean;
-  large?: boolean;
-  wide?: boolean;
+  size?: DialogSize;
   aside?: ReactNode;
+};
+
+type DialogSize = "default" | "medium" | "large" | "wide";
+
+const WIDTHS: Record<DialogSize, string> = {
+  default: "w-120",
+  medium: "w-132",
+  large: "w-160",
+  wide: "w-170",
 };
 
 /** Behaviour (focus trap, Escape, `busy`) is [`Modal`](./Modal.tsx)'s. While `busy`, every control is off too. */
 export function Dialog({
-  title, heading, subtitle, onClose, children, footer, icon, busy = false, large = false, wide = false, aside,
+  title, heading, subtitle, onClose, children, footer, icon, busy = false, size = "default", aside,
 }: DialogProps) {
   const { t } = useTranslation();
   const body = useRef<HTMLDivElement>(null);
@@ -35,7 +43,7 @@ export function Dialog({
       onClose={onClose}
       busy={busy}
       focusWithin={[body, actions]}
-      className={`relative ${wide ? "w-170" : large ? "w-160" : "w-120"} max-w-[90vw] max-h-[90vh] bg-surface rounded-3xl flex flex-col ${PHONE_SHEET}`}
+      className={`relative ${WIDTHS[size]} max-w-[90vw] max-h-[90vh] bg-surface rounded-3xl flex flex-col ${PHONE_SHEET}`}
     >
       <div className="flex shrink-0 items-center justify-between px-6 pt-6 pb-2 max-md:px-5 max-md:pt-5">
         <div className="flex flex-col gap-1">

@@ -8,7 +8,7 @@ import { RefreshCw, Trash2, ChevronRight, ChevronDown, ExternalLink, CircleAlert
 
 import { HoldingBadge } from "../../ui/HoldingBadge";
 import { useManageConnection, useSyncAllPending, useSyncConnection } from "../../api/connections";
-import { AlertDot } from "./AlertDot";
+import { AlertDot } from "../../ui/AlertDot";
 import {
   connectionAlert,
   connectionIssues,
@@ -85,6 +85,7 @@ export function ConnectionRow({
   // The icon spins from the click on, not only once the server says so.
   const syncSpins = syncing || sync.isPending || syncAllPending;
   const isError = conn.status === "error";
+  const paused = !conn.providerOn;
   const isPending = conn.status === "pending";
 
   const stop = (fn: () => void) => (e: MouseEvent) => {
@@ -136,7 +137,7 @@ export function ConnectionRow({
           <IconButton
             onClick={stop(() => sync.mutate(conn.id))}
             aria-label={t("settings.connections.syncConnection")}
-            disabled={syncSpins}
+            disabled={syncSpins || paused}
           >
             <RefreshCw className={`size-4 ${syncSpins ? "animate-spin" : ""}`} />
           </IconButton>
@@ -235,7 +236,7 @@ export function ConnectionRow({
             <button
               type="button"
               onClick={stop(() => sync.mutate(conn.id))}
-              disabled={syncSpins}
+              disabled={syncSpins || paused}
               className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-fg-dim"
             >
               <RefreshCw className={`size-3.5 ${syncSpins ? "animate-spin" : ""}`} />
@@ -259,6 +260,9 @@ export function ConnectionRow({
 
   function Summary() {
     const line = "mt-0.5 text-xs truncate";
+    if (paused) {
+      return <p className={`${line} text-fg-faint`}>{t("settings.connections.status.providerOff")}</p>;
+    }
     if (isError) {
       return (
         <p className={`${line} text-red`} title={conn.lastError ?? undefined}>

@@ -5,7 +5,7 @@ import { Surface } from "../../ui/Surface";
 import { ExcludedFootnote, FxAsterisk } from "../../ui/FxNote";
 import { useConnections } from "../../api/connections";
 import { useFxExcludedCount } from "../../api/holdings";
-import { AlertDot } from "../connections/AlertDot";
+import { AlertDot } from "../../ui/AlertDot";
 import { Money } from "../../ui/Money";
 import { MaskedMoney } from "../../ui/MaskedMoney";
 import { MoneyHint } from "../../ui/MoneyHint";

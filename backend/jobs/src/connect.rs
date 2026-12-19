@@ -9,7 +9,7 @@ use gripsou_core::error::CoreError;
 use gripsou_core::logs::error_chain;
 use gripsou_core::provider::{ConnectInit, ProviderError};
 use gripsou_core::repo::connection;
-use gripsou_providers::registry::AccountKind;
+use gripsou_providers::registry::Entry;
 use uuid::Uuid;
 
 use crate::sync::{Trigger, request_sync};
@@ -39,9 +39,9 @@ pub async fn init_connection(
     db: Db,
     deps: &Deps,
     user_id: Uuid,
-    provider: &'static AccountKind,
+    provider: &'static Entry,
 ) -> Result<(Uuid, ConnectInit), ConnectError> {
-    let provider_key = provider.about.key;
+    let provider_key = provider.key();
     let adapter = deps.account(provider_key).ok_or(ConnectError::NoAdapter)?;
 
     let init = adapter.connect().await?;

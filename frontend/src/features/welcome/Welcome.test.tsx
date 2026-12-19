@@ -4,7 +4,7 @@ import { goTo } from "../../lib/navigate";
 import { Welcome } from "./Welcome";
 import { type AuthValue } from "../../auth/context";
 import { DEFAULT_PREFS } from "../../api/wire";
-import type { ApiKeyProvider, MfaStatus, SessionUser } from "../../api/wire";
+import type { MfaStatus, Provider, SessionUser } from "../../api/wire";
 import { ApiError } from "../../api/client";
 import { authValue, renderWithApp, jsonResponse, stubFetch } from "../../test/kit";
 
@@ -29,17 +29,17 @@ let fetchMock: ReturnType<typeof stubFetch>;
 function routes(url: string, init?: RequestInit) {
   const method = init?.method ?? "GET";
   if (url === "/api/providers/enabled") return jsonResponse(server.providers);
-  if (url === "/api/providers") return jsonResponse(server.providers.map((p) => ({ ...p, description: "", enabled: true })));
-  if (url === "/api/settings/api-keys")
+  if (url === "/api/providers")
     return jsonResponse([
-      ...server.providers.map((p): ApiKeyProvider => ({
-        key: p.key, displayName: p.displayName, group: "bank", ready: server.bankReady, returnAddress: "https://g.example/connections/callback",
-        fields: [{ key: "client_id", label: "Client ID", secret: false, value: server.bankReady ? "id" : null }],
+      ...server.providers.map((p): Provider => ({
+        key: p.key, kind: "bank", displayName: p.displayName, description: "", enabled: true, ready: server.bankReady, inUse: server.bankReady,
+        returnAddress: "https://g.example/connections/callback",
+        fields: [{ key: "client_id", label: "Client ID", required: true, secret: false, value: server.bankReady ? "id" : null }],
       })),
       {
-        key: "logos", displayName: "Logos", group: "logos", ready: false, returnAddress: null,
-        fields: [{ key: "client_id", label: "Client ID", secret: false, value: null }],
-      } satisfies ApiKeyProvider,
+        key: "logos", kind: "logos", displayName: "Logos", description: "", enabled: true, ready: false, inUse: false, returnAddress: null,
+        fields: [{ key: "client_id", label: "Client ID", required: true, secret: false, value: null }],
+      } satisfies Provider,
     ]);
   if (url === "/api/auth/mfa/status") return jsonResponse(server.mfa);
   if (url === "/api/auth/mfa/totp/setup") return jsonResponse({ secret: "JBSWY3DPEHPK3PXP", qrSvg: "<svg/>" });
@@ -49,7 +49,7 @@ function routes(url: string, init?: RequestInit) {
     return jsonResponse(server.connections === 0 ? [] : [{
       providerKey: "p1", providerName: "Provider",
       connections: Array.from({ length: server.connections }, (_, i) => ({
-        id: `c${i}`, displayName: `Bank ${i + 1}`, status: server.status ?? "ok", lastSyncAt: null, lastError: null, accounts: [], logo: null,
+        id: `c${i}`, displayName: `Bank ${i + 1}`, status: server.status ?? "ok", providerOn: true, lastSyncAt: null, lastError: null, accounts: [], logo: null,
       })),
     }]);
   if (url === "/api/connections/init" && method === "POST") return jsonResponse({ connectionId: "c9", redirectUrl: null });
@@ -95,13 +95,13 @@ describe("Welcome", () => {
     expect(screen.getByRole("img", { name: "Step 3 of 5" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(screen.getByRole("heading", { name: "Bank logos" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Logos" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Step 3 of 5" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Skip this step" }));
     expect(screen.getByRole("heading", { name: "Connect a bank" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("heading", { name: "Bank logos" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Logos" })).toBeInTheDocument();
   });
 
   it("offers two-factor after the preferences, and can skip it", async () => {
@@ -151,7 +151,7 @@ describe("Welcome", () => {
     renderWelcome();
     expect(screen.getByRole("heading", { name: "Welcome, Alex" })).toBeInTheDocument();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(fetchMock.mock.calls.some(([url]) => url === "/api/settings/api-keys")).toBe(false);
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/providers")).toBe(false);
   });
 
   it("sends an admin back to the bank screen when the bank keys are missing", async () => {

@@ -20,7 +20,7 @@ export const PIECES = [
   "Settings · Connections",
   "Settings · Users",
   "Settings · Server",
-  "API keys",
+  "Providers",
   "Sign-in pages",
   "Errors",
 ] as const;

@@ -9,6 +9,7 @@ import { healthy, type SecurityRow } from "../data/rows.ts";
 import { DAY_MS, EUR_PER_USD, TODAY, isoDay, money, rangeDays } from "../data/util.ts";
 import type { Store } from "../store.ts";
 import { explainedQty, lotBasis, meanBuyPrice } from "./basis.ts";
+import { inUse } from "./providers.ts";
 
 export function lotsOf(store: Store, holdingId: string): Lot[] {
   // The ledger's buys stand for lots the user recorded: in production every lot is manual (Powens sends none).
@@ -187,6 +188,8 @@ export function connections(store: Store): ProviderGroup[] {
     }
     g.connections.push({
       ...conn,
+      providerOn: inUse(store, providerKey),
+      canManage: conn.canManage && inUse(store, providerKey),
       accounts: accs
         .filter((a) => a.connectionId === c.id)
         .map((a) => ({

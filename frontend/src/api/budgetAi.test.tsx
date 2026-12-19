@@ -38,11 +38,11 @@ describe("budget AI client", () => {
     expect(String(url)).toContain("/budget/categorize");
   });
 
-  it("accepts an empty 204 when the admin saves the provider", async () => {
+  it("accepts an empty 204 when the admin saves the model", async () => {
     const fetchMock = stub(null, 204);
     const { result } = renderHook(() => useSetBudgetAiSettings(), appWrapper());
     await expect(
-      result.current.mutateAsync({ provider: "jev", model: null }),
+      result.current.mutateAsync({ model: null }),
     ).resolves.toBeUndefined();
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(String(url)).toContain("/settings/budget-ai");

@@ -7,11 +7,11 @@ import * as portfolio from "./portfolio.ts";
 import * as settings from "./settings.ts";
 import { sync } from "./sync.ts";
 
-export const FOCUS: Piece = "Sign-in pages";
+export const FOCUS: Piece = "Providers";
 
 /** Applied in this order: a state that empties the household wipes what an earlier one added. */
 export const STATES: MockState[] = [
-  ...settings.apiKeys,
+  ...settings.providers,
   ...portfolio.distribution,
   ...portfolio.assetWindow,
   ...portfolio.recordPurchases,

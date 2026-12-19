@@ -98,7 +98,7 @@ export function SettingsConnections() {
       {flow.pickerOpen && <AddConnectionModal onClose={flow.closePicker} />}
       {guideOpen && (
         <Dialog
-          large
+          size="large"
           title={t("connectionGuide.howItWorks")}
           onClose={() => setGuideOpen(false)}
           footer={<Button onClick={() => setGuideOpen(false)}>{t("connectionGuide.gotIt")}</Button>}

@@ -85,7 +85,7 @@ export function CategoryModal({ category, onClose, onDelete }: CategoryModalProp
 
   return (
     <Dialog
-      large
+      size="large"
       busy={busy}
       title={t(category ? "settings.budget.categories.editTitle" : "settings.budget.categories.newTitle")}
       heading={

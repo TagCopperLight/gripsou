@@ -8,8 +8,26 @@ use gripsou_core::provider::{PriceProvider, ProviderError};
 use time::OffsetDateTime;
 use yahoo_finance_api::YahooConnector;
 
+use crate::registry::{About, Entry, Port};
+
 use self::map::map_points;
 use self::search::{Candidate, select_symbol};
+
+pub const PROVIDER: Entry = Entry {
+    about: About {
+        key: "yahoo",
+        display_name: "Yahoo Finance",
+        description: "Daily prices of listed securities, and exchange rates.",
+        fields: &[],
+    },
+    port: Port::Prices(|_, ctx| match YahooPriceProvider::new(ctx.pivot.clone()) {
+        Ok(p) => Some(Box::new(p)),
+        Err(e) => {
+            tracing::error!(error = %gripsou_core::logs::error_chain(&e), "yahoo client failed");
+            None
+        }
+    }),
+};
 
 pub struct YahooPriceProvider {
     connector: YahooConnector,
@@ -27,7 +45,7 @@ impl YahooPriceProvider {
 #[async_trait]
 impl PriceProvider for YahooPriceProvider {
     fn key(&self) -> &str {
-        "yahoo"
+        PROVIDER.about.key
     }
 
     fn supports(&self, instrument: &InstrumentRef) -> bool {

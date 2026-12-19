@@ -1,17 +1,26 @@
-//! Brandfetch logo URLs, built at read time so a change of the client id reaches every logo.
+//! Brandfetch logo URLs. Brandfetch refuses a request without the client id (`client_id_required`).
 
-use gripsou_core::provider_config::{ConfigField, ProviderConfig};
+use gripsou_core::provider::LogoProvider;
+use gripsou_core::provider_config::ConfigField;
 
-use crate::registry::{About, institution_domain};
+use crate::registry::{About, Entry, Port};
 
-pub const ABOUT: About = About {
-    key: "brandfetch",
-    display_name: "Brandfetch",
-    fields: &[ConfigField {
-        key: "client_id",
-        label: "Client ID",
-        secret: false,
-    }],
+pub const PROVIDER: Entry = Entry {
+    about: About {
+        key: "brandfetch",
+        display_name: "Brandfetch",
+        description: "Logos of banks, fund issuers and listed companies.",
+        fields: &[ConfigField {
+            key: "client_id",
+            label: "Client ID",
+            secret: false,
+            required: true,
+        }],
+    },
+    port: Port::Logos(|config, _| {
+        let client_id = config.get(PROVIDER.about.key, "client_id")?.to_string();
+        Some(Box::new(Brandfetch { client_id }))
+    }),
 };
 
 /// Fund brands that start an instrument's name, and their issuer's website. Brandfetch misses many
@@ -45,39 +54,25 @@ fn issuer_domain(name: &str) -> Option<&'static str> {
         .map(|(_, domain)| *domain)
 }
 
-pub struct Logos {
-    client_id: Option<String>,
+pub struct Brandfetch {
+    client_id: String,
 }
 
-impl Logos {
-    pub fn new(config: &ProviderConfig) -> Self {
-        Self {
-            client_id: config.get(ABOUT.key, "client_id").map(str::to_string),
-        }
-    }
-
+impl Brandfetch {
     fn url(&self, path: &str) -> String {
-        let base = format!("https://cdn.brandfetch.io/{path}/fallback/404/theme/light");
-        match &self.client_id {
-            Some(c) => format!("{base}?c={c}"),
-            None => base,
-        }
+        format!(
+            "https://cdn.brandfetch.io/{path}/fallback/404/theme/light?c={}",
+            self.client_id
+        )
+    }
+}
+
+impl LogoProvider for Brandfetch {
+    fn domain(&self, domain: &str) -> Option<String> {
+        Some(self.url(domain))
     }
 
-    pub fn institution(&self, provider_key: &str, institution_key: Option<&str>) -> Option<String> {
-        institution_domain(provider_key, institution_key?).map(|d| self.url(d))
-    }
-
-    pub fn instrument(
-        &self,
-        kind: &str,
-        name: &str,
-        isin: Option<&str>,
-        symbol: Option<&str>,
-    ) -> Option<String> {
-        if kind == "cash" {
-            return None;
-        }
+    fn instrument(&self, name: &str, isin: Option<&str>, symbol: Option<&str>) -> Option<String> {
         let path = match (issuer_domain(name), isin, symbol) {
             (Some(domain), _, _) => domain.to_string(),
             (None, Some(isin), _) => format!("isin/{isin}"),
@@ -92,34 +87,34 @@ impl Logos {
 mod tests {
     use super::*;
 
-    fn logos(client_id: Option<&str>) -> Logos {
-        let mut c = ProviderConfig::default();
-        c.set("brandfetch", "client_id", client_id.map(str::to_string));
-        Logos::new(&c)
+    fn brandfetch() -> Brandfetch {
+        Brandfetch {
+            client_id: "cid".into(),
+        }
     }
 
     #[test]
     fn instrument_logo_prefers_issuer_then_isin_then_ticker() {
-        let l = logos(None);
+        let l = brandfetch();
         assert_eq!(
             l.instrument(
-                "equity",
                 "AMUNDI PEA MONDE MSCI WORLD UCITS ETF ACC",
                 Some("FR001400U5Q4"),
                 None
             ),
-            Some("https://cdn.brandfetch.io/amundi.com/fallback/404/theme/light".into())
+            Some("https://cdn.brandfetch.io/amundi.com/fallback/404/theme/light?c=cid".into())
         );
         assert_eq!(
-            l.instrument("equity", "Apple Inc.", Some("US0378331005"), Some("AAPL")),
-            Some("https://cdn.brandfetch.io/isin/US0378331005/fallback/404/theme/light".into())
+            l.instrument("Apple Inc.", Some("US0378331005"), Some("AAPL")),
+            Some(
+                "https://cdn.brandfetch.io/isin/US0378331005/fallback/404/theme/light?c=cid".into()
+            )
         );
         assert_eq!(
-            l.instrument("equity", "Apple Inc.", None, Some("AAPL")),
-            Some("https://cdn.brandfetch.io/ticker/AAPL/fallback/404/theme/light".into())
+            l.instrument("Apple Inc.", None, Some("AAPL")),
+            Some("https://cdn.brandfetch.io/ticker/AAPL/fallback/404/theme/light?c=cid".into())
         );
-        assert_eq!(l.instrument("cash", "Euro", None, Some("EUR")), None);
-        assert_eq!(l.instrument("equity", "Apple Inc.", None, None), None);
+        assert_eq!(l.instrument("Apple Inc.", None, None), None);
     }
 
     #[test]
@@ -140,7 +135,14 @@ mod tests {
 
     #[test]
     fn institution_logo_uses_its_providers_domain_and_the_client_id() {
-        let l = logos(Some("cid"));
+        let mut c = gripsou_core::provider_config::ProviderConfig::default();
+        c.set("brandfetch", "client_id", Some("cid".into()));
+        let ctx = crate::registry::Context {
+            public_url: "https://g.example".into(),
+            pivot: "EUR".into(),
+        };
+        let p = crate::registry::Providers::build(c, Default::default(), &ctx);
+        let l = p.logos();
         assert_eq!(
             l.institution("powens", Some("07d76adf-ae35-5b38-aca8-67aafba13169")),
             Some("https://cdn.brandfetch.io/boursorama.com/fallback/404/theme/light?c=cid".into())
@@ -151,5 +153,6 @@ mod tests {
             l.institution("other", Some("07d76adf-ae35-5b38-aca8-67aafba13169")),
             None
         );
+        assert_eq!(l.instrument("cash", "Euro", None, Some("EUR")), None);
     }
 }

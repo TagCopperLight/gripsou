@@ -68,7 +68,9 @@ async fn fetch_reporting_rate(
     user_id: Uuid,
     currency: &str,
 ) -> Result<(), ApiError> {
-    let fetch = gripsou_core::price_sync::ensure_fx_rate(pool, &jobs.prices, &jobs.pivot, currency);
+    let providers = jobs.providers();
+    let fetch =
+        gripsou_core::price_sync::ensure_fx_rate(pool, providers.prices(), jobs.pivot(), currency);
     if let Ok(ready) = tokio::time::timeout(RATE_FETCH_LIMIT, fetch).await
         && ready?
     {
@@ -103,8 +105,12 @@ mod tests {
         let serde_json::Value::Object(patch) = patch else {
             panic!("a patch is an object")
         };
-        let mut deps = gripsou_jobs::testing::deps();
-        deps.prices = vec![Box::new(gripsou_core::testkit::FixedRateProvider { rate })];
+        let deps = gripsou_jobs::testing::deps();
+        deps.set_test_providers(|p| {
+            p.with_prices(vec![Box::new(gripsou_core::testkit::FixedRateProvider {
+                rate,
+            })])
+        });
         update_prefs(
             State(pool.clone()),
             State(std::sync::Arc::new(deps)),

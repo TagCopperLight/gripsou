@@ -316,7 +316,13 @@
         "notSetUp": "Not set up",
         "off": "Off"
       },
-      "useProvider": "Connect banks through {{name}}",
+      "use": {
+        "bank": "Connect banks through {{name}}",
+        "prices": "Get prices from {{name}}",
+        "composition": "Get fund breakdowns from {{name}}",
+        "logos": "Show logos from {{name}}",
+        "categorize": "Categorise with {{name}}"
+      },
       "copyAddress": "Copy the address",
       "realtime": "Real-time sync",
       "bank": {
@@ -328,8 +334,8 @@
         "what": "Sorts transactions into budget categories. Each user still chooses to turn it on."
       },
       "logos": {
-        "title": "Bank logos",
-        "what": "Shows each bank's logo. Without a key, some logos may not load."
+        "title": "Logos",
+        "what": "Shows the logos of banks, fund issuers and companies."
       },
       "guide": {
         "powens": {
@@ -340,7 +346,7 @@
         },
         "jev": {
           "account": "Sign in to the <a>TypeSafe console</a> and create an API key.",
-          "paste": "Paste it below, then pick the provider and its model."
+          "paste": "Paste it below, turn JEV on, then pick its model."
         },
         "brandfetch": {
           "account": "Create a free account on the <a>Brandfetch developer portal</a>.",
@@ -529,24 +535,28 @@
       "title": "Server",
       "about": "About",
       "version": "Version",
-      "apiKeys": {
-        "title": "API keys",
+      "providers": {
+        "title": "Providers",
+        "kinds": {
+          "bank": "Bank accounts",
+          "prices": "Prices and exchange rates",
+          "composition": "Fund breakdown",
+          "logos": "Logos",
+          "categorize": "AI categorisation"
+        },
+        "configure": "Set up {{name}}",
+        "needsKeys": "Needs its keys",
         "replace": "Replace",
         "remove": "Remove {{name}}",
         "saved": "Saved",
         "notSet": "Not set",
         "savedToast": "Key saved",
         "removedToast": "Key removed",
-        "saveError": "Couldn't save the key"
+        "saveError": "Couldn't save the key",
+        "switchError": "Couldn't switch the provider"
       },
-      "providers": "Data providers",
-      "providersHint": "Services used to fetch banking and brokerage data. Enable those you have API credentials for.",
-      "budgetAi": "AI categorisation",
-      "budgetAiHint": "Provider used to categorise transactions. A provider is listed only when its API key is set under API keys.",
-      "budgetAiProvider": "Provider",
       "budgetAiModel": "Model",
       "budgetAiModelsError": "The provider's model list could not be loaded; type the model's name.",
-      "budgetAiOff": "off",
       "budgetAiCost": "AI categorisation cost",
       "budgetAiCostHint": "Prices per million tokens, in US dollars (USD). Enter the rates listed on your provider's pricing page.",
       "budgetAiCostModel": "Model",
@@ -583,7 +593,8 @@
         "syncing": "Syncing…",
         "awaiting": "Waiting for bank sync…",
         "error": "Sync failed",
-        "pending": "Connecting…"
+        "pending": "Connecting…",
+        "providerOff": "Paused: its provider is turned off"
       },
       "pickProvider": "Choose a provider",
       "noProviders": "No data providers are enabled. Ask your administrator to enable one.",

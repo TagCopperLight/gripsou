@@ -1,42 +1,39 @@
-import type { ApiKeyProvider, KeyGroup, Provider } from "../../api/wire";
+import type { Provider, ProviderKind } from "../../api/wire";
 import { POWENS_KEY } from "../../lib/powens";
-
-const KEY_GROUPS: readonly KeyGroup[] = ["bank", "categorize", "logos"];
+import { groupByKind } from "../../lib/providers";
 
 export type ServerPart = "keys" | "realtime";
 
-export function serverParts(group: KeyGroup, keys: ApiKeyProvider[]): ServerPart[] {
-  const realtime = keys.some((k) => k.group === group && realtimeField(k) !== undefined);
+export function serverParts(kind: ProviderKind, providers: Provider[]): ServerPart[] {
+  const realtime = providers.some((p) => p.kind === kind && realtimeField(p) !== undefined);
   return realtime ? ["keys", "realtime"] : ["keys"];
 }
 
-export function realtimeSet(group: KeyGroup, keys: ApiKeyProvider[]): boolean {
-  return keys.some((k) => {
-    const f = k.group === group ? realtimeField(k) : undefined;
+export function realtimeSet(kind: ProviderKind, providers: Provider[]): boolean {
+  return providers.some((p) => {
+    const f = p.kind === kind ? realtimeField(p) : undefined;
     return f !== undefined && (f.secret ? f.set : f.value !== null);
   });
 }
 
-export function realtimeField(provider: ApiKeyProvider) {
+export function realtimeField(provider: Provider) {
   const field = KEY_GUIDES[provider.key]?.realtime?.field;
   return provider.fields.find((f) => f.key === field);
 }
 
-export function serverGroups(keys: ApiKeyProvider[]): KeyGroup[] {
-  return KEY_GROUPS.filter((group) => keys.some((k) => k.group === group));
+/** The kinds with a provider that has keys to set, in the server's order. */
+export function serverKinds(providers: Provider[]): ProviderKind[] {
+  return groupByKind(providers)
+    .filter((g) => g.providers.some((p) => p.fields.length > 0))
+    .map((g) => g.kind);
 }
 
 export type GroupState = "ready" | "notSetUp" | "off";
 
-/** Only bank providers can be turned off (Settings, Server, Data providers). */
-function turnedOn(key: ApiKeyProvider, providers: Provider[]): boolean {
-  return key.group !== "bank" || providers.some((p) => p.key === key.key && p.enabled);
-}
-
-export function groupState(group: KeyGroup, keys: ApiKeyProvider[], providers: Provider[]): GroupState {
-  const members = keys.filter((k) => k.group === group);
-  if (members.some((k) => k.ready && turnedOn(k, providers))) return "ready";
-  return members.every((k) => !turnedOn(k, providers)) ? "off" : "notSetUp";
+export function groupState(kind: ProviderKind, providers: Provider[]): GroupState {
+  const members = providers.filter((p) => p.kind === kind);
+  if (members.some((p) => p.inUse)) return "ready";
+  return members.every((p) => !p.enabled) ? "off" : "notSetUp";
 }
 
 /** An `<a>` in a step goes to `link`; the field only real-time sync needs sits on its own screen. */
