@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select count(*) as \"n!\"\n        from transaction t\n        join account a    on a.id = t.account_id\n        join connection c on c.id = a.connection_id\n        left join budget_category bc on bc.id = t.budget_category_id\n        where c.user_id = $1\n          and not budget_investment_leg(t.type)\n          and t.category_source = 'ai'\n          and t.category_reviewed_at is null\n          and budget_needs_review(\n              t.category_source, t.category_reviewed_at,\n              t.category_confidence, bc.kind, $2\n          )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3a5d24d11519dc12e27f670f6013fc7df46f21224e8222c59c0f99d69a41ade5"
+}

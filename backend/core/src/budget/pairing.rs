@@ -7,15 +7,16 @@ use uuid::Uuid;
 use crate::budget::vocab::{CategoryKind, CategorySource, SystemKey};
 use crate::db::UserWriteTx;
 use crate::error::CoreError;
+use crate::pg_decimal::PgDecimal;
 
 const WINDOW_DAYS: i64 = 5;
 
+#[derive(Clone, Copy)]
 struct Candidate {
     id: Uuid,
     account_id: Uuid,
     day: NaiveDate,
     amount: Decimal,
-    currency: String,
 }
 
 fn interchangeable(a: &Candidate, b: &Candidate) -> bool {
@@ -29,25 +30,20 @@ pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, 
         select t.id          as "id!",
                t.account_id  as "account_id!",
                t.spent_on    as "day!",
-               t.amount      as "amount!",
+               t.amount      as "amount!: PgDecimal",
                a.currency    as "currency!",
                t.transfer_pair_id
-        -- The cash leg of a buy/sell is the lot's record and mirrors across a broker's accounts: pairing those
-        -- copies would mean nothing.
-        from budget_transactions($1) t
-        join account a on a.id = t.account_id
-        left join budget_category c on c.id = t.budget_category_id
-        where t.amount <> 0
+        from transaction t
+        join account a    on a.id = t.account_id
+        join connection c on c.id = a.connection_id
+        left join budget_category bc on bc.id = t.budget_category_id
+        where c.user_id = $1
+          and not budget_investment_leg(t.type)
+          and t.amount <> 0
           and (
-              -- A transfer whose category pairing may still decide: empty, an unreviewed AI guess, or filed by pairing.
-              --
-              -- Only transfers: other types matched on amount and date alone pair coincidences, and their ties block
-              -- good pairs.
               (t.type = 'transfer'
                and not budget_user_chose(t.category_source, t.category_reviewed_at))
-              -- Any row already in a neutral category: pairing it hides nothing that was counted. This catches a real
-              -- transfer the provider labels a deposit or card payment, once the user has filed it.
-              or c.kind = $2
+              or bc.kind = $2
           )
         order by t.spent_on
         "#,
@@ -57,31 +53,50 @@ pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, 
     .fetch_all(&mut **tx)
     .await?;
 
-    let current: HashMap<Uuid, Option<Uuid>> =
-        rows.iter().map(|r| (r.id, r.transfer_pair_id)).collect();
-    let mut candidates: Vec<Candidate> = rows
-        .into_iter()
-        .map(|r| Candidate {
-            id: r.id,
-            account_id: r.account_id,
-            day: r.day,
-            amount: r.amount,
-            currency: r.currency,
-        })
-        .collect();
+    let mut current: HashMap<Uuid, Option<Uuid>> = HashMap::with_capacity(rows.len());
+    let mut cur_ids: HashMap<String, u16> = HashMap::with_capacity(8);
+    let mut grouped: HashMap<(u16, Decimal), Vec<Candidate>> = HashMap::new();
 
-    let mut pairs: Vec<(Uuid, Uuid)> = vec![];
-    loop {
-        let mut round = nearest_pairs(&candidates);
-        if round.is_empty() {
-            round = forced_pairs(&candidates);
+    for r in rows {
+        current.insert(r.id, r.transfer_pair_id);
+        let cur_id = if let Some(&cid) = cur_ids.get(&r.currency) {
+            cid
+        } else {
+            let cid = cur_ids.len() as u16;
+            cur_ids.insert(r.currency, cid);
+            cid
+        };
+        let amt = r.amount.0;
+        grouped
+            .entry((cur_id, amt.abs()))
+            .or_default()
+            .push(Candidate {
+                id: r.id,
+                account_id: r.account_id,
+                day: r.day,
+                amount: amt,
+            });
+    }
+
+    let mut pairs: Vec<(Uuid, Uuid)> = Vec::new();
+    for mut group in grouped.into_values() {
+        let has_out = group.iter().any(|c| c.amount < Decimal::ZERO);
+        let has_in = group.iter().any(|c| c.amount > Decimal::ZERO);
+        if !has_out || !has_in {
+            continue;
         }
-        if round.is_empty() {
-            break;
+        loop {
+            let mut round = nearest_pairs_in_group(&group);
+            if round.is_empty() {
+                round = forced_pairs_in_group(&group);
+            }
+            if round.is_empty() {
+                break;
+            }
+            let taken: HashSet<Uuid> = round.iter().flat_map(|&(o, i)| [o, i]).collect();
+            group.retain(|c| !taken.contains(&c.id));
+            pairs.extend(round);
         }
-        let taken: HashSet<Uuid> = round.iter().flat_map(|&(o, i)| [o, i]).collect();
-        candidates.retain(|c| !taken.contains(&c.id));
-        pairs.extend(round);
     }
 
     let links: Vec<(Uuid, Uuid)> = pairs.iter().flat_map(|&(o, i)| [(o, i), (i, o)]).collect();
@@ -95,7 +110,11 @@ pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, 
                                          then null else t.budget_category_id end,
                category_source = case when t.category_source = $3
                                       then null else t.category_source end
-         where t.id in (select id from user_transactions($1))
+         where t.account_id in (
+                   select a.id from account a
+                   join connection c on c.id = a.connection_id
+                   where c.user_id = $1
+               )
            and t.transfer_pair_id is not null
            and not (t.id = any($2))
         "#,
@@ -144,130 +163,125 @@ pub async fn pair_internal_transfers(tx: &mut UserWriteTx<'_>) -> Result<usize, 
     Ok(ids.len() / 2)
 }
 
-fn groups(candidates: &[Candidate]) -> impl Iterator<Item = Vec<&Candidate>> {
-    let mut groups: HashMap<(&str, Decimal), Vec<&Candidate>> = HashMap::new();
-    for c in candidates {
-        groups
-            .entry((c.currency.as_str(), c.amount.abs()))
-            .or_default()
-            .push(c);
-    }
-    groups.into_values()
-}
-
-fn nearest_pairs(candidates: &[Candidate]) -> Vec<(Uuid, Uuid)> {
-    let mut pairs: Vec<(Uuid, Uuid)> = vec![];
-    for group in groups(candidates) {
-        let outs: Vec<&&Candidate> = group.iter().filter(|c| c.amount < Decimal::ZERO).collect();
-        let ins: Vec<&&Candidate> = group.iter().filter(|c| c.amount > Decimal::ZERO).collect();
-
-        let nearest =
-            |from: &Candidate, own: &[&&Candidate], others: &[&&Candidate]| -> Option<Uuid> {
-                let mut best: Option<(i64, &Candidate)> = None;
-                let mut tied = false;
-                let mut tie_size = 0usize;
-                for other in others {
-                    if other.account_id == from.account_id {
-                        continue;
-                    }
-                    let gap = (other.day - from.day).num_days().abs();
-                    if gap > WINDOW_DAYS {
-                        continue;
-                    }
-                    match best {
-                        None => {
-                            best = Some((gap, other));
-                            tie_size = 1;
-                        }
-                        Some((best_gap, _)) if gap < best_gap => {
-                            best = Some((gap, other));
-                            tied = false;
-                            tie_size = 1;
-                        }
-                        Some((best_gap, current)) if gap == best_gap => {
-                            if !interchangeable(current, other) {
-                                tied = true;
-                            } else {
-                                tie_size += 1;
-                                if other.id < current.id {
-                                    best = Some((gap, other));
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                if tied {
-                    return None;
-                }
-                if tie_size > 1 {
-                    let near = best.map(|(_, c)| c.day).unwrap_or(from.day);
-                    let twins = own
-                        .iter()
-                        .filter(|c| {
-                            interchangeable(from, c)
-                                && (c.day - near).num_days().abs() <= WINDOW_DAYS
-                        })
-                        .count();
-                    if twins != tie_size {
-                        return None;
-                    }
-                }
-                best.map(|(_, c)| c.id)
-            };
-
-        let out_choice: HashMap<Uuid, Uuid> = outs
-            .iter()
-            .filter_map(|o| nearest(o, &outs, &ins).map(|pick| (o.id, pick)))
-            .collect();
-        let in_choice: HashMap<Uuid, Uuid> = ins
-            .iter()
-            .filter_map(|i| nearest(i, &ins, &outs).map(|pick| (i.id, pick)))
-            .collect();
-
-        for (out_id, in_id) in out_choice {
-            if in_choice.get(&in_id) == Some(&out_id) {
-                pairs.push((out_id, in_id));
-            }
-        }
+fn nearest_pairs_in_group(group: &[Candidate]) -> Vec<(Uuid, Uuid)> {
+    let outs: Vec<&Candidate> = group.iter().filter(|c| c.amount < Decimal::ZERO).collect();
+    let ins: Vec<&Candidate> = group.iter().filter(|c| c.amount > Decimal::ZERO).collect();
+    if outs.is_empty() || ins.is_empty() {
+        return Vec::new();
     }
 
-    pairs
-}
-
-fn forced_pairs(candidates: &[Candidate]) -> Vec<(Uuid, Uuid)> {
-    let mut pairs = vec![];
-    for group in groups(candidates) {
-        let mut outs: Vec<Vec<&Candidate>> = vec![];
-        let mut ins: Vec<Vec<&Candidate>> = vec![];
-        let mut by_key: HashMap<(bool, Uuid, NaiveDate), usize> = HashMap::new();
-        for c in group {
-            let side = if c.amount < Decimal::ZERO {
-                &mut outs
-            } else {
-                &mut ins
-            };
-            let slot = *by_key
-                .entry((c.amount < Decimal::ZERO, c.account_id, c.day))
-                .or_insert_with(|| {
-                    side.push(vec![]);
-                    side.len() - 1
-                });
-            side[slot].push(c);
-        }
-        for node in outs.iter_mut().chain(ins.iter_mut()) {
-            node.sort_by_key(|c| c.id);
-        }
-
-        for reach in 0..=WINDOW_DAYS {
-            let found = forced_in_group(&outs, &ins, reach);
-            if !found.is_empty() {
-                pairs.extend(found);
+    let nearest = |from: &Candidate, own: &[&Candidate], others: &[&Candidate]| -> Option<Uuid> {
+        let mut best: Option<(i64, &Candidate)> = None;
+        let mut tied = false;
+        let mut tie_size = 0usize;
+        let lo_day = from.day - chrono::Duration::days(WINDOW_DAYS);
+        let hi_day = from.day + chrono::Duration::days(WINDOW_DAYS);
+        let start = others.partition_point(|o| o.day < lo_day);
+        for other in &others[start..] {
+            if other.day > hi_day {
                 break;
             }
+            if other.account_id == from.account_id {
+                continue;
+            }
+            let gap = (other.day - from.day).num_days().abs();
+            match best {
+                None => {
+                    best = Some((gap, other));
+                    tie_size = 1;
+                }
+                Some((best_gap, _)) if gap < best_gap => {
+                    best = Some((gap, other));
+                    tied = false;
+                    tie_size = 1;
+                }
+                Some((best_gap, current)) if gap == best_gap => {
+                    if !interchangeable(current, other) {
+                        tied = true;
+                    } else {
+                        tie_size += 1;
+                        if other.id < current.id {
+                            best = Some((gap, other));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if tied {
+            return None;
+        }
+        if tie_size > 1 {
+            let near = best.map(|(_, c)| c.day).unwrap_or(from.day);
+            let near_lo = near - chrono::Duration::days(WINDOW_DAYS);
+            let near_hi = near + chrono::Duration::days(WINDOW_DAYS);
+            let own_start = own.partition_point(|c| c.day < near_lo);
+            let mut twins = 0usize;
+            for c in &own[own_start..] {
+                if c.day > near_hi {
+                    break;
+                }
+                if interchangeable(from, c) {
+                    twins += 1;
+                }
+            }
+            if twins != tie_size {
+                return None;
+            }
+        }
+        best.map(|(_, c)| c.id)
+    };
+
+    let out_choice: HashMap<Uuid, Uuid> = outs
+        .iter()
+        .filter_map(|o| nearest(o, &outs, &ins).map(|pick| (o.id, pick)))
+        .collect();
+    let in_choice: HashMap<Uuid, Uuid> = ins
+        .iter()
+        .filter_map(|i| nearest(i, &ins, &outs).map(|pick| (i.id, pick)))
+        .collect();
+
+    let mut pairs: Vec<(Uuid, Uuid)> = Vec::new();
+    for (out_id, in_id) in out_choice {
+        if in_choice.get(&in_id) == Some(&out_id) {
+            pairs.push((out_id, in_id));
         }
     }
     pairs
+}
+
+fn forced_pairs_in_group(group: &[Candidate]) -> Vec<(Uuid, Uuid)> {
+    let mut outs: Vec<Vec<&Candidate>> = Vec::new();
+    let mut ins: Vec<Vec<&Candidate>> = Vec::new();
+    let mut by_key: HashMap<(bool, Uuid, NaiveDate), usize> = HashMap::new();
+    for c in group {
+        let side = if c.amount < Decimal::ZERO {
+            &mut outs
+        } else {
+            &mut ins
+        };
+        let slot = *by_key
+            .entry((c.amount < Decimal::ZERO, c.account_id, c.day))
+            .or_insert_with(|| {
+                side.push(Vec::new());
+                side.len() - 1
+            });
+        side[slot].push(c);
+    }
+    if outs.is_empty() || ins.is_empty() {
+        return Vec::new();
+    }
+    for node in outs.iter_mut().chain(ins.iter_mut()) {
+        node.sort_by_key(|c| c.id);
+    }
+
+    for reach in 0..=WINDOW_DAYS {
+        let found = forced_in_group(&outs, &ins, reach);
+        if !found.is_empty() {
+            return found;
+        }
+    }
+    Vec::new()
 }
 
 fn forced_in_group(
@@ -304,7 +318,7 @@ fn forced_in_group(
             .push((o, i));
     }
 
-    let mut pairs = vec![];
+    let mut pairs = Vec::new();
     for cluster_links in clusters.into_values() {
         let mut out_nodes: Vec<usize> = cluster_links.iter().map(|l| l.0).collect();
         let mut in_nodes: Vec<usize> = cluster_links.iter().map(|l| l.1).collect();

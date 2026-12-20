@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select l.acquired_on    as \"acquired_on!\",\n               (l.side = 'buy') as \"is_buy!\",\n               l.quantity       as \"quantity!: PgDecimal\",\n               l.unit_price     as \"unit_price!: PgDecimal\",\n               l.fee            as \"fee!: PgDecimal\"\n        from lot l\n        where l.holding_id = $1\n        order by l.acquired_on\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "acquired_on!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "acquired_on"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "is_buy!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "quantity!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "quantity"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "unit_price!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "unit_price"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "fee!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "fee"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "035b7fe1a6253a74496303d704164ee0cf167d44e4b541baadb67d12b79bae92"
+}

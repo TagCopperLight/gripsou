@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with meta as materialized (\n            select (select s.base_currency from app_settings s where s.id = 1) as base_currency,\n                   u.currency as reporting_currency\n            from users u\n            where u.id = $1\n        ),\n        raw as (\n            select case\n                       when coalesce(a.currency = m.reporting_currency and a.currency = m.base_currency, false) then\n                           case $5::smallint\n                               when 1 then date_trunc('month', t.spent_on)::date\n                               when 2 then $2\n                               else t.spent_on\n                           end\n                       else t.spent_on\n                   end as bucket_day,\n                   not coalesce(a.currency = m.reporting_currency and a.currency = m.base_currency, false) as needs_fx,\n                   a.currency as account_currency,\n                   case when budget_orphan_transfer(t.category_source, t.transfer_pair_id) then null\n                        else t.budget_category_id end as category_id,\n                   case when budget_orphan_transfer(t.category_source, t.transfer_pair_id) then null\n                        else bc.kind end as category_kind,\n                   case when t.budget_category_id is null\n                             or budget_orphan_transfer(t.category_source, t.transfer_pair_id)\n                        then sign(t.amount)::smallint\n                        else 0::smallint end as uncategorised_sign,\n                   t.amount\n            from transaction t\n            cross join meta m\n            join account a    on a.id = t.account_id\n            join connection c on c.id = a.connection_id\n            left join budget_category bc on bc.id = t.budget_category_id\n            where c.user_id = $1\n              and not budget_investment_leg(t.type)\n              and t.spent_on between $2 and $3\n              and t.transfer_pair_id is null\n              and (\n                  budget_orphan_transfer(t.category_source, t.transfer_pair_id)\n                  or bc.kind is distinct from $4\n              )\n        ),\n        by_day as (\n            select needs_fx, bucket_day, account_currency, category_id, category_kind,\n                   uncategorised_sign, coalesce(sum(amount), 0) as amount, count(*) as txn_count\n            from raw\n            group by needs_fx, bucket_day, account_currency, category_id, category_kind, uncategorised_sign\n        )\n        select needs_fx as \"needs_fx!\",\n               account_currency as \"account_currency!\",\n               category_id as \"category_id?\",\n               category_kind as \"category_kind?: CategoryKind\",\n               uncategorised_sign as \"uncategorised_sign!\",\n               array_agg(bucket_day) as \"days!: PgDateVec\",\n               array_agg(amount) as \"amounts!: PgDecimalVec\",\n               array_agg(txn_count) as \"counts!\"\n        from by_day\n        group by needs_fx, account_currency, category_id, category_kind, uncategorised_sign\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "needs_fx!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "account_currency!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "category_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "category_kind?: CategoryKind",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "uncategorised_sign!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "days!: PgDateVec",
+        "type_info": "DateArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "amounts!: PgDecimalVec",
+        "type_info": "NumericArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "counts!",
+        "type_info": "Int8Array",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date",
+        "Text",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "09056cf53fee208d0cc23d9758a7a5919fc9c59c806f5247429f7a597effd639"
+}

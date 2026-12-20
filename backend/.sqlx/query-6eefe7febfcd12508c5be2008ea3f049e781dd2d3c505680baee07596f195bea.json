@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with accts as materialized (\n            select a.id, a.currency, account_trusts_booked_on(a.id) as trust_booked_on\n            from account a\n            join connection c on c.id = a.connection_id\n            where c.user_id = $1\n        ),\n        scope as materialized (\n            select h.id as holding_id, h.account_id,\n                   i.kind = 'cash' as is_cash,\n                   i.currency = a.currency as is_account_currency,\n                   a.trust_booked_on\n            from holding h\n            join accts a      on a.id = h.account_id\n            join instrument i on i.id = h.instrument_id\n        ),\n        manual_accts as materialized (\n            select distinct t.account_id\n            from transaction t\n            join accts a on a.id = t.account_id\n            where t.external_id is null\n        ),\n        prehistory as materialized (\n            select s.holding_id, s.account_id, ps.day as provider_start\n            from scope s\n            join manual_accts ma on ma.account_id = s.account_id\n            cross join lateral (\n                select min(txn_day(s.trust_booked_on, t.booked_on, t.spent_on)) as day\n                from transaction t\n                where t.account_id = s.account_id and t.external_id is not null\n            ) ps\n            where s.is_cash\n              and s.is_account_currency\n              and exists (\n                  select 1 from transaction t\n                  where t.account_id = s.account_id\n                    and t.external_id is null\n                    and txn_day(s.trust_booked_on, t.booked_on, t.spent_on) < ps.day\n              )\n        ),\n        daily as (\n            select holding_id, day, sum(delta) as delta\n            from (\n                select s.holding_id,\n                       txn_day(s.trust_booked_on, t.booked_on, t.spent_on) as day,\n                       sum(t.amount) as delta\n                from scope s\n                join transaction t on t.account_id = s.account_id\n                where s.is_cash\n                  and s.is_account_currency\n                group by s.holding_id, txn_day(s.trust_booked_on, t.booked_on, t.spent_on)\n\n                union all\n\n                select p.holding_id,\n                       l.acquired_on as day,\n                       sum(lot_cash_amount(l.side, l.quantity, l.unit_price, l.fee)) as delta\n                from prehistory p\n                join holding h    on h.account_id = p.account_id\n                join instrument i on i.id = h.instrument_id\n                join account a    on a.id = p.account_id\n                join lot l        on l.holding_id = h.id\n                where i.kind <> 'cash'\n                  and i.currency = a.currency\n                  and l.acquired_on < p.provider_start\n                group by p.holding_id, l.acquired_on\n\n                union all\n\n                select l.holding_id,\n                       l.acquired_on as day,\n                       sum(case when l.side = 'buy' then l.quantity else -l.quantity end) as delta\n                from scope s\n                join lot l on l.holding_id = s.holding_id\n                where not s.is_cash\n                group by l.holding_id, l.acquired_on\n            ) m\n            group by holding_id, day\n        )\n        select holding_id as \"holding_id!\",\n               array_agg(day) as \"days!: PgDateVec\",\n               array_agg(delta) as \"deltas!: PgDecimalVec\"\n        from (\n            select holding_id, day, delta\n            from daily\n            order by holding_id, day\n        ) s\n        group by holding_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "days!: PgDateVec",
+        "type_info": "DateArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "deltas!: PgDecimalVec",
+        "type_info": "NumericArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6eefe7febfcd12508c5be2008ea3f049e781dd2d3c505680baee07596f195bea"
+}

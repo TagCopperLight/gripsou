@@ -5,8 +5,10 @@ use rust_decimal::{Decimal, RoundingStrategy};
 use uuid::Uuid;
 
 use crate::error::CoreError;
+use crate::pg_decimal::PgDecimal;
 use crate::repo::holding::{OwnedHolding, owned_holding};
 use crate::repo::lot::{LOT_DECIMAL_PLACES, LotSide};
+use crate::valuation::{self, fx_convert};
 
 #[derive(Debug, Clone)]
 pub struct Candidate {
@@ -76,18 +78,23 @@ async fn account_jumps(
     user_id: Uuid,
     holding: &OwnedHolding,
 ) -> Result<Vec<Jump>, CoreError> {
-    let rows = sqlx::query!(
+    let jumps_fut = sqlx::query!(
         r#"
-        with snaps as (
-            select h.id as holding_id, h.instrument_id, s.as_of, s.quantity,
+        with today as materialized (select user_today($2) as d),
+        sec_holdings as materialized (
+            select h.id as holding_id, h.instrument_id, h.quantity
+            from holding h
+            join instrument i on i.id = h.instrument_id
+            where h.account_id = $1 and i.kind <> 'cash'
+        ),
+        snaps as materialized (
+            select sh.holding_id, sh.instrument_id, s.as_of, s.quantity,
                    lag(s.quantity) over w as prev_qty,
                    lag(s.as_of)    over w as prev_day,
                    row_number()    over w as rn
-            from holding h
-            join instrument i       on i.id = h.instrument_id and i.kind <> 'cash'
-            join holding_snapshot s on s.holding_id = h.id
-            where h.account_id = $1
-            window w as (partition by h.id order by s.as_of)
+            from sec_holdings sh
+            join holding_snapshot s on s.holding_id = sh.holding_id
+            window w as (partition by sh.holding_id order by s.as_of)
         ),
         jumps as (
             select holding_id, instrument_id, as_of as day, prev_day,
@@ -105,74 +112,156 @@ async fn account_jumps(
             ) w
             where sn.rn = 1 and sn.quantity <> 0 and w.prev_day is not null
         ),
-        open_jumps as (
-            select j.holding_id, j.instrument_id, j.day, j.dq,
-                   least(j.prev_day + 1, j.day - 3) as win_from,
-                   j.day + 3 as win_to,
-                   b.explained_qty <> h.quantity
+        lot_explained as materialized (
+            select l.holding_id,
+                   coalesce(
+                       sum(case when l.side = 'buy' then l.quantity else -l.quantity end)
+                           filter (where l.acquired_on <= t.d),
+                       0
+                   ) as explained_qty
+            from lot l
+            cross join today t
+            where l.holding_id in (select holding_id from sec_holdings)
+            group by l.holding_id
+        )
+        select j.holding_id as "holding_id!",
+               j.instrument_id as "instrument_id!",
+               j.day as "day!",
+               j.dq as "dq!: PgDecimal",
+               least(j.prev_day + 1, j.day - 3) as "win_from!",
+               (j.day + 3) as "win_to!",
+               (
+                   coalesce(le.explained_qty, 0) <> sh.quantity
                    and not exists (
                        select 1 from lot l
                        where l.holding_id = j.holding_id
                          and l.side = case when j.dq > 0 then 'buy' else 'sell' end
                          and l.acquired_on between least(j.prev_day + 1, j.day - 3)
                                                and j.day + 3
-                   ) as "open"
-            from jumps j
-            join holding h on h.id = j.holding_id
-            join lateral lot_basis(array[h.id], array[user_today($3)]) b on true
-        )
-        select oj.holding_id as "holding_id!", oj.day as "day!", oj.dq as "dq!", oj."open" as "open!",
-               c.id as "txn_id?", c.day as "txn_day?", c.amount as "amount?"
-        from open_jumps oj
-        -- Matched on the execution day (`spent_on`), not the cash settlement day: that is the
-        -- lot's date and the day whose price the amount reflects.
-        left join lateral (
-            select t.id, t.spent_on as day, t.amount
-            from transaction t
-            cross join lateral (
-                select fx_convert(abs(oj.dq), unit_value_asof(oj.instrument_id, t.spent_on),
-                                  fx_asof($2, t.spent_on)) as expected
-            ) e
-            where t.account_id = $1
-              and budget_investment_leg(t.type)
-              and t.spent_on between oj.win_from and oj.win_to
-              and abs(t.amount) between 0.95 * e.expected and 1.05 * e.expected
-        ) c on true
-        order by oj.holding_id, oj.day, c.day, c.id
+                   )
+               ) as "open!"
+        from jumps j
+        join sec_holdings sh on sh.holding_id = j.holding_id
+        left join lot_explained le on le.holding_id = j.holding_id
+        order by j.holding_id, j.day
         "#,
         holding.account_id,
-        holding.account_currency,
         user_id,
+    )
+    .fetch_all(pool);
+
+    let txns_fut = sqlx::query!(
+        r#"
+        select t.id as "id!",
+               t.spent_on as "day!",
+               t.amount as "amount!: PgDecimal"
+        from transaction t
+        where t.account_id = $1
+          and budget_investment_leg(t.type)
+        order by t.spent_on, t.id
+        "#,
+        holding.account_id,
+    )
+    .fetch_all(pool);
+
+    let (jump_rows, inv_txns) =
+        tokio::try_join!(async { jumps_fut.await.map_err(CoreError::from) }, async {
+            txns_fut.await.map_err(CoreError::from)
+        },)?;
+
+    if jump_rows.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut pairs_inst: Vec<Uuid> = Vec::new();
+    let mut pairs_day: Vec<NaiveDate> = Vec::new();
+    let mut pair_idx: HashMap<(Uuid, NaiveDate), usize> = HashMap::new();
+    let mut jump_txn_ranges: Vec<(usize, usize)> = Vec::with_capacity(jump_rows.len());
+
+    for j in &jump_rows {
+        let start = inv_txns.partition_point(|t| t.day < j.win_from);
+        let end = inv_txns.partition_point(|t| t.day <= j.win_to);
+        jump_txn_ranges.push((start, end));
+        for t in &inv_txns[start..end] {
+            pair_idx.entry((j.instrument_id, t.day)).or_insert_with(|| {
+                let idx = pairs_inst.len();
+                pairs_inst.push(j.instrument_id);
+                pairs_day.push(t.day);
+                idx
+            });
+        }
+    }
+
+    let mut jumps: Vec<Jump> = jump_rows
+        .iter()
+        .map(|j| Jump {
+            holding_id: j.holding_id,
+            day: j.day,
+            dq: j.dq.0,
+            open: j.open,
+            candidates: Vec::new(),
+        })
+        .collect();
+
+    if pairs_inst.is_empty() {
+        return Ok(jumps);
+    }
+
+    let prices = sqlx::query!(
+        r#"
+        select p.unit_price as "unit_price?: PgDecimal",
+               p.currency as "currency?"
+        from unnest($1::uuid[], $2::date[]) with ordinality as q(inst, day, ord)
+        left join lateral (
+            select p.unit_price, p.currency
+            from price p
+            where p.instrument_id = q.inst
+              and p.ts < ((q.day + 1)::timestamp at time zone 'UTC')
+            order by p.ts desc
+            limit 1
+        ) p on true
+        order by q.ord
+        "#,
+        &pairs_inst,
+        &pairs_day,
     )
     .fetch_all(pool)
     .await?;
 
-    let mut jumps: Vec<Jump> = Vec::new();
-    for r in rows {
-        let same = jumps
-            .last()
-            .is_some_and(|j| j.holding_id == r.holding_id && j.day == r.day);
-        if !same {
-            jumps.push(Jump {
-                holding_id: r.holding_id,
-                day: r.day,
-                dq: r.dq,
-                open: r.open,
-                candidates: Vec::new(),
-            });
-        }
-        if let (Some(txn_id), Some(day), Some(amount)) = (r.txn_id, r.txn_day, r.amount) {
-            jumps
-                .last_mut()
-                .expect("pushed above")
-                .candidates
-                .push(Candidate {
-                    txn_id,
-                    day,
-                    amount,
+    let min_day = pairs_day.iter().copied().min();
+    let max_day = pairs_day.iter().copied().max();
+    let fx_opt = valuation::load_fx_table(pool, user_id, min_day, max_day).await?;
+
+    let low_factor = Decimal::new(95, 2);
+    let high_factor = Decimal::new(105, 2);
+
+    for (ji, j) in jump_rows.iter().enumerate() {
+        let (start, end) = jump_txn_ranges[ji];
+        let abs_dq = j.dq.0.abs();
+        for t in &inv_txns[start..end] {
+            let pi = pair_idx[&(j.instrument_id, t.day)];
+            let (Some(px), Some(cur)) = (prices[pi].unit_price, &prices[pi].currency) else {
+                continue;
+            };
+            let quote_rate = fx_opt.as_ref().and_then(|fx| fx.rate_at(cur, t.day));
+            let acct_rate = fx_opt
+                .as_ref()
+                .and_then(|fx| fx.rate_at(&holding.account_currency, t.day));
+            let unit_val = quote_rate.map(|r| px.0 * r);
+            let Some(expected) = fx_convert(abs_dq, unit_val, acct_rate) else {
+                continue;
+            };
+            let abs_amt = t.amount.0.abs();
+            if abs_amt >= low_factor * expected && abs_amt <= high_factor * expected {
+                jumps[ji].candidates.push(Candidate {
+                    txn_id: t.id,
+                    day: t.day,
+                    amount: t.amount.0,
                 });
+            }
         }
     }
+
     Ok(jumps)
 }
 

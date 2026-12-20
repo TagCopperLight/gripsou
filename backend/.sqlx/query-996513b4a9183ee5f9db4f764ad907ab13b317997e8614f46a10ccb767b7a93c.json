@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from holding_backfill where holding_id = any($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "996513b4a9183ee5f9db4f764ad907ab13b317997e8614f46a10ccb767b7a93c"
+}

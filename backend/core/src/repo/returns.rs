@@ -3,7 +3,9 @@ use rust_decimal::Decimal;
 use uuid::Uuid;
 
 use crate::error::CoreError;
+use crate::pg_decimal::PgDecimal;
 use crate::returns::{CashFlow, Position};
+use crate::valuation::{self, basis_from_agg, fx_convert, holding_valuation};
 
 pub struct ReturnInputs {
     pub today: NaiveDate,
@@ -12,30 +14,78 @@ pub struct ReturnInputs {
 }
 
 pub async fn load(pool: &sqlx::PgPool, user_id: Uuid) -> Result<ReturnInputs, CoreError> {
-    let today_fut = crate::repo::prefs::today(pool, user_id);
-    let positions_fut = crate::repo::valuation::security_positions(pool, user_id);
+    let fx_fut = valuation::load_fx_table(pool, user_id, None, None);
+
+    let sec_bases_fut = sqlx::query!(
+        r#"
+        with today as materialized (select user_today($1) as d)
+        select h.id           as "holding_id!",
+               a.id           as "account_id!",
+               a.currency     as "account_currency!",
+               i.name         as "instrument_name!",
+               h.quantity     as "quantity!: PgDecimal",
+               h.cost_basis   as "cost_basis!: PgDecimal",
+               px.unit_price  as "price?: PgDecimal",
+               px.currency    as "price_currency?",
+               snap.value     as "snap_value?: PgDecimal",
+               coalesce(la.buy_cost, 0)      as "buy_cost!: PgDecimal",
+               coalesce(la.buy_qty, 0)       as "buy_qty!: PgDecimal",
+               coalesce(la.explained_now, 0) as "explained_now!: PgDecimal",
+               coalesce(la.explained_at, 0)  as "explained_at!: PgDecimal"
+        from holding h
+        cross join today t
+        join account a      on a.id = h.account_id
+        join connection c   on c.id = a.connection_id
+        join instrument i   on i.id = h.instrument_id
+        left join lateral (
+            select p.unit_price, p.currency
+            from price p
+            where p.instrument_id = i.id
+              and p.ts < ((t.d + 1)::timestamp at time zone 'UTC')
+            order by p.ts desc
+            limit 1
+        ) px on true
+        left join lateral (
+            select hs.value
+            from holding_snapshot hs
+            where hs.holding_id = h.id
+            order by hs.as_of desc
+            limit 1
+        ) snap on true
+        left join lateral (
+            select sum(l.quantity * l.unit_price + l.fee) filter (where l.side = 'buy') as buy_cost,
+                   sum(l.quantity) filter (where l.side = 'buy') as buy_qty,
+                   sum(case when l.side = 'buy' then l.quantity else -l.quantity end) as explained_now,
+                   sum(case when l.side = 'buy' then l.quantity else -l.quantity end) filter (where l.acquired_on <= t.d) as explained_at
+            from lot l
+            where l.holding_id = h.id
+        ) la on true
+        where c.user_id = $1 and h.quantity <> 0 and i.kind <> 'cash'
+        order by h.id
+        "#,
+        user_id,
+    )
+    .fetch_all(pool);
 
     let sold_out_fut = sqlx::query!(
         r#"
-        with sold as materialized (
-            select h.id as holding_id, h.account_id, i.name
-            from holding h
-            join account a    on a.id = h.account_id
-            join connection c on c.id = a.connection_id
-            join instrument i on i.id = h.instrument_id
-            where c.user_id = $1 and h.quantity = 0 and i.kind <> 'cash'
-              and exists (select 1 from lot l where l.holding_id = h.id)
-        ),
-        lb as (
-            select * from lot_basis(
-                array(select holding_id from sold),
-                array[user_today($1)]
-            )
-        )
-        select s.holding_id as "holding_id!", s.account_id as "account_id!",
-               s.name as "name!", lb.explained_qty as "explained!"
-        from sold s
-        join lb on lb.holding_id = s.holding_id
+        with today as materialized (select user_today($1) as d)
+        select h.id as "holding_id!",
+               h.account_id as "account_id!",
+               i.name as "name!",
+               coalesce(
+                   sum(case when l.side = 'buy' then l.quantity else -l.quantity end)
+                       filter (where l.acquired_on <= t.d),
+                   0
+               ) as "explained!: PgDecimal"
+        from holding h
+        cross join today t
+        join account a    on a.id = h.account_id
+        join connection c on c.id = a.connection_id
+        join instrument i on i.id = h.instrument_id
+        join lot l        on l.holding_id = h.id
+        where c.user_id = $1 and h.quantity = 0 and i.kind <> 'cash'
+        group by h.id, h.account_id, i.name
         "#,
         user_id,
     )
@@ -48,95 +98,102 @@ pub async fn load(pool: &sqlx::PgPool, user_id: Uuid) -> Result<ReturnInputs, Co
             from account a
             join connection c on c.id = a.connection_id
             where c.user_id = $1
-        ),
-        raw_flows as materialized (
-            select l.holding_id as holding_id, h.account_id, a.currency as account_currency,
-                   l.acquired_on as day, l.side = 'buy' as buy,
-                   lot_cash_amount(l.side, l.quantity, l.unit_price, l.fee) as native_amount
-            from lot l
-            join holding h        on h.id = l.holding_id
-            join user_accounts a  on a.id = h.account_id
-            join instrument i     on i.id = h.instrument_id
-            where i.kind <> 'cash'
-            union all
-            select null::uuid, t.account_id, a.currency,
-                   txn_day(a.trusts_booked_on, t.booked_on, t.spent_on),
-                   false, t.amount
-            from transaction t
-            join user_accounts a on a.id = t.account_id
-            where t.type = 'dividend'
-        ),
-        reporting as (
-            select currency as code from users where id = $1
-        ),
-        grid as materialized (
-            select as_of, currency, rate
-            from fx_grid(
-                array(select distinct day from raw_flows),
-                array(
-                    select distinct account_currency from raw_flows
-                    union
-                    select code from reporting
-                )
-            )
-        ),
-        rates as materialized (
-            select g.as_of, g.currency, g.rate as account_rate, r.rate as reporting_rate
-            from grid g
-            left join grid r
-              on r.as_of = g.as_of
-             and r.currency = (select code from reporting)
         )
-        select rf.holding_id as "holding_id?",
-               rf.account_id as "account_id!",
-               rf.day as "day!",
-               rf.buy as "buy!",
-               fx_convert(rf.native_amount, r.account_rate, r.reporting_rate) as "amount?"
-        from raw_flows rf
-        left join rates r on r.as_of = rf.day and r.currency = rf.account_currency
+        select l.holding_id as "holding_id?",
+               h.account_id as "account_id!",
+               a.currency as "account_currency!",
+               l.acquired_on as "day!",
+               (l.side = 'buy') as "buy!",
+               lot_cash_amount(l.side, l.quantity, l.unit_price, l.fee) as "native_amount!: PgDecimal"
+        from lot l
+        join holding h       on h.id = l.holding_id
+        join user_accounts a on a.id = h.account_id
+        join instrument i    on i.id = h.instrument_id
+        where i.kind <> 'cash'
+        union all
+        select null::uuid as "holding_id?",
+               t.account_id as "account_id!",
+               a.currency as "account_currency!",
+               txn_day(a.trusts_booked_on, t.booked_on, t.spent_on) as "day!",
+               false as "buy!",
+               t.amount as "native_amount!: PgDecimal"
+        from transaction t
+        join user_accounts a on a.id = t.account_id
+        where t.type = 'dividend'
         "#,
         user_id,
     )
     .fetch_all(pool);
 
-    let (today, sec_positions, sold_out, rows) = tokio::try_join!(
-        today_fut,
-        positions_fut,
+    let (fx_opt, sec_bases, sold_out, raw_flows) = tokio::try_join!(
+        fx_fut,
+        async { sec_bases_fut.await.map_err(CoreError::from) },
         async { sold_out_fut.await.map_err(CoreError::from) },
         async { flows_fut.await.map_err(CoreError::from) },
     )?;
 
-    let mut positions: Vec<Position> = sec_positions
-        .into_iter()
-        .map(|h| Position {
-            holding_id: h.holding_id,
-            account_id: h.account_id,
-            name: h.instrument_name,
-            complete: h.unexplained_quantity.is_zero(),
-            value: h.value,
-            fx_missing: h.fx_missing,
-        })
-        .collect();
+    let fx = fx_opt.ok_or(CoreError::NotFound("unknown user"))?;
+    let today = fx.today;
+    let rep_rate_today = fx.rate_at(&fx.reporting_currency, today);
 
-    positions.extend(sold_out.into_iter().map(|r| Position {
-        holding_id: r.holding_id,
-        account_id: r.account_id,
-        name: r.name,
-        complete: r.explained.is_zero(),
-        value: Decimal::ZERO,
-        fx_missing: false,
-    }));
+    let mut positions: Vec<Position> = Vec::with_capacity(sec_bases.len() + sold_out.len());
+    for b in sec_bases {
+        let qty = b.quantity.0;
+        let (eq, basis, _) = basis_from_agg(
+            qty,
+            b.cost_basis.0,
+            b.buy_cost.0,
+            b.buy_qty.0,
+            b.explained_now.0,
+            b.explained_at.0,
+        );
+        let acct_rate = fx.rate_at(&b.account_currency, today);
+        let uv = b
+            .price
+            .zip(b.price_currency.as_deref())
+            .and_then(|(px, pc)| fx.rate_at(pc, today).map(|r| px.0 * r));
+        let val = holding_valuation(
+            qty,
+            uv,
+            b.snap_value.map(|v| v.0),
+            Some(basis),
+            acct_rate,
+            rep_rate_today,
+        );
+        let value =
+            fx_convert(val.value, Some(Decimal::ONE), rep_rate_today).unwrap_or(Decimal::ZERO);
+        positions.push(Position {
+            holding_id: b.holding_id,
+            account_id: b.account_id,
+            name: b.instrument_name,
+            complete: (qty - eq).is_zero(),
+            value,
+            fx_missing: val.fx_missing,
+        });
+    }
 
-    let flows = rows
-        .into_iter()
-        .map(|r| CashFlow {
+    for r in sold_out {
+        positions.push(Position {
+            holding_id: r.holding_id,
+            account_id: r.account_id,
+            name: r.name,
+            complete: r.explained.0.is_zero(),
+            value: Decimal::ZERO,
+            fx_missing: false,
+        });
+    }
+
+    let mut flows = Vec::with_capacity(raw_flows.len());
+    for r in raw_flows {
+        let amount = fx.convert_to_reporting(r.native_amount.0, &r.account_currency, r.day);
+        flows.push(CashFlow {
             holding_id: r.holding_id,
             account_id: r.account_id,
             day: r.day,
-            amount: r.amount,
+            amount,
             buy: r.buy,
-        })
-        .collect();
+        });
+    }
 
     Ok(ReturnInputs {
         today,

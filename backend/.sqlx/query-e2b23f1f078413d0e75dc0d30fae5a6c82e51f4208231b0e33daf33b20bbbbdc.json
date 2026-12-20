@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with today as materialized (select user_today($2) as d),\n        sec_holdings as materialized (\n            select h.id as holding_id, h.instrument_id, h.quantity\n            from holding h\n            join instrument i on i.id = h.instrument_id\n            where h.account_id = $1 and i.kind <> 'cash'\n        ),\n        snaps as materialized (\n            select sh.holding_id, sh.instrument_id, s.as_of, s.quantity,\n                   lag(s.quantity) over w as prev_qty,\n                   lag(s.as_of)    over w as prev_day,\n                   row_number()    over w as rn\n            from sec_holdings sh\n            join holding_snapshot s on s.holding_id = sh.holding_id\n            window w as (partition by sh.holding_id order by s.as_of)\n        ),\n        jumps as (\n            select holding_id, instrument_id, as_of as day, prev_day,\n                   quantity - prev_qty as dq\n            from snaps\n            where rn > 1 and quantity <> prev_qty\n            union all\n            select sn.holding_id, sn.instrument_id, sn.as_of, w.prev_day, sn.quantity\n            from snaps sn\n            cross join lateral (\n                select max(s2.as_of) as prev_day\n                from holding_snapshot s2\n                join holding h2 on h2.id = s2.holding_id\n                where h2.account_id = $1 and s2.as_of < sn.as_of\n            ) w\n            where sn.rn = 1 and sn.quantity <> 0 and w.prev_day is not null\n        ),\n        lot_explained as materialized (\n            select l.holding_id,\n                   coalesce(\n                       sum(case when l.side = 'buy' then l.quantity else -l.quantity end)\n                           filter (where l.acquired_on <= t.d),\n                       0\n                   ) as explained_qty\n            from lot l\n            cross join today t\n            where l.holding_id in (select holding_id from sec_holdings)\n            group by l.holding_id\n        )\n        select j.holding_id as \"holding_id!\",\n               j.instrument_id as \"instrument_id!\",\n               j.day as \"day!\",\n               j.dq as \"dq!: PgDecimal\",\n               least(j.prev_day + 1, j.day - 3) as \"win_from!\",\n               (j.day + 3) as \"win_to!\",\n               (\n                   coalesce(le.explained_qty, 0) <> sh.quantity\n                   and not exists (\n                       select 1 from lot l\n                       where l.holding_id = j.holding_id\n                         and l.side = case when j.dq > 0 then 'buy' else 'sell' end\n                         and l.acquired_on between least(j.prev_day + 1, j.day - 3)\n                                               and j.day + 3\n                   )\n               ) as \"open!\"\n        from jumps j\n        join sec_holdings sh on sh.holding_id = j.holding_id\n        left join lot_explained le on le.holding_id = j.holding_id\n        order by j.holding_id, j.day\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "instrument_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "dq!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "win_from!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "win_to!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "open!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "e2b23f1f078413d0e75dc0d30fae5a6c82e51f4208231b0e33daf33b20bbbbdc"
+}

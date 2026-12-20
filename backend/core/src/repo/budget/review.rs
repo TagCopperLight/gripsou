@@ -116,9 +116,13 @@ pub async fn review_count(
     Ok(sqlx::query_scalar!(
         r#"
         select count(*) as "n!"
-        from budget_transactions($1) t
+        from transaction t
+        join account a    on a.id = t.account_id
+        join connection c on c.id = a.connection_id
         left join budget_category bc on bc.id = t.budget_category_id
-        where t.category_source = 'ai'
+        where c.user_id = $1
+          and not budget_investment_leg(t.type)
+          and t.category_source = 'ai'
           and t.category_reviewed_at is null
           and budget_needs_review(
               t.category_source, t.category_reviewed_at,

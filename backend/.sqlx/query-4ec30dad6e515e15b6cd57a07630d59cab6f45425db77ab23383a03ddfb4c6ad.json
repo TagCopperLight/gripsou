@@ -1,0 +1,131 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select h.id          as \"holding_id!\",\n               a.id          as \"account_id!\",\n               a.name        as \"account_name!\",\n               a.color       as \"account_color\",\n               a.currency    as \"account_currency!\",\n               i.id          as \"instrument_id!\",\n               (i.kind = 'cash') as \"is_cash!\",\n               i.currency    as \"inst_currency!\",\n               h.quantity    as \"quantity!: PgDecimal\",\n               h.cost_basis  as \"cost_basis!: PgDecimal\"\n        from holding h\n        join account a    on a.id = h.account_id\n        join connection c on c.id = a.connection_id\n        join instrument i on i.id = h.instrument_id\n        where c.user_id = $1\n        order by h.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "holding",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "account_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "account_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "account_color",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "color"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "account_currency!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "instrument_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "instrument",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "is_cash!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "inst_currency!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "instrument",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "quantity!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "holding",
+            "name": "quantity"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "cost_basis!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "holding",
+            "name": "cost_basis"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4ec30dad6e515e15b6cd57a07630d59cab6f45425db77ab23383a03ddfb4c6ad"
+}

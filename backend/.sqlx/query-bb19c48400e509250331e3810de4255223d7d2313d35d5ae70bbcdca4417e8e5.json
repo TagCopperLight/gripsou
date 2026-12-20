@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with base as (select s.base_currency as code from app_settings s where s.id = 1),\n        needed as (\n            select distinct h.instrument_id as id\n            from holding h\n            join account a    on a.id = h.account_id\n            join connection c on c.id = a.connection_id\n            join instrument i on i.id = h.instrument_id\n            where c.user_id = $1 and i.kind <> 'cash'\n            union\n            select i.id\n            from instrument i\n            left join base b on true\n            where i.kind = 'cash' and (b.code is null or i.currency <> b.code)\n        )\n        select n.id as \"instrument_id!\",\n               p.unit_price as \"unit_price?: PgDecimal\",\n               p.currency as \"currency?\"\n        from needed n\n        left join lateral (\n            select p.unit_price, p.currency\n            from price p\n            where p.instrument_id = n.id\n              and p.ts < $2\n            order by p.ts desc\n            limit 1\n        ) p on true\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "instrument_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "unit_price?: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "unit_price"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "currency?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "bb19c48400e509250331e3810de4255223d7d2313d35d5ae70bbcdca4417e8e5"
+}

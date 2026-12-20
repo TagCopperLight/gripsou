@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            select tt.transaction_id as \"id!\"\n            from budget_transaction_tag tt\n            where tt.tag_id = any($1)\n            group by tt.transaction_id\n            having count(distinct tt.tag_id) = $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "budget_transaction_tag",
+            "name": "transaction_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a1706e1bdd1ad3479bb7cc1209faf53a33f81193b4907bbcc581d2bb1c2d2448"
+}

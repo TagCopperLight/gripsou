@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select t.id          as \"id!\",\n               t.account_id  as \"account_id!\",\n               t.spent_on    as \"day!\",\n               t.amount      as \"amount!: PgDecimal\",\n               a.currency    as \"currency!\",\n               t.transfer_pair_id\n        from transaction t\n        join account a    on a.id = t.account_id\n        join connection c on c.id = a.connection_id\n        left join budget_category bc on bc.id = t.budget_category_id\n        where c.user_id = $1\n          and not budget_investment_leg(t.type)\n          and t.amount <> 0\n          and (\n              (t.type = 'transfer'\n               and not budget_user_chose(t.category_source, t.category_reviewed_at))\n              or bc.kind = $2\n          )\n        order by t.spent_on\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transaction",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "account_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transaction",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "transaction",
+            "name": "spent_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "amount!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "transaction",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "currency!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "transfer_pair_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transaction",
+            "name": "transfer_pair_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "8b9f288ab89ad6ebfeee59c6b200b7a7cf6275d061b46a79c25bbfaa76a1ba14"
+}

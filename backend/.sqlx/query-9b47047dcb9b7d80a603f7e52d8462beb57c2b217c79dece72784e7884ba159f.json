@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    select hs.holding_id as \"holding_id!\",\n                           array_agg(hs.as_of) as \"days!: PgDateVec\",\n                           array_agg(hs.quantity) as \"quantities!: PgDecimalVec\"\n                    from holding_snapshot hs\n                    where hs.holding_id = any($1)\n                      and hs.as_of >= $2 and hs.as_of <= $3\n                    group by hs.holding_id\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "holding_snapshot",
+            "name": "holding_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "days!: PgDateVec",
+        "type_info": "DateArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "quantities!: PgDecimalVec",
+        "type_info": "NumericArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "9b47047dcb9b7d80a603f7e52d8462beb57c2b217c79dece72784e7884ba159f"
+}

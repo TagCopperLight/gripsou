@@ -175,3 +175,149 @@ async fn cash_basis_is_the_balance_on_that_day(pool: PgPool) {
          provider's current figure; the chart drops that holding-day anyway"
     );
 }
+
+#[gripsou_core::testkit::db_test]
+async fn rust_lot_schedule_matches_sql_lot_basis(pool: PgPool) {
+    let h = seed(&pool, "12", "1500").await;
+    add_lot(&pool, h, "buy", "2026-01-10", "5", "100.25", "1.50").await;
+    add_lot(&pool, h, "buy", "2026-02-15", "6", "120.50", "2.00").await;
+    add_lot(&pool, h, "sell", "2026-03-01", "3", "140.00", "1.00").await;
+
+    let probe_days = vec![
+        day("2025-12-31"),
+        day("2026-01-10"),
+        day("2026-02-01"),
+        day("2026-02-15"),
+        day("2026-03-01"),
+        day("2026-06-01"),
+    ];
+
+    let sql_rows: Vec<(NaiveDate, Option<Decimal>, Decimal, Decimal, Decimal)> = sqlx::query_as(
+        "select as_of, mean_price, explained_qty, basis, realised \
+         from lot_basis(array[$1]::uuid[], $2::date[]) \
+         order by as_of",
+    )
+    .bind(h)
+    .bind(&probe_days)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+
+    let lots = vec![
+        (
+            day("2026-01-10"),
+            true,
+            dec("5"),
+            dec("100.25"),
+            dec("1.50"),
+        ),
+        (
+            day("2026-02-15"),
+            true,
+            dec("6"),
+            dec("120.50"),
+            dec("2.00"),
+        ),
+        (
+            day("2026-03-01"),
+            false,
+            dec("3"),
+            dec("140.00"),
+            dec("1.00"),
+        ),
+    ];
+    let sched = gripsou_core::valuation::LotSchedule::build(dec("12"), dec("1500"), &lots);
+    let mut out_eq = vec![Decimal::ZERO; probe_days.len()];
+    let mut out_basis = vec![Decimal::ZERO; probe_days.len()];
+    sched.eval_sorted_days_full(&probe_days, &mut out_eq, &mut out_basis);
+
+    assert_eq!(sql_rows.len(), probe_days.len());
+    for (i, (as_of, mp, eq, bas, rl)) in sql_rows.into_iter().enumerate() {
+        assert_eq!(as_of, probe_days[i]);
+        let (at_eq, at_bas, at_rl) = sched.at(as_of);
+        assert_eq!(out_eq[i], eq);
+        assert_eq!(at_eq, eq);
+        assert!((out_basis[i] - bas).abs() < dec("0.0000000001"));
+        assert!((at_bas - bas).abs() < dec("0.0000000001"));
+        assert!((at_rl - rl).abs() < dec("0.0000000001"));
+        assert!((sched.mean_price.unwrap() - mp.unwrap()).abs() < dec("0.0000000001"));
+    }
+}
+
+#[gripsou_core::testkit::db_test]
+async fn pg_decimal_and_array_decoders_roundtrip(pool: PgPool) {
+    use chrono::{DateTime, TimeZone, Utc};
+    use gripsou_core::pg_decimal::{
+        PgCurrencyVec, PgDateVec, PgDecimal, PgDecimalVec, PgTimestampVec,
+    };
+
+    let nums = vec![
+        dec("0"),
+        dec("0.0000"),
+        dec("-12345.678901"),
+        dec("99999999999999999999.12345678"),
+        dec("0.000000000000000001"),
+        dec("100000000"),
+    ];
+    for &n in &nums {
+        let got: PgDecimal = sqlx::query_scalar("select $1::numeric")
+            .bind(n)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(got.0, n);
+    }
+
+    let got_nums: PgDecimalVec = sqlx::query_scalar("select $1::numeric[]")
+        .bind(&nums)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(got_nums.0, nums);
+
+    let empty_nums: PgDecimalVec = sqlx::query_scalar("select '{}'::numeric[]")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(empty_nums.0.is_empty());
+
+    let dates = vec![day("1999-12-31"), day("2000-01-01"), day("2026-12-20")];
+    let got_dates: PgDateVec = sqlx::query_scalar("select $1::date[]")
+        .bind(&dates)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(got_dates.0, dates);
+
+    let timestamps: Vec<DateTime<Utc>> = vec![
+        Utc.with_ymd_and_hms(1999, 12, 31, 23, 59, 59).unwrap(),
+        Utc.with_ymd_and_hms(2000, 1, 1, 0, 0, 0).unwrap(),
+        Utc.with_ymd_and_hms(2026, 6, 15, 14, 30, 45).unwrap(),
+    ];
+    let got_ts: PgTimestampVec = sqlx::query_scalar("select $1::timestamptz[]")
+        .bind(&timestamps)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(got_ts.0, timestamps);
+
+    let curs = vec![
+        "EUR".to_string(),
+        "EUR".to_string(),
+        "USD".to_string(),
+        "GBP".to_string(),
+        "USD".to_string(),
+    ];
+    let got_curs: PgCurrencyVec = sqlx::query_scalar("select $1::text[]")
+        .bind(&curs)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let expanded: Vec<String> = got_curs
+        .ids
+        .iter()
+        .map(|&i| got_curs.dict[i as usize].clone())
+        .collect();
+    assert_eq!(expanded, curs);
+    assert_eq!(got_curs.dict.len(), 3);
+}

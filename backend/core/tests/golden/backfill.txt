@@ -117,7 +117,7 @@
     3 Euro/g-checking 1050 1050
     2 Euro/g-checking 1050 1050
     1 Euro/g-checking 1050 1050
-  121 Golden Equity 0/g-checking 40 600.0000000000000000
+  121 Golden Equity 0/g-checking 40 600
   119 Golden Equity 0/g-checking 0 0
   118 Golden Equity 0/g-checking 0 0
   117 Golden Equity 0/g-checking 0 0
@@ -137,106 +137,106 @@
   103 Golden Equity 0/g-checking 0 0
   102 Golden Equity 0/g-checking 0 0
   101 Golden Equity 0/g-checking 0 0
-  100 Golden Equity 0/g-checking 40 600.0000000000000000
-   99 Golden Equity 0/g-checking 40 600.0000000000000000
-   98 Golden Equity 0/g-checking 40 600.0000000000000000
-   97 Golden Equity 0/g-checking 40 600.0000000000000000
-   96 Golden Equity 0/g-checking 40 600.0000000000000000
-   95 Golden Equity 0/g-checking 40 600.0000000000000000
-   94 Golden Equity 0/g-checking 40 600.0000000000000000
-   93 Golden Equity 0/g-checking 40 600.0000000000000000
-   92 Golden Equity 0/g-checking 40 600.0000000000000000
-   91 Golden Equity 0/g-checking 40 600.0000000000000000
-   90 Golden Equity 0/g-checking 40 600.0000000000000000
-   89 Golden Equity 0/g-checking 40 600.0000000000000000
-   88 Golden Equity 0/g-checking 40 600.0000000000000000
-   87 Golden Equity 0/g-checking 40 600.0000000000000000
-   86 Golden Equity 0/g-checking 40 600.0000000000000000
-   85 Golden Equity 0/g-checking 40 600.0000000000000000
-   84 Golden Equity 0/g-checking 40 600.0000000000000000
-   83 Golden Equity 0/g-checking 40 600.0000000000000000
-   82 Golden Equity 0/g-checking 40 600.0000000000000000
-   81 Golden Equity 0/g-checking 40 600.0000000000000000
-   80 Golden Equity 0/g-checking 40 600.0000000000000000
-   79 Golden Equity 0/g-checking 40 600.0000000000000000
-   78 Golden Equity 0/g-checking 40 600.0000000000000000
-   77 Golden Equity 0/g-checking 40 600.0000000000000000
-   76 Golden Equity 0/g-checking 40 600.0000000000000000
-   75 Golden Equity 0/g-checking 40 600.0000000000000000
-   74 Golden Equity 0/g-checking 40 600.0000000000000000
-   73 Golden Equity 0/g-checking 40 600.0000000000000000
-   72 Golden Equity 0/g-checking 40 600.0000000000000000
-   71 Golden Equity 0/g-checking 40 600.0000000000000000
-   70 Golden Equity 0/g-checking 40 600.0000000000000000
-   69 Golden Equity 0/g-checking 40 600.0000000000000000
-   68 Golden Equity 0/g-checking 40 600.0000000000000000
-   67 Golden Equity 0/g-checking 40 600.0000000000000000
-   66 Golden Equity 0/g-checking 40 600.0000000000000000
-   65 Golden Equity 0/g-checking 40 600.0000000000000000
-   64 Golden Equity 0/g-checking 40 600.0000000000000000
-   63 Golden Equity 0/g-checking 40 600.0000000000000000
-   62 Golden Equity 0/g-checking 40 600.0000000000000000
-   61 Golden Equity 0/g-checking 40 600.0000000000000000
-   59 Golden Equity 0/g-checking 40 600.0000000000000000
-   58 Golden Equity 0/g-checking 40 600.0000000000000000
-   57 Golden Equity 0/g-checking 40 600.0000000000000000
-   56 Golden Equity 0/g-checking 40 600.0000000000000000
-   55 Golden Equity 0/g-checking 40 600.0000000000000000
-   54 Golden Equity 0/g-checking 40 600.0000000000000000
-   53 Golden Equity 0/g-checking 40 600.0000000000000000
-   52 Golden Equity 0/g-checking 40 600.0000000000000000
-   51 Golden Equity 0/g-checking 40 600.0000000000000000
-   50 Golden Equity 0/g-checking 40 600.0000000000000000
-   49 Golden Equity 0/g-checking 40 600.0000000000000000
-   48 Golden Equity 0/g-checking 40 600.0000000000000000
-   47 Golden Equity 0/g-checking 40 600.0000000000000000
-   46 Golden Equity 0/g-checking 40 600.0000000000000000
-   45 Golden Equity 0/g-checking 40 600.0000000000000000
-   44 Golden Equity 0/g-checking 40 600.0000000000000000
-   43 Golden Equity 0/g-checking 40 600.0000000000000000
-   42 Golden Equity 0/g-checking 40 600.0000000000000000
-   41 Golden Equity 0/g-checking 40 600.0000000000000000
-   40 Golden Equity 0/g-checking 40 600.0000000000000000
-   39 Golden Equity 0/g-checking 40 600.0000000000000000
-   38 Golden Equity 0/g-checking 40 600.0000000000000000
-   37 Golden Equity 0/g-checking 40 600.0000000000000000
-   36 Golden Equity 0/g-checking 40 600.0000000000000000
-   35 Golden Equity 0/g-checking 40 600.0000000000000000
-   34 Golden Equity 0/g-checking 40 600.0000000000000000
-   33 Golden Equity 0/g-checking 40 600.0000000000000000
-   32 Golden Equity 0/g-checking 40 600.0000000000000000
-   31 Golden Equity 0/g-checking 40 600.0000000000000000
-   30 Golden Equity 0/g-checking 40 600.0000000000000000
-   29 Golden Equity 0/g-checking 40 600.0000000000000000
-   28 Golden Equity 0/g-checking 40 600.0000000000000000
-   27 Golden Equity 0/g-checking 40 600.0000000000000000
-   26 Golden Equity 0/g-checking 40 600.0000000000000000
-   25 Golden Equity 0/g-checking 40 600.0000000000000000
-   24 Golden Equity 0/g-checking 40 600.0000000000000000
-   23 Golden Equity 0/g-checking 40 600.0000000000000000
-   22 Golden Equity 0/g-checking 40 600.0000000000000000
-   21 Golden Equity 0/g-checking 40 600.0000000000000000
-   20 Golden Equity 0/g-checking 40 600.0000000000000000
-   19 Golden Equity 0/g-checking 40 600.0000000000000000
-   18 Golden Equity 0/g-checking 40 600.0000000000000000
-   17 Golden Equity 0/g-checking 40 600.0000000000000000
-   16 Golden Equity 0/g-checking 40 600.0000000000000000
-   15 Golden Equity 0/g-checking 40 600.0000000000000000
-   14 Golden Equity 0/g-checking 40 600.0000000000000000
-   13 Golden Equity 0/g-checking 40 600.0000000000000000
-   12 Golden Equity 0/g-checking 40 600.0000000000000000
-   11 Golden Equity 0/g-checking 40 600.0000000000000000
-   10 Golden Equity 0/g-checking 40 600.0000000000000000
-    9 Golden Equity 0/g-checking 40 600.0000000000000000
-    8 Golden Equity 0/g-checking 40 600.0000000000000000
-    7 Golden Equity 0/g-checking 40 600.0000000000000000
-    6 Golden Equity 0/g-checking 40 600.0000000000000000
-    5 Golden Equity 0/g-checking 40 600.0000000000000000
-    4 Golden Equity 0/g-checking 40 600.0000000000000000
-    3 Golden Equity 0/g-checking 40 600.0000000000000000
-    2 Golden Equity 0/g-checking 40 600.0000000000000000
-    1 Golden Equity 0/g-checking 40 600.0000000000000000
-  121 Golden Equity 1/g-pea 40 600.0000000000000000
+  100 Golden Equity 0/g-checking 40 600
+   99 Golden Equity 0/g-checking 40 600
+   98 Golden Equity 0/g-checking 40 600
+   97 Golden Equity 0/g-checking 40 600
+   96 Golden Equity 0/g-checking 40 600
+   95 Golden Equity 0/g-checking 40 600
+   94 Golden Equity 0/g-checking 40 600
+   93 Golden Equity 0/g-checking 40 600
+   92 Golden Equity 0/g-checking 40 600
+   91 Golden Equity 0/g-checking 40 600
+   90 Golden Equity 0/g-checking 40 600
+   89 Golden Equity 0/g-checking 40 600
+   88 Golden Equity 0/g-checking 40 600
+   87 Golden Equity 0/g-checking 40 600
+   86 Golden Equity 0/g-checking 40 600
+   85 Golden Equity 0/g-checking 40 600
+   84 Golden Equity 0/g-checking 40 600
+   83 Golden Equity 0/g-checking 40 600
+   82 Golden Equity 0/g-checking 40 600
+   81 Golden Equity 0/g-checking 40 600
+   80 Golden Equity 0/g-checking 40 600
+   79 Golden Equity 0/g-checking 40 600
+   78 Golden Equity 0/g-checking 40 600
+   77 Golden Equity 0/g-checking 40 600
+   76 Golden Equity 0/g-checking 40 600
+   75 Golden Equity 0/g-checking 40 600
+   74 Golden Equity 0/g-checking 40 600
+   73 Golden Equity 0/g-checking 40 600
+   72 Golden Equity 0/g-checking 40 600
+   71 Golden Equity 0/g-checking 40 600
+   70 Golden Equity 0/g-checking 40 600
+   69 Golden Equity 0/g-checking 40 600
+   68 Golden Equity 0/g-checking 40 600
+   67 Golden Equity 0/g-checking 40 600
+   66 Golden Equity 0/g-checking 40 600
+   65 Golden Equity 0/g-checking 40 600
+   64 Golden Equity 0/g-checking 40 600
+   63 Golden Equity 0/g-checking 40 600
+   62 Golden Equity 0/g-checking 40 600
+   61 Golden Equity 0/g-checking 40 600
+   59 Golden Equity 0/g-checking 40 600
+   58 Golden Equity 0/g-checking 40 600
+   57 Golden Equity 0/g-checking 40 600
+   56 Golden Equity 0/g-checking 40 600
+   55 Golden Equity 0/g-checking 40 600
+   54 Golden Equity 0/g-checking 40 600
+   53 Golden Equity 0/g-checking 40 600
+   52 Golden Equity 0/g-checking 40 600
+   51 Golden Equity 0/g-checking 40 600
+   50 Golden Equity 0/g-checking 40 600
+   49 Golden Equity 0/g-checking 40 600
+   48 Golden Equity 0/g-checking 40 600
+   47 Golden Equity 0/g-checking 40 600
+   46 Golden Equity 0/g-checking 40 600
+   45 Golden Equity 0/g-checking 40 600
+   44 Golden Equity 0/g-checking 40 600
+   43 Golden Equity 0/g-checking 40 600
+   42 Golden Equity 0/g-checking 40 600
+   41 Golden Equity 0/g-checking 40 600
+   40 Golden Equity 0/g-checking 40 600
+   39 Golden Equity 0/g-checking 40 600
+   38 Golden Equity 0/g-checking 40 600
+   37 Golden Equity 0/g-checking 40 600
+   36 Golden Equity 0/g-checking 40 600
+   35 Golden Equity 0/g-checking 40 600
+   34 Golden Equity 0/g-checking 40 600
+   33 Golden Equity 0/g-checking 40 600
+   32 Golden Equity 0/g-checking 40 600
+   31 Golden Equity 0/g-checking 40 600
+   30 Golden Equity 0/g-checking 40 600
+   29 Golden Equity 0/g-checking 40 600
+   28 Golden Equity 0/g-checking 40 600
+   27 Golden Equity 0/g-checking 40 600
+   26 Golden Equity 0/g-checking 40 600
+   25 Golden Equity 0/g-checking 40 600
+   24 Golden Equity 0/g-checking 40 600
+   23 Golden Equity 0/g-checking 40 600
+   22 Golden Equity 0/g-checking 40 600
+   21 Golden Equity 0/g-checking 40 600
+   20 Golden Equity 0/g-checking 40 600
+   19 Golden Equity 0/g-checking 40 600
+   18 Golden Equity 0/g-checking 40 600
+   17 Golden Equity 0/g-checking 40 600
+   16 Golden Equity 0/g-checking 40 600
+   15 Golden Equity 0/g-checking 40 600
+   14 Golden Equity 0/g-checking 40 600
+   13 Golden Equity 0/g-checking 40 600
+   12 Golden Equity 0/g-checking 40 600
+   11 Golden Equity 0/g-checking 40 600
+   10 Golden Equity 0/g-checking 40 600
+    9 Golden Equity 0/g-checking 40 600
+    8 Golden Equity 0/g-checking 40 600
+    7 Golden Equity 0/g-checking 40 600
+    6 Golden Equity 0/g-checking 40 600
+    5 Golden Equity 0/g-checking 40 600
+    4 Golden Equity 0/g-checking 40 600
+    3 Golden Equity 0/g-checking 40 600
+    2 Golden Equity 0/g-checking 40 600
+    1 Golden Equity 0/g-checking 40 600
+  121 Golden Equity 1/g-pea 40 600
   119 Golden Equity 1/g-pea 0 0
   118 Golden Equity 1/g-pea 0 0
   117 Golden Equity 1/g-pea 0 0
@@ -256,85 +256,85 @@
   103 Golden Equity 1/g-pea 0 0
   102 Golden Equity 1/g-pea 0 0
   101 Golden Equity 1/g-pea 0 0
-  100 Golden Equity 1/g-pea 40 600.0000000000000000
-   99 Golden Equity 1/g-pea 40 600.0000000000000000
-   98 Golden Equity 1/g-pea 40 600.0000000000000000
-   97 Golden Equity 1/g-pea 40 600.0000000000000000
-   96 Golden Equity 1/g-pea 40 600.0000000000000000
-   95 Golden Equity 1/g-pea 40 600.0000000000000000
-   94 Golden Equity 1/g-pea 40 600.0000000000000000
-   93 Golden Equity 1/g-pea 40 600.0000000000000000
-   92 Golden Equity 1/g-pea 40 600.0000000000000000
-   91 Golden Equity 1/g-pea 40 600.0000000000000000
-   90 Golden Equity 1/g-pea 40 600.0000000000000000
-   89 Golden Equity 1/g-pea 40 600.0000000000000000
-   88 Golden Equity 1/g-pea 40 600.0000000000000000
-   87 Golden Equity 1/g-pea 40 600.0000000000000000
-   86 Golden Equity 1/g-pea 40 600.0000000000000000
-   85 Golden Equity 1/g-pea 40 600.0000000000000000
-   84 Golden Equity 1/g-pea 40 600.0000000000000000
-   83 Golden Equity 1/g-pea 40 600.0000000000000000
-   82 Golden Equity 1/g-pea 40 600.0000000000000000
-   81 Golden Equity 1/g-pea 40 600.0000000000000000
-   80 Golden Equity 1/g-pea 40 600.0000000000000000
-   79 Golden Equity 1/g-pea 40 600.0000000000000000
-   78 Golden Equity 1/g-pea 40 600.0000000000000000
-   77 Golden Equity 1/g-pea 40 600.0000000000000000
-   76 Golden Equity 1/g-pea 40 600.0000000000000000
-   75 Golden Equity 1/g-pea 40 600.0000000000000000
-   74 Golden Equity 1/g-pea 40 600.0000000000000000
-   73 Golden Equity 1/g-pea 40 600.0000000000000000
-   72 Golden Equity 1/g-pea 40 600.0000000000000000
-   71 Golden Equity 1/g-pea 40 600.0000000000000000
-   70 Golden Equity 1/g-pea 40 600.0000000000000000
-   69 Golden Equity 1/g-pea 40 600.0000000000000000
-   68 Golden Equity 1/g-pea 40 600.0000000000000000
-   67 Golden Equity 1/g-pea 40 600.0000000000000000
-   66 Golden Equity 1/g-pea 40 600.0000000000000000
-   65 Golden Equity 1/g-pea 40 600.0000000000000000
-   64 Golden Equity 1/g-pea 40 600.0000000000000000
-   63 Golden Equity 1/g-pea 40 600.0000000000000000
-   62 Golden Equity 1/g-pea 40 600.0000000000000000
-   61 Golden Equity 1/g-pea 40 600.0000000000000000
-   59 Golden Equity 1/g-pea 40 600.0000000000000000
-   58 Golden Equity 1/g-pea 40 600.0000000000000000
-   57 Golden Equity 1/g-pea 40 600.0000000000000000
-   56 Golden Equity 1/g-pea 40 600.0000000000000000
-   55 Golden Equity 1/g-pea 40 600.0000000000000000
-   54 Golden Equity 1/g-pea 40 600.0000000000000000
-   53 Golden Equity 1/g-pea 40 600.0000000000000000
-   52 Golden Equity 1/g-pea 40 600.0000000000000000
-   51 Golden Equity 1/g-pea 40 600.0000000000000000
-   50 Golden Equity 1/g-pea 40 600.0000000000000000
-   49 Golden Equity 1/g-pea 40 600.0000000000000000
-   48 Golden Equity 1/g-pea 40 600.0000000000000000
-   47 Golden Equity 1/g-pea 40 600.0000000000000000
-   46 Golden Equity 1/g-pea 40 600.0000000000000000
-   45 Golden Equity 1/g-pea 40 600.0000000000000000
-   44 Golden Equity 1/g-pea 40 600.0000000000000000
-   43 Golden Equity 1/g-pea 40 600.0000000000000000
-   42 Golden Equity 1/g-pea 40 600.0000000000000000
-   41 Golden Equity 1/g-pea 40 600.0000000000000000
-   40 Golden Equity 1/g-pea 40 600.0000000000000000
-   39 Golden Equity 1/g-pea 40 600.0000000000000000
-   38 Golden Equity 1/g-pea 40 600.0000000000000000
-   37 Golden Equity 1/g-pea 40 600.0000000000000000
-   36 Golden Equity 1/g-pea 40 600.0000000000000000
-   35 Golden Equity 1/g-pea 40 600.0000000000000000
-   34 Golden Equity 1/g-pea 40 600.0000000000000000
-   33 Golden Equity 1/g-pea 40 600.0000000000000000
-   32 Golden Equity 1/g-pea 40 600.0000000000000000
-   31 Golden Equity 1/g-pea 40 600.0000000000000000
-   30 Golden Equity 1/g-pea 40 600.0000000000000000
-   29 Golden Equity 1/g-pea 40 600.0000000000000000
-   28 Golden Equity 1/g-pea 40 600.0000000000000000
-   27 Golden Equity 1/g-pea 40 600.0000000000000000
-   26 Golden Equity 1/g-pea 40 600.0000000000000000
-   25 Golden Equity 1/g-pea 40 600.0000000000000000
-   24 Golden Equity 1/g-pea 40 600.0000000000000000
-   23 Golden Equity 1/g-pea 40 600.0000000000000000
-   22 Golden Equity 1/g-pea 40 600.0000000000000000
-   21 Golden Equity 1/g-pea 40 600.0000000000000000
+  100 Golden Equity 1/g-pea 40 600
+   99 Golden Equity 1/g-pea 40 600
+   98 Golden Equity 1/g-pea 40 600
+   97 Golden Equity 1/g-pea 40 600
+   96 Golden Equity 1/g-pea 40 600
+   95 Golden Equity 1/g-pea 40 600
+   94 Golden Equity 1/g-pea 40 600
+   93 Golden Equity 1/g-pea 40 600
+   92 Golden Equity 1/g-pea 40 600
+   91 Golden Equity 1/g-pea 40 600
+   90 Golden Equity 1/g-pea 40 600
+   89 Golden Equity 1/g-pea 40 600
+   88 Golden Equity 1/g-pea 40 600
+   87 Golden Equity 1/g-pea 40 600
+   86 Golden Equity 1/g-pea 40 600
+   85 Golden Equity 1/g-pea 40 600
+   84 Golden Equity 1/g-pea 40 600
+   83 Golden Equity 1/g-pea 40 600
+   82 Golden Equity 1/g-pea 40 600
+   81 Golden Equity 1/g-pea 40 600
+   80 Golden Equity 1/g-pea 40 600
+   79 Golden Equity 1/g-pea 40 600
+   78 Golden Equity 1/g-pea 40 600
+   77 Golden Equity 1/g-pea 40 600
+   76 Golden Equity 1/g-pea 40 600
+   75 Golden Equity 1/g-pea 40 600
+   74 Golden Equity 1/g-pea 40 600
+   73 Golden Equity 1/g-pea 40 600
+   72 Golden Equity 1/g-pea 40 600
+   71 Golden Equity 1/g-pea 40 600
+   70 Golden Equity 1/g-pea 40 600
+   69 Golden Equity 1/g-pea 40 600
+   68 Golden Equity 1/g-pea 40 600
+   67 Golden Equity 1/g-pea 40 600
+   66 Golden Equity 1/g-pea 40 600
+   65 Golden Equity 1/g-pea 40 600
+   64 Golden Equity 1/g-pea 40 600
+   63 Golden Equity 1/g-pea 40 600
+   62 Golden Equity 1/g-pea 40 600
+   61 Golden Equity 1/g-pea 40 600
+   59 Golden Equity 1/g-pea 40 600
+   58 Golden Equity 1/g-pea 40 600
+   57 Golden Equity 1/g-pea 40 600
+   56 Golden Equity 1/g-pea 40 600
+   55 Golden Equity 1/g-pea 40 600
+   54 Golden Equity 1/g-pea 40 600
+   53 Golden Equity 1/g-pea 40 600
+   52 Golden Equity 1/g-pea 40 600
+   51 Golden Equity 1/g-pea 40 600
+   50 Golden Equity 1/g-pea 40 600
+   49 Golden Equity 1/g-pea 40 600
+   48 Golden Equity 1/g-pea 40 600
+   47 Golden Equity 1/g-pea 40 600
+   46 Golden Equity 1/g-pea 40 600
+   45 Golden Equity 1/g-pea 40 600
+   44 Golden Equity 1/g-pea 40 600
+   43 Golden Equity 1/g-pea 40 600
+   42 Golden Equity 1/g-pea 40 600
+   41 Golden Equity 1/g-pea 40 600
+   40 Golden Equity 1/g-pea 40 600
+   39 Golden Equity 1/g-pea 40 600
+   38 Golden Equity 1/g-pea 40 600
+   37 Golden Equity 1/g-pea 40 600
+   36 Golden Equity 1/g-pea 40 600
+   35 Golden Equity 1/g-pea 40 600
+   34 Golden Equity 1/g-pea 40 600
+   33 Golden Equity 1/g-pea 40 600
+   32 Golden Equity 1/g-pea 40 600
+   31 Golden Equity 1/g-pea 40 600
+   30 Golden Equity 1/g-pea 40 600
+   29 Golden Equity 1/g-pea 40 600
+   28 Golden Equity 1/g-pea 40 600
+   27 Golden Equity 1/g-pea 40 600
+   26 Golden Equity 1/g-pea 40 600
+   25 Golden Equity 1/g-pea 40 600
+   24 Golden Equity 1/g-pea 40 600
+   23 Golden Equity 1/g-pea 40 600
+   22 Golden Equity 1/g-pea 40 600
+   21 Golden Equity 1/g-pea 40 600
    20 Golden Equity 1/g-pea 0 0
    19 Golden Equity 1/g-pea 0 0
    18 Golden Equity 1/g-pea 0 0
@@ -355,122 +355,122 @@
     3 Golden Equity 1/g-pea 0 0
     2 Golden Equity 1/g-pea 0 0
     1 Golden Equity 1/g-pea 0 0
-  121 US Dollar/g-pea 40 600.0000000000000000
-  119 US Dollar/g-pea 40 600.0000000000000000
-  118 US Dollar/g-pea 40 600.0000000000000000
-  117 US Dollar/g-pea 40 600.0000000000000000
-  116 US Dollar/g-pea 40 600.0000000000000000
-  115 US Dollar/g-pea 40 600.0000000000000000
-  114 US Dollar/g-pea 40 600.0000000000000000
-  113 US Dollar/g-pea 40 600.0000000000000000
-  112 US Dollar/g-pea 40 600.0000000000000000
-  111 US Dollar/g-pea 40 600.0000000000000000
-  110 US Dollar/g-pea 40 600.0000000000000000
-  109 US Dollar/g-pea 40 600.0000000000000000
-  108 US Dollar/g-pea 40 600.0000000000000000
-  107 US Dollar/g-pea 40 600.0000000000000000
-  106 US Dollar/g-pea 40 600.0000000000000000
-  105 US Dollar/g-pea 40 600.0000000000000000
-  104 US Dollar/g-pea 40 600.0000000000000000
-  103 US Dollar/g-pea 40 600.0000000000000000
-  102 US Dollar/g-pea 40 600.0000000000000000
-  101 US Dollar/g-pea 40 600.0000000000000000
-  100 US Dollar/g-pea 40 600.0000000000000000
-   99 US Dollar/g-pea 40 600.0000000000000000
-   98 US Dollar/g-pea 40 600.0000000000000000
-   97 US Dollar/g-pea 40 600.0000000000000000
-   96 US Dollar/g-pea 40 600.0000000000000000
-   95 US Dollar/g-pea 40 600.0000000000000000
-   94 US Dollar/g-pea 40 600.0000000000000000
-   93 US Dollar/g-pea 40 600.0000000000000000
-   92 US Dollar/g-pea 40 600.0000000000000000
-   91 US Dollar/g-pea 40 600.0000000000000000
-   90 US Dollar/g-pea 40 600.0000000000000000
-   89 US Dollar/g-pea 40 600.0000000000000000
-   88 US Dollar/g-pea 40 600.0000000000000000
-   87 US Dollar/g-pea 40 600.0000000000000000
-   86 US Dollar/g-pea 40 600.0000000000000000
-   85 US Dollar/g-pea 40 600.0000000000000000
-   84 US Dollar/g-pea 40 600.0000000000000000
-   83 US Dollar/g-pea 40 600.0000000000000000
-   82 US Dollar/g-pea 40 600.0000000000000000
-   81 US Dollar/g-pea 40 600.0000000000000000
-   80 US Dollar/g-pea 40 600.0000000000000000
-   79 US Dollar/g-pea 40 600.0000000000000000
-   78 US Dollar/g-pea 40 600.0000000000000000
-   77 US Dollar/g-pea 40 600.0000000000000000
-   76 US Dollar/g-pea 40 600.0000000000000000
-   75 US Dollar/g-pea 40 600.0000000000000000
-   74 US Dollar/g-pea 40 600.0000000000000000
-   73 US Dollar/g-pea 40 600.0000000000000000
-   72 US Dollar/g-pea 40 600.0000000000000000
-   71 US Dollar/g-pea 40 600.0000000000000000
-   70 US Dollar/g-pea 40 600.0000000000000000
-   69 US Dollar/g-pea 40 600.0000000000000000
-   68 US Dollar/g-pea 40 600.0000000000000000
-   67 US Dollar/g-pea 40 600.0000000000000000
-   66 US Dollar/g-pea 40 600.0000000000000000
-   65 US Dollar/g-pea 40 600.0000000000000000
-   64 US Dollar/g-pea 40 600.0000000000000000
-   63 US Dollar/g-pea 40 600.0000000000000000
-   62 US Dollar/g-pea 40 600.0000000000000000
-   61 US Dollar/g-pea 40 600.0000000000000000
-   59 US Dollar/g-pea 40 600.0000000000000000
-   58 US Dollar/g-pea 40 600.0000000000000000
-   57 US Dollar/g-pea 40 600.0000000000000000
-   56 US Dollar/g-pea 40 600.0000000000000000
-   55 US Dollar/g-pea 40 600.0000000000000000
-   54 US Dollar/g-pea 40 600.0000000000000000
-   53 US Dollar/g-pea 40 600.0000000000000000
-   52 US Dollar/g-pea 40 600.0000000000000000
-   51 US Dollar/g-pea 40 600.0000000000000000
-   50 US Dollar/g-pea 40 600.0000000000000000
-   49 US Dollar/g-pea 40 600.0000000000000000
-   48 US Dollar/g-pea 40 600.0000000000000000
-   47 US Dollar/g-pea 40 600.0000000000000000
-   46 US Dollar/g-pea 40 600.0000000000000000
-   45 US Dollar/g-pea 40 600.0000000000000000
-   44 US Dollar/g-pea 40 600.0000000000000000
-   43 US Dollar/g-pea 40 600.0000000000000000
-   42 US Dollar/g-pea 40 600.0000000000000000
-   41 US Dollar/g-pea 40 600.0000000000000000
-   40 US Dollar/g-pea 40 600.0000000000000000
-   39 US Dollar/g-pea 40 600.0000000000000000
-   38 US Dollar/g-pea 40 600.0000000000000000
-   37 US Dollar/g-pea 40 600.0000000000000000
-   36 US Dollar/g-pea 40 600.0000000000000000
-   35 US Dollar/g-pea 40 600.0000000000000000
-   34 US Dollar/g-pea 40 600.0000000000000000
-   33 US Dollar/g-pea 40 600.0000000000000000
-   32 US Dollar/g-pea 40 600.0000000000000000
-   31 US Dollar/g-pea 40 600.0000000000000000
-   30 US Dollar/g-pea 40 600.0000000000000000
-   29 US Dollar/g-pea 40 600.0000000000000000
-   28 US Dollar/g-pea 40 600.0000000000000000
-   27 US Dollar/g-pea 40 600.0000000000000000
-   26 US Dollar/g-pea 40 600.0000000000000000
-   25 US Dollar/g-pea 40 600.0000000000000000
-   24 US Dollar/g-pea 40 600.0000000000000000
-   23 US Dollar/g-pea 40 600.0000000000000000
-   22 US Dollar/g-pea 40 600.0000000000000000
-   21 US Dollar/g-pea 40 600.0000000000000000
-   20 US Dollar/g-pea 40 600.0000000000000000
-   19 US Dollar/g-pea 40 600.0000000000000000
-   18 US Dollar/g-pea 40 600.0000000000000000
-   17 US Dollar/g-pea 40 600.0000000000000000
-   16 US Dollar/g-pea 40 600.0000000000000000
-   15 US Dollar/g-pea 40 600.0000000000000000
-   14 US Dollar/g-pea 40 600.0000000000000000
-   13 US Dollar/g-pea 40 600.0000000000000000
-   12 US Dollar/g-pea 40 600.0000000000000000
-   11 US Dollar/g-pea 40 600.0000000000000000
-   10 US Dollar/g-pea 40 600.0000000000000000
-    9 US Dollar/g-pea 40 600.0000000000000000
-    8 US Dollar/g-pea 40 600.0000000000000000
-    7 US Dollar/g-pea 40 600.0000000000000000
-    6 US Dollar/g-pea 40 600.0000000000000000
-    5 US Dollar/g-pea 40 600.0000000000000000
-    4 US Dollar/g-pea 40 600.0000000000000000
-    3 US Dollar/g-pea 40 600.0000000000000000
-    2 US Dollar/g-pea 40 600.0000000000000000
-    1 US Dollar/g-pea 40 600.0000000000000000
+  121 US Dollar/g-pea 40 600
+  119 US Dollar/g-pea 40 600
+  118 US Dollar/g-pea 40 600
+  117 US Dollar/g-pea 40 600
+  116 US Dollar/g-pea 40 600
+  115 US Dollar/g-pea 40 600
+  114 US Dollar/g-pea 40 600
+  113 US Dollar/g-pea 40 600
+  112 US Dollar/g-pea 40 600
+  111 US Dollar/g-pea 40 600
+  110 US Dollar/g-pea 40 600
+  109 US Dollar/g-pea 40 600
+  108 US Dollar/g-pea 40 600
+  107 US Dollar/g-pea 40 600
+  106 US Dollar/g-pea 40 600
+  105 US Dollar/g-pea 40 600
+  104 US Dollar/g-pea 40 600
+  103 US Dollar/g-pea 40 600
+  102 US Dollar/g-pea 40 600
+  101 US Dollar/g-pea 40 600
+  100 US Dollar/g-pea 40 600
+   99 US Dollar/g-pea 40 600
+   98 US Dollar/g-pea 40 600
+   97 US Dollar/g-pea 40 600
+   96 US Dollar/g-pea 40 600
+   95 US Dollar/g-pea 40 600
+   94 US Dollar/g-pea 40 600
+   93 US Dollar/g-pea 40 600
+   92 US Dollar/g-pea 40 600
+   91 US Dollar/g-pea 40 600
+   90 US Dollar/g-pea 40 600
+   89 US Dollar/g-pea 40 600
+   88 US Dollar/g-pea 40 600
+   87 US Dollar/g-pea 40 600
+   86 US Dollar/g-pea 40 600
+   85 US Dollar/g-pea 40 600
+   84 US Dollar/g-pea 40 600
+   83 US Dollar/g-pea 40 600
+   82 US Dollar/g-pea 40 600
+   81 US Dollar/g-pea 40 600
+   80 US Dollar/g-pea 40 600
+   79 US Dollar/g-pea 40 600
+   78 US Dollar/g-pea 40 600
+   77 US Dollar/g-pea 40 600
+   76 US Dollar/g-pea 40 600
+   75 US Dollar/g-pea 40 600
+   74 US Dollar/g-pea 40 600
+   73 US Dollar/g-pea 40 600
+   72 US Dollar/g-pea 40 600
+   71 US Dollar/g-pea 40 600
+   70 US Dollar/g-pea 40 600
+   69 US Dollar/g-pea 40 600
+   68 US Dollar/g-pea 40 600
+   67 US Dollar/g-pea 40 600
+   66 US Dollar/g-pea 40 600
+   65 US Dollar/g-pea 40 600
+   64 US Dollar/g-pea 40 600
+   63 US Dollar/g-pea 40 600
+   62 US Dollar/g-pea 40 600
+   61 US Dollar/g-pea 40 600
+   59 US Dollar/g-pea 40 600
+   58 US Dollar/g-pea 40 600
+   57 US Dollar/g-pea 40 600
+   56 US Dollar/g-pea 40 600
+   55 US Dollar/g-pea 40 600
+   54 US Dollar/g-pea 40 600
+   53 US Dollar/g-pea 40 600
+   52 US Dollar/g-pea 40 600
+   51 US Dollar/g-pea 40 600
+   50 US Dollar/g-pea 40 600
+   49 US Dollar/g-pea 40 600
+   48 US Dollar/g-pea 40 600
+   47 US Dollar/g-pea 40 600
+   46 US Dollar/g-pea 40 600
+   45 US Dollar/g-pea 40 600
+   44 US Dollar/g-pea 40 600
+   43 US Dollar/g-pea 40 600
+   42 US Dollar/g-pea 40 600
+   41 US Dollar/g-pea 40 600
+   40 US Dollar/g-pea 40 600
+   39 US Dollar/g-pea 40 600
+   38 US Dollar/g-pea 40 600
+   37 US Dollar/g-pea 40 600
+   36 US Dollar/g-pea 40 600
+   35 US Dollar/g-pea 40 600
+   34 US Dollar/g-pea 40 600
+   33 US Dollar/g-pea 40 600
+   32 US Dollar/g-pea 40 600
+   31 US Dollar/g-pea 40 600
+   30 US Dollar/g-pea 40 600
+   29 US Dollar/g-pea 40 600
+   28 US Dollar/g-pea 40 600
+   27 US Dollar/g-pea 40 600
+   26 US Dollar/g-pea 40 600
+   25 US Dollar/g-pea 40 600
+   24 US Dollar/g-pea 40 600
+   23 US Dollar/g-pea 40 600
+   22 US Dollar/g-pea 40 600
+   21 US Dollar/g-pea 40 600
+   20 US Dollar/g-pea 40 600
+   19 US Dollar/g-pea 40 600
+   18 US Dollar/g-pea 40 600
+   17 US Dollar/g-pea 40 600
+   16 US Dollar/g-pea 40 600
+   15 US Dollar/g-pea 40 600
+   14 US Dollar/g-pea 40 600
+   13 US Dollar/g-pea 40 600
+   12 US Dollar/g-pea 40 600
+   11 US Dollar/g-pea 40 600
+   10 US Dollar/g-pea 40 600
+    9 US Dollar/g-pea 40 600
+    8 US Dollar/g-pea 40 600
+    7 US Dollar/g-pea 40 600
+    6 US Dollar/g-pea 40 600
+    5 US Dollar/g-pea 40 600
+    4 US Dollar/g-pea 40 600
+    3 US Dollar/g-pea 40 600
+    2 US Dollar/g-pea 40 600
+    1 US Dollar/g-pea 40 600
