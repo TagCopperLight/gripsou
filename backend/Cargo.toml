@@ -4,7 +4,7 @@ members = ["core", "providers", "jobs", "api", "test-macros", "lint"]
 
 [workspace.package]
 edition = "2024"
-version = "2.2.0"
+version = "2.3.0"
 license = "MIT"
 
 [workspace.dependencies]
