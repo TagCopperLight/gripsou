@@ -1,9 +1,196 @@
-use chrono::NaiveDate;
+use std::collections::HashMap;
+
+use chrono::{Datelike, NaiveDate};
+use rust_decimal::Decimal;
 use uuid::Uuid;
 
 use crate::budget::overview::calc::DayCategoryRow;
 use crate::budget::vocab::CategoryKind;
 use crate::error::CoreError;
+use crate::pg_decimal::{PgDateVec, PgDecimalVec};
+use crate::valuation;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Granularity {
+    Day = 0,
+    Month = 1,
+    Whole = 2,
+}
+
+async fn category_totals(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    from: NaiveDate,
+    to: NaiveDate,
+    granularity: Granularity,
+) -> Result<Vec<DayCategoryRow>, CoreError> {
+    let fx_fut = valuation::load_fx_table(pool, user_id, Some(from), Some(to));
+
+    let mode = granularity as i16;
+    let rows_fut = sqlx::query!(
+        r#"
+        with meta as materialized (
+            select (select s.base_currency from app_settings s where s.id = 1) as base_currency,
+                   u.currency as reporting_currency
+            from users u
+            where u.id = $1
+        ),
+        raw as (
+            select case
+                       when coalesce(a.currency = m.reporting_currency and a.currency = m.base_currency, false) then
+                           case $5::smallint
+                               when 1 then date_trunc('month', t.spent_on)::date
+                               when 2 then $2
+                               else t.spent_on
+                           end
+                       else t.spent_on
+                   end as bucket_day,
+                   not coalesce(a.currency = m.reporting_currency and a.currency = m.base_currency, false) as needs_fx,
+                   a.currency as account_currency,
+                   case when budget_orphan_transfer(t.category_source, t.transfer_pair_id) then null
+                        else t.budget_category_id end as category_id,
+                   case when budget_orphan_transfer(t.category_source, t.transfer_pair_id) then null
+                        else bc.kind end as category_kind,
+                   case when t.budget_category_id is null
+                             or budget_orphan_transfer(t.category_source, t.transfer_pair_id)
+                        then sign(t.amount)::smallint
+                        else 0::smallint end as uncategorised_sign,
+                   t.amount
+            from transaction t
+            cross join meta m
+            join account a    on a.id = t.account_id
+            join connection c on c.id = a.connection_id
+            left join budget_category bc on bc.id = t.budget_category_id
+            where c.user_id = $1
+              and not budget_investment_leg(t.type)
+              and t.spent_on between $2 and $3
+              and t.transfer_pair_id is null
+              and (
+                  budget_orphan_transfer(t.category_source, t.transfer_pair_id)
+                  or bc.kind is distinct from $4
+              )
+        ),
+        by_day as (
+            select needs_fx, bucket_day, account_currency, category_id, category_kind,
+                   uncategorised_sign, coalesce(sum(amount), 0) as amount, count(*) as txn_count
+            from raw
+            group by needs_fx, bucket_day, account_currency, category_id, category_kind, uncategorised_sign
+        )
+        select needs_fx as "needs_fx!",
+               account_currency as "account_currency!",
+               category_id as "category_id?",
+               category_kind as "category_kind?: CategoryKind",
+               uncategorised_sign as "uncategorised_sign!",
+               array_agg(bucket_day) as "days!: PgDateVec",
+               array_agg(amount) as "amounts!: PgDecimalVec",
+               array_agg(txn_count) as "counts!"
+        from by_day
+        group by needs_fx, account_currency, category_id, category_kind, uncategorised_sign
+        "#,
+        user_id,
+        from,
+        to,
+        CategoryKind::Neutral as CategoryKind,
+        mode,
+    )
+    .fetch_all(pool);
+
+    let (fx_opt, grouped_rows) =
+        tokio::try_join!(fx_fut, async { rows_fut.await.map_err(CoreError::from) },)?;
+
+    let Some(fx) = fx_opt else {
+        return Ok(Vec::new());
+    };
+    if grouped_rows.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let any_fx = grouped_rows.iter().any(|r| r.needs_fx);
+    if !any_fx {
+        let total_entries: usize = grouped_rows.iter().map(|r| r.days.0.len()).sum();
+        let mut out = Vec::with_capacity(total_entries);
+        for r in grouped_rows {
+            for ((&day, &amount), &txn_count) in r.days.0.iter().zip(&r.amounts.0).zip(&r.counts) {
+                out.push(DayCategoryRow {
+                    day,
+                    category_id: r.category_id,
+                    category_kind: r.category_kind,
+                    amount,
+                    txn_count,
+                    fx_missing: false,
+                });
+            }
+        }
+        if granularity == Granularity::Day {
+            out.sort_by(|a, b| {
+                a.day
+                    .cmp(&b.day)
+                    .then_with(|| a.category_id.is_none().cmp(&b.category_id.is_none()))
+                    .then_with(|| a.category_id.cmp(&b.category_id))
+            });
+        }
+        return Ok(out);
+    }
+
+    type Key = (NaiveDate, Option<Uuid>, Option<CategoryKind>, i16);
+    let mut agg: HashMap<Key, (Decimal, i64, bool)> =
+        HashMap::with_capacity(grouped_rows.len() * 4);
+
+    for r in &grouped_rows {
+        for ((&day, &amount), &txn_count) in r.days.0.iter().zip(&r.amounts.0).zip(&r.counts) {
+            let target_day = match granularity {
+                Granularity::Day => day,
+                Granularity::Month => {
+                    NaiveDate::from_ymd_opt(day.year(), day.month(), 1).expect("valid month start")
+                }
+                Granularity::Whole => from,
+            };
+            let key: Key = (
+                target_day,
+                r.category_id,
+                r.category_kind,
+                r.uncategorised_sign,
+            );
+            let entry = agg.entry(key).or_insert((Decimal::ZERO, 0, false));
+            entry.1 += txn_count;
+            if !r.needs_fx {
+                entry.0 += amount;
+            } else {
+                match fx.convert_to_reporting(amount, &r.account_currency, day) {
+                    Some(v) => entry.0 += v,
+                    None => entry.2 = true,
+                }
+            }
+        }
+    }
+
+    let mut out: Vec<DayCategoryRow> = agg
+        .into_iter()
+        .map(
+            |((day, category_id, category_kind, _), (amount, txn_count, fx_missing))| {
+                DayCategoryRow {
+                    day,
+                    category_id,
+                    category_kind,
+                    amount,
+                    txn_count,
+                    fx_missing,
+                }
+            },
+        )
+        .collect();
+
+    if granularity == Granularity::Day {
+        out.sort_by(|a, b| {
+            a.day
+                .cmp(&b.day)
+                .then_with(|| a.category_id.is_none().cmp(&b.category_id.is_none()))
+                .then_with(|| a.category_id.cmp(&b.category_id))
+        });
+    }
+
+    Ok(out)
+}
 
 pub async fn day_category_totals(
     pool: &sqlx::PgPool,
@@ -11,86 +198,23 @@ pub async fn day_category_totals(
     from: NaiveDate,
     to: NaiveDate,
 ) -> Result<Vec<DayCategoryRow>, CoreError> {
-    let rows = sqlx::query_as!(
-        DayCategoryRow,
-        r#"
-        -- Days are UTC days, as in the transactions list's filter (`budget_transaction_matches`): a breakdown row
-        -- deep-links into that list, so both must bucket days alike.
-        --
-        -- `txn_day()` is not used: the list does not use it, and agreeing with the list is what counts.
-        --
-        -- The list's own rows (`budget_transaction_rows`), cash only: buying a security is not spending. The
-        -- threshold only feeds `needs_review`, unused here.
-        with base as materialized (
-            select r.day,
-                   r.amount,
-                   r.account_currency,
-                   -- An orphaned `pair` row lost its partner, so it counts by its sign like any uncategorised row.
-                   case when r.is_orphan_transfer then null
-                        else r.category_id end as category_id,
-                   case when r.is_orphan_transfer then null
-                        else r.category_kind end as category_kind,
-                   -- Uncategorised rows have no category to net within, so `figures()` reads each row's sign. This is 0 for
-                   -- categorised rows and +1/-1 otherwise, so a mixed-sign uncategorised day stays two rows. It only widens
-                   -- the grouping key.
-                   case when r.category_id is null
-                             or r.is_orphan_transfer then sign(r.amount)
-                        else 0 end as uncategorised_sign
-            from budget_transaction_rows($1, 0) r
-            where r.source = 'cash'
-              and r.day between $2 and $3
-              -- A paired transfer nets to zero, but both halves are dropped rather than left to cancel: a pair
-              -- straddling a month end would leave -x in one month and +x in the next, and cross-currency halves
-              -- convert at different rates.
-              and not r.is_transfer
-              -- A neutral category counts toward nothing, except an orphaned `pair` row: it reads as uncategorised
-              -- above, so it must not be dropped with its old category.
-              and (r.is_orphan_transfer or r.category_kind is distinct from $4)
-        ),
-        reporting as (
-            select currency as code from users where id = $1
-        ),
-        grid as materialized (
-            select as_of, currency, rate
-            from fx_grid(
-                array(select distinct day from base),
-                array(
-                    select distinct account_currency from base
-                    union
-                    select code from reporting
-                )
-            )
-        ),
-        rates as materialized (
-            select g.as_of, g.currency, g.rate as account_rate, r.rate as reporting_rate
-            from grid g
-            left join grid r
-              on r.as_of = g.as_of
-             and r.currency = (select code from reporting)
-        ),
-        -- Both legs resolve at the transaction's own date, so budget totals and net worth agree on what a euro
-        -- was worth that day.
-        converted as (
-            select b.*, fx_convert(b.amount, fx.account_rate, fx.reporting_rate) as reporting_amount
-            from base b
-            left join rates fx on fx.as_of = b.day and fx.currency = b.account_currency
-        )
-        select b.day as "day!",
-               b.category_id as "category_id?",
-               b.category_kind as "category_kind?: CategoryKind",
-               coalesce(sum(b.reporting_amount), 0) as "amount!",
-               count(*) as "txn_count!",
-               coalesce(bool_or(b.reporting_amount is null), false) as "fx_missing!"
-        from converted b
-        group by b.day, b.category_id, b.category_kind, b.uncategorised_sign
-        order by b.day, b.category_id
-        "#,
-        user_id,
-        from,
-        to,
-        CategoryKind::Neutral as CategoryKind,
-    )
-    .fetch_all(pool)
-    .await?;
-    Ok(rows)
+    category_totals(pool, user_id, from, to, Granularity::Day).await
+}
+
+pub async fn month_category_totals(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<DayCategoryRow>, CoreError> {
+    category_totals(pool, user_id, from, to, Granularity::Month).await
+}
+
+pub async fn range_category_totals(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<DayCategoryRow>, CoreError> {
+    category_totals(pool, user_id, from, to, Granularity::Whole).await
 }

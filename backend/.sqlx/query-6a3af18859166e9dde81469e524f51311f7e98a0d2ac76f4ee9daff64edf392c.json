@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            select count(*) as \"n!\"\n            from lot l\n            join holding h    on h.id = l.holding_id\n            join instrument i on i.id = h.instrument_id\n            join account a    on a.id = h.account_id\n            join connection c on c.id = a.connection_id\n            where c.user_id = $1\n              and ($2::text is null\n                   or coalesce(i.symbol, i.meta->>'yahoo_symbol', i.isin, i.name) ilike '%' || $2 || '%')\n              and ($3::uuid is null or a.id = $3)\n              and ($4::date is null or l.acquired_on >= $4)\n              and ($5::date is null or l.acquired_on <= $5)\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6a3af18859166e9dde81469e524f51311f7e98a0d2ac76f4ee9daff64edf392c"
+}

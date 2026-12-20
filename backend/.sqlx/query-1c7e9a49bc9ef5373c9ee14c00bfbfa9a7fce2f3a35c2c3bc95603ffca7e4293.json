@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select h.id as \"holding_id!\",\n               (i.kind = 'cash') as \"is_cash!\",\n               case when i.kind = 'cash' then 0 else h.cost_basis end as \"book_value!: PgDecimal\",\n               (i.currency = a.currency) as \"is_account_currency!\"\n        from holding h\n        join account a    on a.id = h.account_id\n        join connection c on c.id = a.connection_id\n        join instrument i on i.id = h.instrument_id\n        where c.user_id = $1\n        order by h.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "holding",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "is_cash!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "book_value!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_account_currency!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1c7e9a49bc9ef5373c9ee14c00bfbfa9a7fce2f3a35c2c3bc95603ffca7e4293"
+}

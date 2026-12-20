@@ -1,0 +1,74 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                with meta as materialized (\n                    select (select s.base_currency from app_settings s where s.id = 1) as base_currency,\n                           u.currency as reporting_currency\n                    from users u\n                    where u.id = $1\n                ),\n                matched as (\n                    select not coalesce(a.currency = m.reporting_currency and a.currency = m.base_currency, false) as needs_fx,\n                           a.currency as account_currency,\n                           t.spent_on as day,\n                           t.amount\n                    from transaction t\n                    cross join meta m\n                    join account a    on a.id = t.account_id\n                    join connection c on c.id = a.connection_id\n                    left join budget_category bc on bc.id = t.budget_category_id\n                    where t.id = any($12)\n                      and c.user_id = $1\n                      and not budget_investment_leg(t.type)\n                      and ($3::text is null or t.description ilike '%' || $3 || '%')\n                      and ($4::uuid is null or a.id = $4)\n                      and ($5::date is null or t.spent_on >= $5)\n                      and ($6::date is null or t.spent_on <= $6)\n                      and ($7::text = 'all'\n                           or ($7 = 'in'  and t.amount > 0)\n                           or ($7 = 'out' and t.amount < 0))\n                      and (cardinality($8::uuid[]) = 0 or t.budget_category_id = any($8))\n                      and (not $9::bool or t.budget_category_id is null)\n                      and (not $10::bool or coalesce(budget_needs_review(\n                              t.category_source, t.category_reviewed_at,\n                              t.category_confidence, bc.kind, $2), false))\n                      and ($11::bool or not coalesce(bc.system_key = 'internal_transfer', false))\n                ),\n                by_day as (\n                    select needs_fx,\n                           account_currency,\n                           case when needs_fx then day else null::date end as day,\n                           count(*) as cnt,\n                           coalesce(sum(amount), 0) as amt\n                    from matched\n                    group by needs_fx, account_currency, case when needs_fx then day else null::date end\n                )\n                select needs_fx as \"needs_fx!\",\n                       account_currency as \"account_currency!\",\n                       sum(cnt)::bigint as \"row_count!\",\n                       coalesce(sum(amt) filter (where not needs_fx), 0) as \"base_sum!: PgDecimal\",\n                       array_agg(day) filter (where needs_fx) as \"days?: PgDateVec\",\n                       array_agg(amt) filter (where needs_fx) as \"day_sums?: PgDecimalVec\"\n                from by_day\n                group by needs_fx, account_currency\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "needs_fx!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "account_currency!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "row_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "base_sum!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "days?: PgDateVec",
+        "type_info": "DateArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "day_sums?: PgDecimalVec",
+        "type_info": "NumericArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Numeric",
+        "Text",
+        "Uuid",
+        "Date",
+        "Date",
+        "Text",
+        "UuidArray",
+        "Bool",
+        "Bool",
+        "Bool",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "373f6252e59e615cb4c82983e9c2079461b44decbba3d328a104f5311d25a429"
+}

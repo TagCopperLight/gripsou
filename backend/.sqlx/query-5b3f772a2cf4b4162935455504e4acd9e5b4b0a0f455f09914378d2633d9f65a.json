@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select p.unit_price as \"unit_price?: PgDecimal\",\n               p.currency as \"currency?\"\n        from unnest($1::uuid[], $2::date[]) with ordinality as q(inst, day, ord)\n        left join lateral (\n            select p.unit_price, p.currency\n            from price p\n            where p.instrument_id = q.inst\n              and p.ts < ((q.day + 1)::timestamp at time zone 'UTC')\n            order by p.ts desc\n            limit 1\n        ) p on true\n        order by q.ord\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "unit_price?: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "unit_price"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "currency?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "DateArray"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "5b3f772a2cf4b4162935455504e4acd9e5b4b0a0f455f09914378d2633d9f65a"
+}

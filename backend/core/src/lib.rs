@@ -8,6 +8,7 @@ pub mod dto;
 pub mod error;
 pub mod ingest;
 pub mod logs;
+pub mod pg_decimal;
 pub mod price_sync;
 pub mod provider;
 pub mod provider_config;
@@ -16,3 +17,4 @@ pub mod returns;
 #[cfg(feature = "test-util")]
 pub mod testkit;
 pub mod text_enum;
+pub mod valuation;

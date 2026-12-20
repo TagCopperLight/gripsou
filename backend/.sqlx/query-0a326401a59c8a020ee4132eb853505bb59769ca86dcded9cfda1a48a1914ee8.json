@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select h.instrument_id as \"instrument_id!\",\n               h.quantity      as \"quantity!: PgDecimal\",\n               h.cost_basis    as \"cost_basis!: PgDecimal\",\n               a.currency      as \"acct_currency!\",\n               u.currency      as \"rep_currency!\"\n        from holding h\n        join account a    on a.id = h.account_id\n        join connection c on c.id = a.connection_id\n        join users u      on u.id = c.user_id\n        where h.id = $1 and c.user_id = $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "instrument_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "holding",
+            "name": "instrument_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "quantity!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "holding",
+            "name": "quantity"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "cost_basis!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "holding",
+            "name": "cost_basis"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "acct_currency!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "rep_currency!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0a326401a59c8a020ee4132eb853505bb59769ca86dcded9cfda1a48a1914ee8"
+}

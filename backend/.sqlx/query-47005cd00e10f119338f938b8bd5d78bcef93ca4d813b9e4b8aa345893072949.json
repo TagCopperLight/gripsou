@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with meta as materialized (\n            select (select s.base_currency from app_settings s where s.id = 1) as base_currency,\n                   u.currency as reporting_currency,\n                   (\n                       select min(least(\n                           (select hs.as_of from holding_snapshot hs\n                             where hs.holding_id = h.id\n                             order by hs.as_of asc limit 1),\n                           (select hb.as_of from holding_backfill hb\n                             where hb.holding_id = h.id\n                             order by hb.as_of asc limit 1)\n                       ))\n                       from holding h\n                       join account a    on a.id = h.account_id\n                       join connection c on c.id = a.connection_id\n                       where c.user_id = $1\n                   ) as history_start\n            from users u\n            where u.id = $1\n        )\n        select m.base_currency      as \"base_currency?\",\n               m.reporting_currency as \"reporting_currency!\",\n               m.history_start      as \"history_start?\",\n               i.id                 as \"cash_id?\",\n               i.currency           as \"cash_currency?\"\n        from meta m\n        left join instrument i on i.kind = 'cash'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "base_currency?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "reporting_currency!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "history_start?",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "cash_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "instrument",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "cash_currency?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "instrument",
+            "name": "currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "47005cd00e10f119338f938b8bd5d78bcef93ca4d813b9e4b8aa345893072949"
+}

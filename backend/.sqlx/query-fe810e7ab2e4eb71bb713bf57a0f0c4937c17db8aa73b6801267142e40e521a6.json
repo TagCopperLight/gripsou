@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        with user_accounts as materialized (\n            select a.id, a.currency, account_trusts_booked_on(a.id) as trusts_booked_on\n            from account a\n            join connection c on c.id = a.connection_id\n            where c.user_id = $1\n        )\n        select l.holding_id as \"holding_id?\",\n               h.account_id as \"account_id!\",\n               a.currency as \"account_currency!\",\n               l.acquired_on as \"day!\",\n               (l.side = 'buy') as \"buy!\",\n               lot_cash_amount(l.side, l.quantity, l.unit_price, l.fee) as \"native_amount!: PgDecimal\"\n        from lot l\n        join holding h       on h.id = l.holding_id\n        join user_accounts a on a.id = h.account_id\n        join instrument i    on i.id = h.instrument_id\n        where i.kind <> 'cash'\n        union all\n        select null::uuid as \"holding_id?\",\n               t.account_id as \"account_id!\",\n               a.currency as \"account_currency!\",\n               txn_day(a.trusts_booked_on, t.booked_on, t.spent_on) as \"day!\",\n               false as \"buy!\",\n               t.amount as \"native_amount!: PgDecimal\"\n        from transaction t\n        join user_accounts a on a.id = t.account_id\n        where t.type = 'dividend'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "account_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "account_currency!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "buy!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "native_amount!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "fe810e7ab2e4eb71bb713bf57a0f0c4937c17db8aa73b6801267142e40e521a6"
+}

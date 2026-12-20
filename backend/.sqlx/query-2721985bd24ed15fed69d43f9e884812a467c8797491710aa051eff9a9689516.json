@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select p.instrument_id as \"instrument_id!\",\n               array_agg((p.ts at time zone 'UTC')::date) as \"days!: PgDateVec\",\n               array_agg(p.unit_price) as \"prices!: PgDecimalVec\",\n               array_agg(p.currency) as \"currencies!: PgCurrencyVec\"\n        from price p\n        where p.instrument_id = any($1)\n          and p.ts = any($2)\n        group by p.instrument_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "instrument_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "instrument_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "days!: PgDateVec",
+        "type_info": "DateArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "prices!: PgDecimalVec",
+        "type_info": "NumericArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "currencies!: PgCurrencyVec",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2721985bd24ed15fed69d43f9e884812a467c8797491710aa051eff9a9689516"
+}

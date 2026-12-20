@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select l.holding_id     as \"holding_id!\",\n               l.acquired_on    as \"acquired_on!\",\n               (l.side = 'buy') as \"is_buy!\",\n               l.quantity       as \"quantity!: PgDecimal\",\n               l.unit_price     as \"unit_price!: PgDecimal\",\n               l.fee            as \"fee!: PgDecimal\"\n        from lot l\n        join holding h    on h.id = l.holding_id\n        join account a    on a.id = h.account_id\n        join connection c on c.id = a.connection_id\n        where c.user_id = $1\n        order by l.holding_id, l.acquired_on\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holding_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "holding_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "acquired_on!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "acquired_on"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "is_buy!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "quantity!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "quantity"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "unit_price!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "unit_price"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "fee!: PgDecimal",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "lot",
+            "name": "fee"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b05c0516ccf4981bf567da3d020e3a41858b26df52288dded1a5e82c5c7ffacf"
+}

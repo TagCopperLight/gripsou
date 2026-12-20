@@ -137,8 +137,8 @@ impl AccountSeriesResponse {
                     let s = r.account_id.to_string();
                     accounts.push(SeriesAccount {
                         id: s.clone(),
-                        name: r.name,
-                        color: r.color,
+                        name: r.name.to_string(),
+                        color: r.color.to_string(),
                     });
                     s
                 })

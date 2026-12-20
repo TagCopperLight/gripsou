@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chrono::{Datelike, NaiveDate};
 use rust_decimal::Decimal;
@@ -16,7 +16,7 @@ pub struct DayCategoryRow {
     pub fx_missing: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Slice {
     Category(Uuid),
     Uncategorised,
@@ -49,19 +49,32 @@ fn sankey_min_share() -> Decimal {
 }
 const SANKEY_MAX_SLICES: usize = 8;
 
-fn category_net_amounts(rows: &[DayCategoryRow], kind: CategoryKind) -> Vec<(Uuid, Decimal)> {
-    let mut by_category: Vec<(Uuid, Decimal)> = vec![];
-    for r in rows.iter().filter(|r| r.category_kind == Some(kind)) {
-        let Some(id) = r.category_id else { continue };
-        match by_category.iter_mut().find(|(c, _)| *c == id) {
-            Some((_, total)) => *total += r.amount,
-            None => by_category.push((id, r.amount)),
+fn category_net_amounts<'a>(
+    rows: impl Iterator<Item = &'a DayCategoryRow>,
+    kind: CategoryKind,
+) -> Vec<(Uuid, Decimal)> {
+    let mut index: HashMap<Uuid, usize> = HashMap::new();
+    let mut by_category: Vec<(Uuid, Decimal)> = Vec::new();
+    for r in rows {
+        if r.category_kind == Some(kind)
+            && let Some(id) = r.category_id
+        {
+            match index.get(&id) {
+                Some(&i) => by_category[i].1 += r.amount,
+                None => {
+                    index.insert(id, by_category.len());
+                    by_category.push((id, r.amount));
+                }
+            }
         }
     }
     by_category
 }
 
-fn net_outflows(rows: &[DayCategoryRow], kind: CategoryKind) -> Vec<(Uuid, Decimal)> {
+fn net_outflows<'a>(
+    rows: impl Iterator<Item = &'a DayCategoryRow>,
+    kind: CategoryKind,
+) -> Vec<(Uuid, Decimal)> {
     category_net_amounts(rows, kind)
         .into_iter()
         .map(|(id, total)| (id, -total))
@@ -69,32 +82,50 @@ fn net_outflows(rows: &[DayCategoryRow], kind: CategoryKind) -> Vec<(Uuid, Decim
         .collect()
 }
 
-fn net_inflows(rows: &[DayCategoryRow], kind: CategoryKind) -> Vec<(Uuid, Decimal)> {
+fn net_inflows<'a>(
+    rows: impl Iterator<Item = &'a DayCategoryRow>,
+    kind: CategoryKind,
+) -> Vec<(Uuid, Decimal)> {
     category_net_amounts(rows, kind)
         .into_iter()
         .filter(|(_, total)| *total > Decimal::ZERO)
         .collect()
 }
 
-pub fn figures(rows: &[DayCategoryRow]) -> Figures {
-    let income_categorised: Decimal = net_inflows(rows, CategoryKind::Income)
-        .iter()
-        .map(|(_, v)| *v)
-        .sum();
-    let expenses_categorised: Decimal = net_outflows(rows, CategoryKind::Expense)
-        .iter()
-        .map(|(_, v)| *v)
-        .sum();
-
+fn figures_refs(rows: &[&DayCategoryRow]) -> Figures {
+    let mut income_by_cat: HashMap<Uuid, Decimal> = HashMap::new();
+    let mut expense_by_cat: HashMap<Uuid, Decimal> = HashMap::new();
     let mut income_uncategorised = Decimal::ZERO;
     let mut expenses_uncategorised = Decimal::ZERO;
-    for r in rows.iter().filter(|r| r.category_kind.is_none()) {
-        if r.amount > Decimal::ZERO {
-            income_uncategorised += r.amount;
-        } else {
-            expenses_uncategorised += -r.amount;
+
+    for r in rows {
+        match (r.category_kind, r.category_id) {
+            (Some(CategoryKind::Income), Some(id)) => {
+                *income_by_cat.entry(id).or_insert(Decimal::ZERO) += r.amount;
+            }
+            (Some(CategoryKind::Expense), Some(id)) => {
+                *expense_by_cat.entry(id).or_insert(Decimal::ZERO) += r.amount;
+            }
+            (None, _) => {
+                if r.amount > Decimal::ZERO {
+                    income_uncategorised += r.amount;
+                } else {
+                    expenses_uncategorised += -r.amount;
+                }
+            }
+            _ => {}
         }
     }
+
+    let income_categorised: Decimal = income_by_cat
+        .into_values()
+        .filter(|v| *v > Decimal::ZERO)
+        .sum();
+    let expenses_categorised: Decimal = expense_by_cat
+        .into_values()
+        .map(|v| -v)
+        .filter(|v| *v > Decimal::ZERO)
+        .sum();
 
     let income = income_categorised + income_uncategorised;
     let expenses = expenses_categorised + expenses_uncategorised;
@@ -106,11 +137,16 @@ pub fn figures(rows: &[DayCategoryRow]) -> Figures {
     }
 }
 
-fn side(rows: &[DayCategoryRow], want_income_side: bool) -> Vec<SliceAmount> {
+pub fn figures(rows: &[DayCategoryRow]) -> Figures {
+    let refs: Vec<&DayCategoryRow> = rows.iter().collect();
+    figures_refs(&refs)
+}
+
+fn side_refs(rows: &[&DayCategoryRow], want_income_side: bool) -> Vec<SliceAmount> {
     let mut out: Vec<SliceAmount> = if want_income_side {
-        net_inflows(rows, CategoryKind::Income)
+        net_inflows(rows.iter().copied(), CategoryKind::Income)
     } else {
-        net_outflows(rows, CategoryKind::Expense)
+        net_outflows(rows.iter().copied(), CategoryKind::Expense)
     }
     .into_iter()
     .map(|(id, amount)| SliceAmount {
@@ -120,19 +156,23 @@ fn side(rows: &[DayCategoryRow], want_income_side: bool) -> Vec<SliceAmount> {
     .collect();
 
     let mut uncategorised = Decimal::ZERO;
-    for r in rows.iter().filter(|r| r.category_kind.is_none()) {
+    for r in rows {
+        if r.category_kind.is_some() {
+            continue;
+        }
         let is_inflow = r.amount > Decimal::ZERO;
         if is_inflow != want_income_side {
             continue;
         }
         uncategorised += if is_inflow { r.amount } else { -r.amount };
     }
-    out.push(SliceAmount {
-        slice: Slice::Uncategorised,
-        amount: uncategorised,
-    });
+    if uncategorised > Decimal::ZERO {
+        out.push(SliceAmount {
+            slice: Slice::Uncategorised,
+            amount: uncategorised,
+        });
+    }
 
-    out.retain(|x| x.amount > Decimal::ZERO);
     out.sort_by_key(|x| std::cmp::Reverse(x.amount));
     out
 }
@@ -158,10 +198,9 @@ fn collapse(mut slices: Vec<SliceAmount>, expenses_total: Decimal) -> Vec<SliceA
     slices
 }
 
-pub fn sankey(rows: &[DayCategoryRow]) -> Sankey {
-    let f = figures(rows);
-    let sources = collapse(side(rows, true), f.expenses);
-    let destinations = collapse(side(rows, false), f.expenses);
+fn sankey_refs(rows: &[&DayCategoryRow], f: Figures) -> Sankey {
+    let sources = collapse(side_refs(rows, true), f.expenses);
+    let destinations = collapse(side_refs(rows, false), f.expenses);
 
     let remainder = f.income - f.expenses;
     let (not_spent, drawn_from_savings) = if remainder > Decimal::ZERO {
@@ -178,6 +217,12 @@ pub fn sankey(rows: &[DayCategoryRow]) -> Sankey {
         not_spent,
         drawn_from_savings,
     }
+}
+
+pub fn sankey(rows: &[DayCategoryRow]) -> Sankey {
+    let refs: Vec<&DayCategoryRow> = rows.iter().collect();
+    let f = figures_refs(&refs);
+    sankey_refs(&refs, f)
 }
 
 const BREAKDOWN_KEEP: usize = 7;
@@ -249,17 +294,18 @@ impl Month {
     }
 }
 
-fn by_month(rows: &[DayCategoryRow]) -> BTreeMap<Month, Vec<DayCategoryRow>> {
-    let mut out: BTreeMap<Month, Vec<DayCategoryRow>> = BTreeMap::new();
+fn by_month(rows: &[DayCategoryRow]) -> BTreeMap<Month, Vec<&DayCategoryRow>> {
+    let mut out: BTreeMap<Month, Vec<&DayCategoryRow>> = BTreeMap::new();
     for r in rows {
-        out.entry(Month::containing(r.day))
-            .or_default()
-            .push(r.clone());
+        out.entry(Month::containing(r.day)).or_default().push(r);
     }
     out
 }
 
-fn month_rows(buckets: &BTreeMap<Month, Vec<DayCategoryRow>>, m: Month) -> &[DayCategoryRow] {
+fn month_rows<'a>(
+    buckets: &'a BTreeMap<Month, Vec<&'a DayCategoryRow>>,
+    m: Month,
+) -> &'a [&'a DayCategoryRow] {
     buckets.get(&m).map_or(&[], Vec::as_slice)
 }
 
@@ -270,9 +316,10 @@ struct MonthSummary {
 
 struct Baseline {
     months: Vec<MonthSummary>,
+    slice_totals: HashMap<Slice, Decimal>,
 }
 
-fn baseline(buckets: &BTreeMap<Month, Vec<DayCategoryRow>>, selected: Month) -> Option<Baseline> {
+fn baseline(buckets: &BTreeMap<Month, Vec<&DayCategoryRow>>, selected: Month) -> Option<Baseline> {
     let first_month = *buckets.keys().next()?;
     let months: Vec<MonthSummary> = (1..=BASELINE_MONTHS)
         .rev()
@@ -281,35 +328,49 @@ fn baseline(buckets: &BTreeMap<Month, Vec<DayCategoryRow>>, selected: Month) -> 
         .map(|m| {
             let rows = month_rows(buckets, m);
             MonthSummary {
-                figures: figures(rows),
-                expense_side: side(rows, false),
+                figures: figures_refs(rows),
+                expense_side: side_refs(rows, false),
             }
         })
         .collect();
 
-    (months.len() >= MIN_BASELINE_MONTHS).then_some(Baseline { months })
+    if months.len() < MIN_BASELINE_MONTHS {
+        return None;
+    }
+
+    let mut slice_totals: HashMap<Slice, Decimal> = HashMap::new();
+    for m in &months {
+        for x in &m.expense_side {
+            *slice_totals.entry(x.slice).or_insert(Decimal::ZERO) += x.amount;
+        }
+    }
+
+    Some(Baseline {
+        months,
+        slice_totals,
+    })
 }
 
 fn baseline_figures(b: &Baseline) -> Figures {
     let n = Decimal::from(b.months.len().max(1));
-    let sum =
-        |f: fn(&Figures) -> Decimal| b.months.iter().map(|m| f(&m.figures)).sum::<Decimal>() / n;
+    let mut income = Decimal::ZERO;
+    let mut expenses = Decimal::ZERO;
+    let mut net = Decimal::ZERO;
+    for m in &b.months {
+        income += m.figures.income;
+        expenses += m.figures.expenses;
+        net += m.figures.net;
+    }
     Figures {
-        income: sum(|f| f.income),
-        expenses: sum(|f| f.expenses),
-        net: sum(|f| f.net),
+        income: income / n,
+        expenses: expenses / n,
+        net: net / n,
     }
 }
 
 fn baseline_for_slice(b: &Baseline, slice: Slice) -> Decimal {
     let n = Decimal::from(b.months.len().max(1));
-    let total: Decimal = b
-        .months
-        .iter()
-        .filter_map(|m| m.expense_side.iter().find(|x| x.slice == slice))
-        .map(|x| x.amount)
-        .sum();
-    total / n
+    b.slice_totals.get(&slice).copied().unwrap_or(Decimal::ZERO) / n
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -321,31 +382,23 @@ pub struct BreakdownEntry {
 }
 
 pub fn breakdown(rows: &[DayCategoryRow]) -> Vec<BreakdownEntry> {
-    breakdown_against(rows, None)
+    let refs: Vec<&DayCategoryRow> = rows.iter().collect();
+    breakdown_against(&refs, None)
 }
 
-fn breakdown_against(rows: &[DayCategoryRow], baseline: Option<&Baseline>) -> Vec<BreakdownEntry> {
-    let amounts = side(rows, false);
+fn breakdown_against(rows: &[&DayCategoryRow], baseline: Option<&Baseline>) -> Vec<BreakdownEntry> {
+    let amounts = side_refs(rows, false);
 
-    let mut counts: Vec<(Slice, i64)> = vec![];
+    let mut counts: HashMap<Slice, i64> = HashMap::with_capacity(amounts.len());
     for r in rows {
         let slice = match (r.category_kind, r.category_id) {
             (Some(CategoryKind::Expense), Some(id)) => Slice::Category(id),
             (None, _) if r.amount < Decimal::ZERO => Slice::Uncategorised,
             _ => continue,
         };
-        match counts.iter_mut().find(|(s, _)| *s == slice) {
-            Some((_, n)) => *n += r.txn_count,
-            None => counts.push((slice, r.txn_count)),
-        }
+        *counts.entry(slice).or_insert(0) += r.txn_count;
     }
-    let count_of = |slice: Slice| {
-        counts
-            .iter()
-            .find(|(s, _)| *s == slice)
-            .map(|(_, n)| *n)
-            .unwrap_or(0)
-    };
+    let count_of = |slice: Slice| counts.get(&slice).copied().unwrap_or(0);
 
     let keep = amounts.len().min(BREAKDOWN_KEEP);
     let mut out: Vec<BreakdownEntry> = amounts[..keep]
@@ -386,16 +439,20 @@ pub fn trend(rows: &[DayCategoryRow], anchor: Month, months: u32, fold: Option<U
     let buckets = by_month(rows);
     let per_month: Vec<Vec<SliceAmount>> = axis
         .iter()
-        .map(|m| side(month_rows(&buckets, *m), false))
+        .map(|m| side_refs(month_rows(&buckets, *m), false))
         .collect();
     let foldable = |s: Slice| fold.is_some_and(|id| s == Slice::Category(id));
 
-    let mut totals: Vec<(Slice, Decimal)> = vec![];
+    let mut totals_idx: HashMap<Slice, usize> = HashMap::new();
+    let mut totals: Vec<(Slice, Decimal)> = Vec::new();
     for month in &per_month {
         for x in month {
-            match totals.iter_mut().find(|(s, _)| *s == x.slice) {
-                Some((_, t)) => *t += x.amount,
-                None => totals.push((x.slice, x.amount)),
+            match totals_idx.get(&x.slice) {
+                Some(&i) => totals[i].1 += x.amount,
+                None => {
+                    totals_idx.insert(x.slice, totals.len());
+                    totals.push((x.slice, x.amount));
+                }
             }
         }
     }
@@ -409,7 +466,7 @@ pub fn trend(rows: &[DayCategoryRow], anchor: Month, months: u32, fold: Option<U
         .filter(|s| !foldable(*s))
         .take(TREND_ANCHOR_KEEP);
     let by_total = totals.iter().map(|(s, _)| *s).filter(|s| !foldable(*s));
-    let mut kept: Vec<Slice> = vec![];
+    let mut kept: Vec<Slice> = Vec::with_capacity(TREND_KEEP);
     for slice in anchor_top.chain(by_total) {
         if kept.len() == TREND_KEEP {
             break;
@@ -503,32 +560,39 @@ pub struct Summary {
 }
 
 pub fn summarise(window: &[DayCategoryRow], period: Period) -> Summary {
-    let (period_rows, comparison, base) = match period {
+    match period {
         Period::Month(m) => {
             let buckets = by_month(window);
             let base = baseline(&buckets, m);
             let comparison = base.as_ref().map(|b| Comparison {
-                prev_month: figures(month_rows(&buckets, m.minus(1))),
+                prev_month: figures_refs(month_rows(&buckets, m.minus(1))),
                 avg12: baseline_figures(b),
             });
-            (month_rows(&buckets, m).to_vec(), comparison, base)
+            let period_rows = month_rows(&buckets, m);
+            let figs = figures_refs(period_rows);
+            Summary {
+                txn_count: period_rows.iter().map(|r| r.txn_count).sum(),
+                fx_missing: period_rows.iter().any(|r| r.fx_missing),
+                figures: figs,
+                comparison,
+                sankey: sankey_refs(period_rows, figs),
+                breakdown: breakdown_against(period_rows, base.as_ref()),
+            }
         }
-        Period::Range { from, to } => (
-            window
+        Period::Range { from, to } => {
+            let period_rows: Vec<&DayCategoryRow> = window
                 .iter()
                 .filter(|r| r.day >= from && r.day <= to)
-                .cloned()
-                .collect(),
-            None,
-            None,
-        ),
-    };
-    Summary {
-        txn_count: period_rows.iter().map(|r| r.txn_count).sum(),
-        fx_missing: period_rows.iter().any(|r| r.fx_missing),
-        figures: figures(&period_rows),
-        comparison,
-        sankey: sankey(&period_rows),
-        breakdown: breakdown_against(&period_rows, base.as_ref()),
+                .collect();
+            let figs = figures_refs(&period_rows);
+            Summary {
+                txn_count: period_rows.iter().map(|r| r.txn_count).sum(),
+                fx_missing: period_rows.iter().any(|r| r.fx_missing),
+                figures: figs,
+                comparison: None,
+                sankey: sankey_refs(&period_rows, figs),
+                breakdown: breakdown_against(&period_rows, None),
+            }
+        }
     }
 }

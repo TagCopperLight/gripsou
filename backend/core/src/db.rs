@@ -11,6 +11,7 @@ pub async fn connect(database_url: &str, password: Option<&str>) -> Result<Db, s
     }
     PgPoolOptions::new()
         .max_connections(25)
+        .test_before_acquire(false)
         .connect_with(options)
         .await
 }

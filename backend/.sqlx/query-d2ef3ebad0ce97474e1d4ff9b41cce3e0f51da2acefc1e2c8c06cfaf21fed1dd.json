@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select snap.quantity as \"quantity?: PgDecimal\"\n        from unnest($1::uuid[], $2::date[]) with ordinality as m(hid, day, ord)\n        left join lateral (\n            select q.quantity\n            from (\n                (select hs.as_of, hs.quantity from holding_snapshot hs\n                 where hs.holding_id = m.hid and hs.as_of <= m.day\n                 order by hs.as_of desc limit 1)\n                union all\n                (select hb.as_of, hb.quantity from holding_backfill hb\n                 where hb.holding_id = m.hid and hb.as_of <= m.day\n                 order by hb.as_of desc limit 1)\n            ) q\n            order by q.as_of desc\n            limit 1\n        ) snap on true\n        order by m.ord\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "quantity?: PgDecimal",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "DateArray"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d2ef3ebad0ce97474e1d4ff9b41cce3e0f51da2acefc1e2c8c06cfaf21fed1dd"
+}
